@@ -99,11 +99,14 @@ async function apply(tx: Tx, event: EventRow, outbox: RealtimeEvent[]): Promise<
   if (!pipeline) return "agente sem funil";
 
   const orgId = event.organizationId;
+  const at = new Date(ev.atualizado_em);
+  // Contato e card novos levam a data do evento: a carga inicial não conta como "novo" hoje.
+  const createdAt = new Date(Math.min(at.getTime(), Date.now()));
   let [contact] = await tx.select().from(schema.contacts).where(eq(schema.contacts.phone, phone));
   if (!contact) {
     [contact] = await tx
       .insert(schema.contacts)
-      .values({ organizationId: orgId, name: ev.nome || phone, phone, origin: "agent" })
+      .values({ organizationId: orgId, name: ev.nome || phone, phone, origin: "agent", createdAt })
       .returning();
   } else if (ev.nome && contact.name === contact.phone) {
     [contact] = await tx
@@ -129,7 +132,6 @@ async function apply(tx: Tx, event: EventRow, outbox: RealtimeEvent[]): Promise<
     .where(and(eq(d.contactId, contact.id), eq(d.pipelineId, pipeline.id)))
     .orderBy(desc(d.createdAt))
     .limit(1);
-  const at = new Date(ev.atualizado_em);
   // Não regride: evento mais velho que o último aplicado fica de fora.
   if (current?.agentUpdatedAt && at <= current.agentUpdatedAt) return null;
 
@@ -151,6 +153,7 @@ async function apply(tx: Tx, event: EventRow, outbox: RealtimeEvent[]): Promise<
         conversationId: conversation?.id ?? null,
         title: contact.name,
         origin: "agent",
+        createdAt,
         fields,
         handoff,
         closedAt,

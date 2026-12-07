@@ -212,3 +212,13 @@ describe("evento de lead da Ana", () => {
     expect(await stageKeyOf(after?.stageId ?? "")).toBe("pre_reservado");
   });
 });
+
+describe("carga inicial", () => {
+  it("contato e card novos entram com a data do evento, não com a de hoje", async () => {
+    await send({ atualizado_em: "2026-10-15T09:00:00Z" });
+    const [contact] = await all((tx) => tx.select().from(schema.contacts));
+    const [deal] = await deals();
+    expect(contact?.createdAt.toISOString()).toBe("2026-10-15T09:00:00.000Z");
+    expect(deal?.createdAt.toISOString()).toBe("2026-10-15T09:00:00.000Z");
+  });
+});
