@@ -1,5 +1,6 @@
 import { type Cipher, createCipher, type Db } from "@nexo/db";
 import { createEvolutionClient, type EvolutionClient } from "@nexo/evolution";
+import { createGoogleClient, type GoogleClient } from "@nexo/google";
 import { createStorage, type Storage } from "@nexo/storage";
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from "fastify";
 import { type Auth, createAuth } from "./auth.ts";
@@ -19,6 +20,7 @@ import { connectionRoutes } from "./routes/org/connections.ts";
 import { contactRoutes } from "./routes/org/contacts.ts";
 import { conversationRoutes } from "./routes/org/conversations.ts";
 import { dealRoutes } from "./routes/org/deals.ts";
+import { googleRoutes } from "./routes/org/google.ts";
 import { locationRoutes } from "./routes/org/locations.ts";
 import { memberRoutes } from "./routes/org/members.ts";
 import { organizationRoutes } from "./routes/org/organization.ts";
@@ -42,6 +44,8 @@ declare module "fastify" {
     realtime: RealtimeHub | null;
     /** Mídia: R2 ou disco local com URL assinada. */
     storage: Storage;
+    /** null sem GOOGLE_CLIENT_ID/GOOGLE_CLIENT_SECRET. */
+    google: GoogleClient | null;
   }
 }
 
@@ -54,6 +58,7 @@ export interface AppDeps {
   queues?: Queues | null;
   realtime?: RealtimeHub | null;
   storage?: Storage;
+  google?: GoogleClient | null;
 }
 
 export async function buildApp(
@@ -90,6 +95,14 @@ export async function buildApp(
         : null,
   );
   app.decorate("queues", deps.queues ?? null);
+  app.decorate(
+    "google",
+    deps.google !== undefined
+      ? deps.google
+      : deps.config.google
+        ? createGoogleClient(deps.config.google)
+        : null,
+  );
   app.decorate("realtime", deps.realtime ?? null);
   app.decorate(
     "storage",
@@ -117,6 +130,7 @@ export async function buildApp(
   await app.register(dealRoutes);
   await app.register(locationRoutes);
   await app.register(appointmentRoutes);
+  await app.register(googleRoutes);
   await app.register(orgAgentRoutes);
   await app.register(superadminAgentRoutes);
   await app.register(agentLeadRoutes);

@@ -6,6 +6,7 @@ export * from "./audit-log.ts";
 export * from "./auth.ts";
 export * from "./contacts.ts";
 export * from "./conversations.ts";
+export * from "./google-calendar-links.ts";
 export * from "./locations.ts";
 export * from "./messages.ts";
 export * from "./pipelines.ts";

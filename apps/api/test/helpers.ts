@@ -36,6 +36,7 @@ export const testConfig: AppConfig = {
     publicWebhookUrl: null,
   },
   storage: { r2: null, localDir: mkdtempSync(join(tmpdir(), "nexo-api-storage-")) },
+  google: null,
 };
 
 export interface TestContext {

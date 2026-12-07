@@ -218,6 +218,9 @@ importers:
       '@nexo/evolution':
         specifier: workspace:*
         version: link:../../packages/evolution
+      '@nexo/google':
+        specifier: workspace:*
+        version: link:../../packages/google
       '@nexo/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -321,6 +324,8 @@ importers:
         version: 0.31.11
 
   packages/evolution: {}
+
+  packages/google: {}
 
   packages/shared:
     dependencies:

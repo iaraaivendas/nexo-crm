@@ -23,6 +23,8 @@ export interface AppConfig {
   };
   /** R2 com as variáveis R2_*; sem elas, disco local (STORAGE_LOCAL_DIR). */
   storage: StorageConfig;
+  /** OAuth do Google Calendar; sem GOOGLE_CLIENT_ID/SECRET a agenda funciona sem Google. */
+  google: { clientId: string; clientSecret: string; redirectUri: string } | null;
 }
 
 function required(name: string, fallback?: string): string {
@@ -55,5 +57,13 @@ export function loadConfig(): AppConfig {
       publicWebhookUrl: process.env.EVOLUTION_PUBLIC_WEBHOOK_URL || null,
     },
     storage: storageConfigFromEnv(process.env),
+    google:
+      process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
+        ? {
+            clientId: process.env.GOOGLE_CLIENT_ID,
+            clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+            redirectUri: process.env.GOOGLE_REDIRECT_URI || `${baseUrl}/api/org/google/callback`,
+          }
+        : null,
   };
 }

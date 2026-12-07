@@ -15,6 +15,7 @@
     "@fastify/websocket": "^11.3.8",
     "@nexo/db": "workspace:*",
     "@nexo/evolution": "workspace:*",
+    "@nexo/google": "workspace:*",
     "@nexo/shared": "workspace:*",
     "@nexo/storage": "workspace:*",
     "better-auth": "^1.7.29",
