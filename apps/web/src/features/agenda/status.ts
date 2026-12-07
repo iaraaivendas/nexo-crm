@@ -35,3 +35,12 @@ export const STATUS_ORDER: AppointmentStatus[] = [
   "nao_compareceu",
   "cancelado",
 ];
+
+/** Cor de cada estado em gráficos (mesmas da grade da Agenda). */
+export const STATUS_COLOR: Record<AppointmentStatus, string> = {
+  confirmado: "#0e6e63",
+  pre_reservado: "#c98a3c",
+  realizado: "#8e9a9d",
+  nao_compareceu: "#c9534a",
+  cancelado: "#c4beb3",
+};

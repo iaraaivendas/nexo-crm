@@ -4,11 +4,10 @@ import { Avatar } from "../../components/avatar.tsx";
 import { PageHeader } from "../../components/page-header.tsx";
 import { AUTHOR_SERIES, GroupedBars, Legend } from "../../components/painel/grouped-bars.tsx";
 import { HBarChart } from "../../components/painel/hbar-chart.tsx";
-import { Delta, KpiTile, TileNote } from "../../components/painel/kpi-tile.tsx";
+import { KpiGrid } from "../../components/painel/kpi-grid.tsx";
 import { LineChart } from "../../components/painel/line-chart.tsx";
 import {
   cleanSearch,
-  comparisonLabel,
   type PainelSearch,
   periodPhrase,
   rangeOf,
@@ -20,6 +19,7 @@ import { EmptyState, ErrorState } from "../../components/states.tsx";
 import { Reveal } from "../../components/ui/reveal.tsx";
 import {
   STATUS_CHIP,
+  STATUS_COLOR,
   STATUS_LABEL,
   STATUS_LABEL_PLURAL,
   STATUS_ORDER,
@@ -32,10 +32,8 @@ import {
   countLabel,
   dayKey,
   formatAgo,
-  formatDuration,
   formatInt,
   formatLongDay,
-  formatMoneyShort,
   formatPercent,
   formatTime,
   formatWaiting,
@@ -111,91 +109,7 @@ function PainelContent({
 
   return (
     <div className="painel">
-      <section className="kpis" aria-label="Indicadores do período">
-        <KpiTile
-          label="Novos contatos"
-          value={c.newContacts.value ?? 0}
-          valueText={formatInt(c.newContacts.value)}
-          link={{ to: "/contatos", search: period }}
-        >
-          <Delta metric={c.newContacts} />
-          <TileNote text={comparisonLabel(range)} />
-        </KpiTile>
-        <KpiTile
-          label="Conversas abertas"
-          value={c.openConversations.value ?? 0}
-          valueText={formatInt(c.openConversations.value)}
-          link={{ to: "/caixa", search: {} }}
-        >
-          <TileNote
-            text={countLabel(c.openConversations.unassigned, "não atribuída", "não atribuídas")}
-          />
-        </KpiTile>
-        <KpiTile
-          label="Aguardando humano"
-          value={c.awaitingHuman.value ?? 0}
-          valueText={formatInt(c.awaitingHuman.value)}
-          link={{ to: "/caixa", search: { filter: "aguardando" } }}
-          tone={c.awaitingHuman.value ? "warn" : undefined}
-        >
-          <TileNote text="mais de 15 min sem resposta" />
-        </KpiTile>
-        <KpiTile
-          label="1ª resposta"
-          value={c.firstResponseMedianSec.value ?? 0}
-          valueText={formatDuration(c.firstResponseMedianSec.value)}
-          link={{ to: "/relatorios", search }}
-        >
-          <Delta metric={c.firstResponseMedianSec} invert />
-          <TileNote text="mediana, Ana ou equipe" />
-        </KpiTile>
-        <KpiTile
-          label="Resposta humana"
-          value={c.humanAfterHandoffMedianSec.value ?? 0}
-          valueText={formatDuration(c.humanAfterHandoffMedianSec.value)}
-          link={{ to: "/relatorios", search }}
-        >
-          <Delta metric={c.humanAfterHandoffMedianSec} invert />
-          <TileNote
-            text={`após ${countLabel(c.humanAfterHandoffMedianSec.handoffs, "passagem de bastão", "passagens de bastão")}`}
-          />
-        </KpiTile>
-        <KpiTile
-          label="Agendamentos"
-          value={c.appointments.value ?? 0}
-          valueText={formatInt(c.appointments.value)}
-          link={{ to: "/agenda", search: { ...period, locationId } }}
-        >
-          <Delta metric={c.appointments} />
-          <TileNote
-            text={countLabel(
-              c.appointments.confirmed,
-              "confirmado ou realizado",
-              "confirmados ou realizados",
-            )}
-          />
-        </KpiTile>
-        <KpiTile
-          label="Comparecimento"
-          value={Math.round((c.attendanceRate.value ?? 0) * 100)}
-          valueText={formatPercent(c.attendanceRate.value)}
-          link={{ to: "/agenda", search: { ...period, status: "nao_compareceu", locationId } }}
-        >
-          <Delta metric={c.attendanceRate} mode="points" />
-          <TileNote
-            text={countLabel(c.attendanceRate.noShow, "não compareceu", "não compareceram")}
-          />
-        </KpiTile>
-        <KpiTile
-          label="Vendas fechadas"
-          value={c.wonValue.value ?? 0}
-          valueText={formatMoneyShort(c.wonValue.value)}
-          link={{ to: "/funil", search: { pipelineId, stageId: won?.stageId } }}
-        >
-          <Delta metric={c.wonValue} />
-          <TileNote text={countLabel(c.wonValue.count, "venda", "vendas", "nenhuma venda")} />
-        </KpiTile>
-      </section>
+      <KpiGrid data={data} range={range} search={search} timeLink={{ to: "/relatorios", search }} />
 
       <section className="widgets">
         <Widget
@@ -394,6 +308,7 @@ function PainelContent({
               key: st,
               label: STATUS_LABEL_PLURAL[st],
               value: data.appointmentsByStatus.find((x) => x.status === st)?.count ?? 0,
+              color: STATUS_COLOR[st],
               link: { to: "/agenda", search: { ...period, status: st, locationId } },
             }))}
           />
