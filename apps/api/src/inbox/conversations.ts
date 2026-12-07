@@ -12,6 +12,9 @@ export type ConversationFilter =
   | "resolvidas";
 
 const cv = schema.conversations;
+/** "Aguardando": o contato falou por último há mais de 15 min (SPEC F8), na Caixa e no Painel. */
+export const AWAITING_MINUTES = 15;
+const awaitingLongEnough = sql`${cv.awaitingSince} <= now() - make_interval(mins => ${AWAITING_MINUTES})`;
 const LIST_LIMIT = 200;
 
 /** Condição de cada aba da caixa. `todas` = abertas. */
@@ -23,7 +26,7 @@ export function filterCondition(filter: ConversationFilter, userId: string): SQL
     case "nao_atribuidas":
       return and(open, isNull(cv.assignedTo));
     case "aguardando":
-      return and(open, isNotNull(cv.awaitingSince), eq(cv.aiHandling, false));
+      return and(open, isNotNull(cv.awaitingSince), eq(cv.aiHandling, false), awaitingLongEnough);
     case "resolvidas":
       return eq(cv.status, "resolvida");
     default:
@@ -135,7 +138,7 @@ export async function conversationCounts(tx: Tx, userId: string) {
       minhas: sql<number>`count(*) filter (where ${cv.status} = 'aberta' and ${cv.assignedTo} = ${userId})::int`,
       nao_atribuidas: sql<number>`count(*) filter (where ${cv.status} = 'aberta' and ${cv.assignedTo} is null)::int`,
       resolvidas: sql<number>`count(*) filter (where ${cv.status} = 'resolvida')::int`,
-      aguardando: sql<number>`count(*) filter (where ${cv.status} = 'aberta' and ${cv.awaitingSince} is not null and not ${cv.aiHandling})::int`,
+      aguardando: sql<number>`count(*) filter (where ${cv.status} = 'aberta' and ${cv.awaitingSince} is not null and not ${cv.aiHandling} and ${awaitingLongEnough})::int`,
       unread: sql<number>`count(*) filter (where ${cv.status} = 'aberta' and ${cv.unread} > 0)::int`,
     })
     .from(cv);

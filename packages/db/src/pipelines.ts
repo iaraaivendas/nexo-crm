@@ -72,6 +72,7 @@ export async function readOnlyPipelineIds(
 }
 
 export interface StageRef {
+  id: string;
   name: string;
   color: string;
 }
@@ -99,8 +100,11 @@ export async function recordStageEvent(
     author: input.author,
     data: {
       pipelineName: input.pipelineName,
-      from: input.from,
-      to: input.to,
+      from: input.from && { name: input.from.name, color: input.from.color },
+      to: { name: input.to.name, color: input.to.color },
+      // Ids das etapas: o funil do painel conta entradas e saídas por eles.
+      fromStageId: input.from?.id ?? null,
+      toStageId: input.to.id,
       fromPipelineName: input.fromPipelineName ?? null,
       note: input.note ?? null,
     },
@@ -178,7 +182,7 @@ export async function ensureAutoDeal(
     author: "system",
     pipelineName: pipeline.name,
     from: null,
-    to: { name: stage.name, color: stage.color },
+    to: { id: stage.id, name: stage.name, color: stage.color },
   });
   return deal;
 }

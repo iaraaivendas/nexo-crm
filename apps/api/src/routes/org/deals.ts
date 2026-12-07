@@ -183,7 +183,7 @@ export const dealRoutes: FastifyPluginAsync = async (app) => {
         author: `user:${request.user?.id ?? ""}`,
         pipelineName: pipeline.name,
         from: null,
-        to: { name: stage.name, color: stage.color },
+        to: { id: stage.id, name: stage.name, color: stage.color },
       });
       return presentDeal(tx, row.id);
     });
@@ -241,8 +241,8 @@ export const dealRoutes: FastifyPluginAsync = async (app) => {
           dealId: current.id,
           author: `user:${request.user?.id ?? ""}`,
           pipelineName: target.name,
-          from: from ? { name: from.name, color: from.color } : null,
-          to: { name: stage.name, color: stage.color },
+          from: from ? { id: from.id, name: from.name, color: from.color } : null,
+          to: { id: stage.id, name: stage.name, color: stage.color },
           fromPipelineName: switching ? source.name : null,
         });
         // Card fechado à mão: a IA deixa de conduzir a conversa.

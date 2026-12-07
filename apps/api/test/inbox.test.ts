@@ -202,6 +202,14 @@ describe("caixa: lista, filtros e contagens", () => {
     expect((await get("/api/org/conversations?filter=aguardando")).json()).toEqual([]);
   });
 
+  it("quem falou há menos de 15 min ainda não está aguardando (mesma regra do painel)", async () => {
+    await schema.withOrg(ctx.db, orgId, (tx) =>
+      tx.update(schema.conversations).set({ awaitingSince: new Date(Date.now() - 5 * 60_000) }),
+    );
+    expect((await get("/api/org/conversations?filter=aguardando")).json()).toEqual([]);
+    expect((await get("/api/org/conversations/counts")).json()).toMatchObject({ aguardando: 0 });
+  });
+
   it("detalhe traz a conexão; conversa de outra organização dá 404", async () => {
     const res = await get(`/api/org/conversations/${conversationId}`);
     expect(res.json()).toMatchObject({

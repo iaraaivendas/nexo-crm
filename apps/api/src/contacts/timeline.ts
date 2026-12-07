@@ -91,6 +91,10 @@ export async function loadTimeline(
           data: { to: to ? { id: to, name: nameOf(`user:${to}`) } : null },
         };
       }
+      case "etapa": {
+        const { fromStageId: _from, toStageId: _to, ...data } = r.data;
+        return { ...base, type: "etapa" as const, data };
+      }
       case "sync":
         return { ...base, type: "sistema" as const, data: { text: String(r.data.text ?? "") } };
       default:

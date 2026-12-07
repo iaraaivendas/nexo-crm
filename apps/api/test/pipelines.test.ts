@@ -383,6 +383,8 @@ describe("cards", () => {
       fromPipelineName: "Vendas",
       from: { name: "Novo", color: "#9FB1B1" },
       to: { name: "Novo", color: "#9FB1B1" },
+      fromStageId: vendas.stages[0]?.id,
+      toStageId: pos.stages[0]?.id,
       note: null,
     });
 

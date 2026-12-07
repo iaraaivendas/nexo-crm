@@ -169,7 +169,7 @@ async function apply(tx: Tx, event: EventRow, outbox: RealtimeEvent[]): Promise<
       author,
       pipelineName: pipeline.name,
       from: null,
-      to: { name: stage.name, color: stage.color },
+      to: { id: stage.id, name: stage.name, color: stage.color },
       note,
     });
     outbox.push({
@@ -204,8 +204,8 @@ async function apply(tx: Tx, event: EventRow, outbox: RealtimeEvent[]): Promise<
         dealId: deal.id,
         author,
         pipelineName: pipeline.name,
-        from: from ? { name: from.name, color: from.color } : null,
-        to: { name: stage.name, color: stage.color },
+        from: from ? { id: from.id, name: from.name, color: from.color } : null,
+        to: { id: stage.id, name: stage.name, color: stage.color },
         note,
       });
     }
