@@ -1,6 +1,7 @@
 import type { Tx } from "@nexo/db";
 import * as schema from "@nexo/db";
 import { eq, inArray } from "drizzle-orm";
+import { nextAppointmentsByContact } from "../agenda/present.ts";
 
 type DealRow = typeof schema.deals.$inferSelect;
 
@@ -9,7 +10,7 @@ export function presentHandoff(h: schema.DealHandoff | null | undefined) {
   return h?.ativo ? { active: true, to: h.destino, reason: h.motivo, since: h.desde } : null;
 }
 
-/** `Deal` do contrato. Próximo agendamento entra com a agenda (Task 27). */
+/** `Deal` do contrato. */
 export async function presentDeals(tx: Tx, rows: DealRow[]) {
   if (rows.length === 0) return [];
   const contactIds = [...new Set(rows.map((d) => d.contactId))];
@@ -19,7 +20,7 @@ export async function presentDeals(tx: Tx, rows: DealRow[]) {
   const userIds = [
     ...new Set(rows.map((d) => d.assignedTo).filter((id): id is string => id !== null)),
   ];
-  const [contacts, conversations, users] = await Promise.all([
+  const [contacts, conversations, users, nextAppointments] = await Promise.all([
     tx
       .select({
         id: schema.contacts.id,
@@ -46,6 +47,7 @@ export async function presentDeals(tx: Tx, rows: DealRow[]) {
           .select({ id: schema.user.id, name: schema.user.name })
           .from(schema.user)
           .where(inArray(schema.user.id, userIds)),
+    nextAppointmentsByContact(tx, contactIds),
   ]);
   const contactBy = new Map(contacts.map((c) => [c.id, c]));
   const conversationBy = new Map(conversations.map((c) => [c.id, c]));
@@ -75,7 +77,7 @@ export async function presentDeals(tx: Tx, rows: DealRow[]) {
       handoff: presentHandoff(d.handoff),
       enteredStageAt: d.enteredStageAt.toISOString(),
       lastInteractionAt: conv?.lastMessageAt?.toISOString() ?? null,
-      nextAppointment: null,
+      nextAppointment: nextAppointments.get(d.contactId) ?? null,
       unread: conv?.unread ?? 0,
       createdAt: d.createdAt.toISOString(),
     };

@@ -99,6 +99,13 @@
       "when": 1796677268114,
       "tag": "0013_agent_events",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796678509989,
+      "tag": "0014_agenda",
+      "breakpoints": true
     }
   ]
 }

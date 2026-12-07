@@ -1,6 +1,7 @@
 import type { Tx } from "@nexo/db";
 import * as schema from "@nexo/db";
 import { desc, eq, sql } from "drizzle-orm";
+import { appointmentsOfContact } from "../agenda/present.ts";
 import { presentHandoff } from "../deals/present.ts";
 
 type ContactRow = typeof schema.contacts.$inferSelect;
@@ -24,7 +25,7 @@ function presentAi(state: schema.AgentState) {
   };
 }
 
-/** `ContactDetail` do contrato; a agenda entra com a Task 27. */
+/** `ContactDetail` do contrato. */
 export async function presentContactDetail(tx: Tx, contact: ContactRow) {
   const cv = schema.conversations;
   const [conv] = await tx
@@ -43,6 +44,7 @@ export async function presentContactDetail(tx: Tx, contact: ContactRow) {
     .limit(1);
   const deals = await schema.latestDealsByContact(tx, [contact.id]);
   const agent = (await schema.agentStateByContact(tx, [contact.id])).get(contact.id);
+  const appointments = await appointmentsOfContact(tx, contact.id);
 
   return {
     id: contact.id,
@@ -70,6 +72,6 @@ export async function presentContactDetail(tx: Tx, contact: ContactRow) {
           lastMessageText: conv.lastMessageText,
         }
       : null,
-    appointments: [],
+    appointments,
   };
 }
