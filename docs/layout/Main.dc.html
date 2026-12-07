@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Painel geral</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;1,9..144,500&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#F6F4EF;color:#1B2A2E;font-family:"IBM Plex Sans",system-ui,sans-serif;font-size:14px;line-height:1.45;-webkit-font-smoothing:antialiased}
+a{color:#0E6E63}a:hover{color:#0A554C}
+*{box-sizing:border-box}
+button,input,textarea,select{font:inherit;color:inherit}
+.nav a{color:#C9D6D6;text-decoration:none;display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:8px;font-weight:500}
+.nav a:hover{background:rgba(255,255,255,.06);color:#fff}
+.nav a[aria-current="page"]{background:rgba(255,255,255,.12);color:#fff}
+.nav svg{width:18px;height:18px;flex:none}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:500;line-height:18px;white-space:nowrap}
+.chip svg{width:12px;height:12px}
+.chip-ana{background:#E3F1EE;color:#0A554C}
+.chip-hand{background:#FBEEDC;color:#8A4B06}
+.chip-ok{background:#E3F3E8;color:#14532D}
+.chip-mute{background:#EEEBE4;color:#4B5A5E}
+.chip-soon{background:#EEEBE4;color:#4B5A5E;font-size:11px;padding:1px 7px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:36px;padding:0 14px;border-radius:8px;border:1px solid #D9D4CB;background:#fff;font-weight:500;cursor:pointer;white-space:nowrap}
+.btn:hover{background:#F6F4EF}
+.btn-primary{color:#fff}
+.btn svg{width:16px;height:16px}
+.icon-btn{width:36px;padding:0}
+.card{background:#fff;border:1px solid #E2DED6;border-radius:12px}
+.label{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#5B6A6E;font-weight:600}
+.mono{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:12.5px}
+.serif{font-family:"Fraunces","Iowan Old Style",Georgia,serif}
+.muted{color:#5B6A6E}
+.num{font-variant-numeric:tabular-nums}
+.avatar{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:13px;flex:none}
+.tab{height:30px;padding:0 10px;border-radius:8px;border:0;background:transparent;color:#4B5A5E;font-weight:500;cursor:pointer;white-space:nowrap}
+.tab[aria-selected="true"]{background:#1B2A2E;color:#fff}
+.tile{padding:16px 18px;display:flex;flex-direction:column;gap:6px;text-decoration:none;color:inherit;min-width:0}
+.tile:hover{border-color:#B9C6C4}
+.tile .v{font-size:30px;line-height:1;font-weight:500;letter-spacing:-0.02em}
+.tile .d{font-size:12px;color:#5B6A6E;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.delta{display:inline-flex;align-items:center;gap:2px;font-size:12px;font-weight:600}
+.delta svg{width:12px;height:12px}
+.up{color:#14532D}.down{color:#8A4B06}
+.widget{padding:16px 18px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.widget header{display:flex;align-items:baseline;gap:8px;justify-content:space-between}
+.widget h2{margin:0;font-size:16px;font-weight:500}
+.widget header a{font-size:12px;font-weight:500;white-space:nowrap}
+.hbar{display:grid;grid-template-columns:118px minmax(0,1fr) 44px;gap:10px;align-items:center;font-size:13px}
+.hbar .track{height:14px;border-radius:0 4px 4px 0;background:#0F8F7C;min-width:3px}
+.hbar .n{text-align:right}
+.legend{display:flex;gap:14px;font-size:12px;color:#4B5A5E;flex-wrap:wrap}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.row{display:flex;gap:12px;align-items:center;padding:9px 0;border-top:1px solid #EEEBE4;text-decoration:none;color:inherit}
+.row:first-of-type{border-top:0}
+.row:hover{background:#FBFAF7}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{text-align:left;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#5B6A6E;font-weight:600;padding:6px 0;border-bottom:1px solid #E2DED6}
+td{padding:8px 0;border-bottom:1px solid #EEEBE4}
+td.n,th.n{text-align:right}
+</style>
+</helmet>
+
+<div style="display: flex; height: 100vh; min-height: 720px; overflow: hidden; flex-wrap: wrap">
+
+  <nav class="nav" aria-label="Principal" style="width: 232px; flex: none; background: #14262B; color: #C9D6D6; display: flex; flex-direction: column; padding: 20px 14px; gap: 4px">
+    <div style="display: flex; align-items: center; gap: 10px; padding: 4px 12px 18px">
+      <div class="serif" style="width: 30px; height: 30px; border-radius: 9px; background: {{accent}}; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 600; font-size: 20px">n</div>
+      <div>
+        <div class="serif" style="font-size: 21px; color: #fff; line-height: 1">nexo</div>
+        <div style="font-size: 11px; color: #8FA3A3; margin-top: 3px">Be essence · Canoas</div>
+      </div>
+    </div>
+    <a href="Main.dc.html" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span>Painel</span></a>
+    <a href="Caixa.dc.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg><span style="flex: 1">Caixa</span><span class="num" style="background: #0E6E63; color: #fff; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px">12</span></a>
+    <a href="Funil.dc.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 5v11"/><path d="M12 5v6"/><path d="M18 5v14"/></svg><span>Funil</span></a>
+    <a href="Contato.dc.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span>Contatos</span></a>
+    <a href="Agenda.dc.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span>Agenda</span></a>
+    <a href="Dashboard.dc.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M18 17V9M13 17V5M8 17v-3"/></svg><span>Relatórios</span></a>
+    <div style="flex: 1"></div>
+    <a href="Configuracoes.dc.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3"/><path d="M1 14h6M9 8h6M17 16h6"/></svg><span>Configurações</span></a>
+    <div style="margin: 10px 0 0; padding: 12px; border-radius: 10px; background: rgba(255,255,255,.06); display: flex; flex-direction: column; gap: 6px">
+      <div style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #fff; font-weight: 500"><span style="width: 8px; height: 8px; border-radius: 50%; background: #4ADE80; flex: none" aria-hidden="true"></span>WhatsApp conectado</div>
+      <div class="mono" style="color: #9FB1B1; font-size: 12px">+55 51 9640-1377</div>
+      <div style="font-size: 11px; color: #8FA3A3">Último evento há 12 s</div>
+    </div>
+    <div style="display: flex; align-items: center; gap: 10px; padding: 12px 8px 2px">
+      <div class="avatar" style="width: 30px; height: 30px; background: #C9D6D6; color: #14262B; font-size: 12px">LC</div>
+      <div style="line-height: 1.2"><div style="color: #fff; font-size: 13px; font-weight: 500">Lucas</div><div style="font-size: 11px; color: #8FA3A3">admin</div></div>
+    </div>
+  </nav>
+
+  <main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; height: 100vh; min-height: 720px">
+
+    <header style="flex: none; display: flex; align-items: center; gap: 12px; padding: 10px 20px; border-bottom: 1px solid #E2DED6; background: #F6F4EF; flex-wrap: wrap">
+      <div>
+        <h1 class="serif" style="margin: 0; font-size: 24px; font-weight: 500; letter-spacing: -0.01em; line-height: 1.1">Painel</h1>
+        <div class="muted" style="font-size: 12px">Quarta, 3 de dezembro · atualizado há 1 min</div>
+      </div>
+      <div style="flex: 1"></div>
+      <div role="tablist" aria-label="Período" style="display: flex; gap: 2px; background: #EEEBE4; padding: 3px; border-radius: 10px">
+        <button class="tab" type="button" role="tab" aria-selected="false">Hoje</button>
+        <button class="tab" type="button" role="tab" aria-selected="false">7 dias</button>
+        <button class="tab" type="button" role="tab" aria-selected="true">30 dias</button>
+        <button class="tab" type="button" role="tab" aria-selected="false">Personalizado</button>
+      </div>
+      <button class="btn" type="button">Funil: Atendimento Ana<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+      <button class="btn" type="button">Unidade: Todas<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+      <button class="btn" type="button" title="Arrastar e escolher widgets chega na v1.1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Personalizar<span class="chip chip-soon">v1.1</span></button>
+    </header>
+
+    <div style="flex: 1; min-height: 0; overflow: auto; padding: 20px; display: flex; flex-direction: column; gap: 16px">
+
+      <section aria-label="Indicadores do período" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr)); gap: 12px">
+        <a class="card tile" href="Contato.dc.html"><span class="label">Novos contatos</span><span class="v serif num">225</span><span class="d"><span class="delta up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>18%</span>vs. 30 dias anteriores</span></a>
+        <a class="card tile" href="Caixa.dc.html"><span class="label">Conversas abertas</span><span class="v serif num">12</span><span class="d">5 não atribuídas</span></a>
+        <a class="card tile" href="Caixa.dc.html" style="border-color: #E8C9A3"><span class="label">Aguardando humano</span><span class="v serif num" style="color: #8A4B06">3</span><span class="d">mais de 15 min sem resposta</span></a>
+        <a class="card tile" href="Agenda.dc.html"><span class="label">Agendamentos</span><span class="v serif num">94</span><span class="d"><span class="delta up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>9%</span>71 confirmados</span></a>
+        <a class="card tile" href="Agenda.dc.html"><span class="label">Comparecimento</span><span class="v serif num">78%</span><span class="d"><span class="delta down"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>3 pts</span>16 não compareceram</span></a>
+        <a class="card tile" href="Funil.dc.html"><span class="label">Vendas fechadas</span><span class="v serif num">R$ 46,8 mil</span><span class="d"><span class="delta up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>22%</span>23 procedimentos</span></a>
+      </section>
+
+      <section style="display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px">
+
+        <article class="card widget" style="grid-column: span 7" aria-label="Funil por etapa">
+          <header><div><h2 class="serif">Funil por etapa</h2><div class="muted" style="font-size: 12px">Contatos que passaram por cada etapa nos últimos 30 dias · conversão sobre a etapa anterior</div></div><a href="Funil.dc.html">Abrir funil</a></header>
+          <div style="display: flex; flex-direction: column; gap: 8px">
+            <div class="hbar"><span>Novo</span><div class="track" style="width: 100%"></div><span class="n num">225</span></div>
+            <div class="hbar"><span>Informado <span class="muted">76%</span></span><div class="track" style="width: 76%"></div><span class="n num">171</span></div>
+            <div class="hbar"><span>Qualificado <span class="muted">69%</span></span><div class="track" style="width: 52%"></div><span class="n num">118</span></div>
+            <div class="hbar"><span>Pré-reservado <span class="muted">80%</span></span><div class="track" style="width: 42%"></div><span class="n num">94</span></div>
+            <div class="hbar"><span>Confirmado <span class="muted">76%</span></span><div class="track" style="width: 32%"></div><span class="n num">71</span></div>
+            <div class="hbar"><span>Pós-atendimento <span class="muted">77%</span></span><div class="track" style="width: 24%"></div><span class="n num">55</span></div>
+          </div>
+          <div class="muted" style="font-size: 12px; display: flex; gap: 14px; flex-wrap: wrap"><span>Conversão novo → confirmado: <strong style="color: #1B2A2E; font-weight: 600">32%</strong></span><span>Não compareceu: 16</span><span>Inativos: 38</span></div>
+        </article>
+
+        <article class="card widget" style="grid-column: span 5" aria-label="Novos contatos por dia">
+          <header><div><h2 class="serif">Novos contatos por dia</h2><div class="muted" style="font-size: 12px">4 nov – 3 dez · passe o mouse para ver o dia</div></div><a href="Contato.dc.html">Ver lista</a></header>
+          <svg viewBox="0 0 560 170" role="img" aria-label="Linha de novos contatos por dia nos últimos 30 dias, entre 3 e 12 por dia, com pico de 12 em 26 de novembro" style="width: 100%; height: auto; display: block">
+            <g stroke="#E2DED6" stroke-width="1">
+              <line x1="20" y1="20" x2="542" y2="20"/><line x1="20" y1="60" x2="542" y2="60"/><line x1="20" y1="100" x2="542" y2="100"/><line x1="20" y1="140" x2="542" y2="140"/>
+            </g>
+            <g fill="#5B6A6E" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="11">
+              <text x="552" y="24">12</text><text x="552" y="64">8</text><text x="552" y="104">4</text><text x="552" y="144">0</text>
+              <text x="20" y="162">4 nov</text><text x="146" y="162" text-anchor="middle">11 nov</text><text x="272" y="162" text-anchor="middle">18 nov</text><text x="398" y="162" text-anchor="middle">25 nov</text><text x="524" y="162" text-anchor="middle">2 dez</text>
+            </g>
+            <polygon fill="#0F8F7C" fill-opacity="0.10" points="20,110 38,90 56,100 74,80 92,60 110,90 128,70 146,50 164,80 182,100 200,70 218,60 236,40 254,70 272,80 290,50 308,30 326,60 344,70 362,90 380,60 398,40 416,20 434,50 452,70 470,80 488,50 506,30 524,40 542,60 542,140 20,140"/>
+            <polyline fill="none" stroke="#0F8F7C" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="20,110 38,90 56,100 74,80 92,60 110,90 128,70 146,50 164,80 182,100 200,70 218,60 236,40 254,70 272,80 290,50 308,30 326,60 344,70 362,90 380,60 398,40 416,20 434,50 452,70 470,80 488,50 506,30 524,40 542,60"/>
+            <line x1="416" y1="14" x2="416" y2="140" stroke="#1B2A2E" stroke-width="1" stroke-dasharray="3 3"/>
+            <circle cx="416" cy="20" r="4.5" fill="#0F8F7C" stroke="#fff" stroke-width="2"/>
+            <g transform="translate(300 2)"><rect width="104" height="30" rx="6" fill="#1B2A2E"/><text x="10" y="13" fill="#C9D6D6" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="10">26 nov</text><text x="10" y="25" fill="#fff" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="11" font-weight="600">12 novos contatos</text></g>
+          </svg>
+        </article>
+
+        <article class="card widget" style="grid-column: span 4" aria-label="Mensagens enviadas pela Ana e pela equipe">
+          <header><div><h2 class="serif">IA × equipe</h2><div class="muted" style="font-size: 12px">Mensagens enviadas por semana</div></div><a href="Dashboard.dc.html">Detalhar</a></header>
+          <div class="legend"><span><i style="background: #0F8F7C"></i>Ana (IA)</span><span><i style="background: #C26A0E"></i>Equipe</span></div>
+          <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; align-items: end; height: 150px; border-bottom: 1px solid #E2DED6; padding-bottom: 2px">
+            <div style="display: flex; gap: 2px; align-items: flex-end; justify-content: center; height: 100%"><div style="display: flex; flex-direction: column; align-items: center; gap: 3px; width: 26px"><span class="num" style="font-size: 11px">310</span><div style="height: 102px; width: 100%; background: #0F8F7C; border-radius: 4px 4px 0 0"></div></div><div style="display: flex; flex-direction: column; align-items: center; gap: 3px; width: 26px"><span class="num" style="font-size: 11px">84</span><div style="height: 28px; width: 100%; background: #C26A0E; border-radius: 4px 4px 0 0"></div></div></div>
+            <div style="display: flex; gap: 2px; align-items: flex-end; justify-content: center; height: 100%"><div style="display: flex; flex-direction: column; align-items: center; gap: 3px; width: 26px"><span class="num" style="font-size: 11px">342</span><div style="height: 112px; width: 100%; background: #0F8F7C; border-radius: 4px 4px 0 0"></div></div><div style="display: flex; flex-direction: column; align-items: center; gap: 3px; width: 26px"><span class="num" style="font-size: 11px">97</span><div style="height: 32px; width: 100%; background: #C26A0E; border-radius: 4px 4px 0 0"></div></div></div>
+            <div style="display: flex; gap: 2px; align-items: flex-end; justify-content: center; height: 100%"><div style="display: flex; flex-direction: column; align-items: center; gap: 3px; width: 26px"><span class="num" style="font-size: 11px">298</span><div style="height: 98px; width: 100%; background: #0F8F7C; border-radius: 4px 4px 0 0"></div></div><div style="display: flex; flex-direction: column; align-items: center; gap: 3px; width: 26px"><span class="num" style="font-size: 11px">76</span><div style="height: 25px; width: 100%; background: #C26A0E; border-radius: 4px 4px 0 0"></div></div></div>
+            <div style="display: flex; gap: 2px; align-items: flex-end; justify-content: center; height: 100%"><div style="display: flex; flex-direction: column; align-items: center; gap: 3px; width: 26px"><span class="num" style="font-size: 11px">365</span><div style="height: 120px; width: 100%; background: #0F8F7C; border-radius: 4px 4px 0 0"></div></div><div style="display: flex; flex-direction: column; align-items: center; gap: 3px; width: 26px"><span class="num" style="font-size: 11px">112</span><div style="height: 37px; width: 100%; background: #C26A0E; border-radius: 4px 4px 0 0"></div></div></div>
+          </div>
+          <div class="muted num" style="display: grid; grid-template-columns: repeat(4, 1fr); text-align: center; font-size: 11px"><span>sem 1</span><span>sem 2</span><span>sem 3</span><span>sem 4</span></div>
+          <div class="muted" style="font-size: 12px">A Ana respondeu <strong style="color: #1B2A2E; font-weight: 600">78%</strong> das mensagens · 11 passagens de bastão</div>
+        </article>
+
+        <article class="card widget" style="grid-column: span 4" aria-label="Agendamentos por estado">
+          <header><div><h2 class="serif">Agendamentos por estado</h2><div class="muted" style="font-size: 12px">Últimos 30 dias</div></div><a href="Agenda.dc.html">Abrir agenda</a></header>
+          <div style="display: flex; flex-direction: column; gap: 8px">
+            <div class="hbar" style="grid-template-columns: 110px minmax(0,1fr) 36px"><span>Confirmados</span><div class="track" style="width: 100%"></div><span class="n num">71</span></div>
+            <div class="hbar" style="grid-template-columns: 110px minmax(0,1fr) 36px"><span>Realizados</span><div class="track" style="width: 77%"></div><span class="n num">55</span></div>
+            <div class="hbar" style="grid-template-columns: 110px minmax(0,1fr) 36px"><span>Pré-reservados</span><div class="track" style="width: 32%"></div><span class="n num">23</span></div>
+            <div class="hbar" style="grid-template-columns: 110px minmax(0,1fr) 36px"><span>Não compareceu</span><div class="track" style="width: 23%"></div><span class="n num">16</span></div>
+            <div class="hbar" style="grid-template-columns: 110px minmax(0,1fr) 36px"><span>Cancelados</span><div class="track" style="width: 13%"></div><span class="n num">9</span></div>
+          </div>
+          <div class="muted" style="font-size: 12px">Canoas 61 · Capão da Canoa 33</div>
+        </article>
+
+        <article class="card widget" style="grid-column: span 4" aria-label="Próximos agendamentos">
+          <header><div><h2 class="serif">Próximos agendamentos</h2><div class="muted" style="font-size: 12px">Hoje e amanhã</div></div><a href="Agenda.dc.html">Ver agenda</a></header>
+          <div style="display: flex; flex-direction: column">
+            <a class="row" href="Contato.dc.html"><span class="mono num" style="width: 44px; flex: none">14:00</span><div style="flex: 1; min-width: 0; line-height: 1.25"><div style="font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Carla Menezes</div><div class="muted" style="font-size: 12px">Avaliação botox · Canoas · Dra. Alessandra</div></div><span class="chip chip-ok">Confirmado</span></a>
+            <a class="row" href="Contato.dc.html"><span class="mono num" style="width: 44px; flex: none">15:30</span><div style="flex: 1; min-width: 0; line-height: 1.25"><div style="font-weight: 500">Mariana Souza</div><div class="muted" style="font-size: 12px">Limpeza de pele · Canoas</div></div><span class="chip chip-hand">Pré-reserva</span></a>
+            <a class="row" href="Contato.dc.html"><span class="mono num" style="width: 44px; flex: none">16:45</span><div style="flex: 1; min-width: 0; line-height: 1.25"><div style="font-weight: 500">Juliana Prates</div><div class="muted" style="font-size: 12px">Preenchimento labial · Capão</div></div><span class="chip chip-ok">Confirmado</span></a>
+            <a class="row" href="Contato.dc.html"><span class="mono num" style="width: 44px; flex: none">Amanhã<br>09:00</span><div style="flex: 1; min-width: 0; line-height: 1.25"><div style="font-weight: 500">Renata Dias</div><div class="muted" style="font-size: 12px">Avaliação · Canoas</div></div><span class="chip chip-ok">Confirmado</span></a>
+          </div>
+        </article>
+
+        <article class="card widget" style="grid-column: span 4; border-color: #E8C9A3" aria-label="Conversas aguardando humano">
+          <header><div><h2 class="serif">Aguardando humano</h2><div class="muted" style="font-size: 12px">A Ana passou o bastão e ninguém respondeu ainda</div></div><a href="Caixa.dc.html">Abrir caixa</a></header>
+          <div style="display: flex; flex-direction: column">
+            <a class="row" href="Caixa.dc.html"><div class="avatar" style="width: 32px; height: 32px; background: #FBEEDC; color: #8A4B06; font-size: 12px">FL</div><div style="flex: 1; min-width: 0; line-height: 1.25"><div style="font-weight: 500">Fernanda Lopes</div><div class="muted" style="font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">"Quero remarcar para sábado, pode ser?"</div></div><span class="num" style="font-size: 12px; color: #8A4B06; font-weight: 600; white-space: nowrap">22 min</span></a>
+            <a class="row" href="Caixa.dc.html"><div class="avatar" style="width: 32px; height: 32px; background: #FBEEDC; color: #8A4B06; font-size: 12px">PR</div><div style="flex: 1; min-width: 0; line-height: 1.25"><div style="font-weight: 500">Paulo Ribeiro</div><div class="muted" style="font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">"Vocês parcelam em quantas vezes?"</div></div><span class="num" style="font-size: 12px; color: #8A4B06; font-weight: 600; white-space: nowrap">17 min</span></a>
+            <a class="row" href="Caixa.dc.html"><div class="avatar" style="width: 32px; height: 32px; background: #FBEEDC; color: #8A4B06; font-size: 12px">BM</div><div style="flex: 1; min-width: 0; line-height: 1.25"><div style="font-weight: 500">Bianca Moura</div><div class="muted" style="font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">"Tenho alergia a lidocaína, tem problema?"</div></div><span class="num" style="font-size: 12px; color: #8A4B06; font-weight: 600; white-space: nowrap">16 min</span></a>
+          </div>
+        </article>
+
+        <article class="card widget" style="grid-column: span 4" aria-label="Origem dos leads">
+          <header><div><h2 class="serif" style="display: inline-flex; gap: 8px; align-items: center">Origem dos leads <span class="chip chip-soon">v1.1</span></h2><div class="muted" style="font-size: 12px">De onde vieram os 225 novos contatos</div></div><a href="Dashboard.dc.html">Detalhar</a></header>
+          <div style="display: flex; flex-direction: column; gap: 8px">
+            <div class="hbar" style="grid-template-columns: 110px minmax(0,1fr) 40px"><span>Instagram</span><div class="track" style="width: 100%"></div><span class="n num">41%</span></div>
+            <div class="hbar" style="grid-template-columns: 110px minmax(0,1fr) 40px"><span>WhatsApp direto</span><div class="track" style="width: 68%"></div><span class="n num">28%</span></div>
+            <div class="hbar" style="grid-template-columns: 110px minmax(0,1fr) 40px"><span>Indicação</span><div class="track" style="width: 41%"></div><span class="n num">17%</span></div>
+            <div class="hbar" style="grid-template-columns: 110px minmax(0,1fr) 40px"><span>Google</span><div class="track" style="width: 22%"></div><span class="n num">9%</span></div>
+            <div class="hbar" style="grid-template-columns: 110px minmax(0,1fr) 40px"><span>Outros</span><div class="track" style="width: 12%"></div><span class="n num">5%</span></div>
+          </div>
+          <div class="muted" style="font-size: 12px">Depende do campo "origem" no card, que chega com os campos personalizados.</div>
+        </article>
+
+        <article class="card widget" style="grid-column: span 4" aria-label="Equipe">
+          <header><div><h2 class="serif" style="display: inline-flex; gap: 8px; align-items: center">Equipe <span class="chip chip-soon">v1.1</span></h2><div class="muted" style="font-size: 12px">Atendimento por pessoa nos últimos 30 dias</div></div><a href="Dashboard.dc.html">Detalhar</a></header>
+          <table>
+            <thead><tr><th>Quem</th><th class="n">Conversas</th><th class="n">Msgs</th><th class="n">1ª resp.</th></tr></thead>
+            <tbody>
+              <tr><td><span class="chip chip-ana"><svg viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><path d="M12 3l1.8 4.6 4.7 1.8-4.7 1.8L12 16l-1.8-4.8L5.5 9.4l4.7-1.8z"/></svg>Ana</span></td><td class="n num">198</td><td class="n num">1.315</td><td class="n num">12 s</td></tr>
+              <tr><td>Lucas</td><td class="n num">41</td><td class="n num">262</td><td class="n num">5 min</td></tr>
+              <tr><td>Patrícia</td><td class="n num">29</td><td class="n num">177</td><td class="n num">7 min</td></tr>
+            </tbody>
+          </table>
+        </article>
+
+      </section>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#0E6E63","options":["#0E6E63","#1D4ED8","#7C2D12","#4A1D96"],"section":"Tema"},"$preview":{"width":1280,"height":880}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { accent: this.props.accent ?? '#0E6E63' };
+  }
+}
+</script>
+</body>
+</html>

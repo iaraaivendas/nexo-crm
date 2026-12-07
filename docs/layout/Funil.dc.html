@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Funil Atendimento Ana</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;1,9..144,500&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#F6F4EF;color:#1B2A2E;font-family:"IBM Plex Sans",system-ui,sans-serif;font-size:14px;line-height:1.45;-webkit-font-smoothing:antialiased}
+a{color:#0E6E63}a:hover{color:#0A554C}
+*{box-sizing:border-box}
+button,input,textarea,select{font:inherit;color:inherit}
+.nav a{color:#C9D6D6;text-decoration:none;display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:8px;font-weight:500}
+.nav a:hover{background:rgba(255,255,255,.06);color:#fff}
+.nav a[aria-current="page"]{background:rgba(255,255,255,.12);color:#fff}
+.nav svg{width:18px;height:18px;flex:none}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:500;line-height:18px;white-space:nowrap}
+.chip svg{width:12px;height:12px}
+.chip-ana{background:#E3F1EE;color:#0A554C}
+.chip-hand{background:#FBEEDC;color:#8A4B06}
+.chip-ok{background:#E3F3E8;color:#14532D}
+.chip-mute{background:#EEEBE4;color:#4B5A5E}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:36px;padding:0 14px;border-radius:8px;border:1px solid #D9D4CB;background:#fff;font-weight:500;cursor:pointer;white-space:nowrap}
+.btn:hover{background:#F6F4EF}
+.btn-primary{color:#fff}
+.btn-ghost{border-color:transparent;background:transparent}
+.btn svg{width:16px;height:16px}
+.icon-btn{width:36px;padding:0}
+.label{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#5B6A6E;font-weight:600}
+.mono{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:12.5px}
+.serif{font-family:"Fraunces","Iowan Old Style",Georgia,serif}
+.muted{color:#5B6A6E}
+.num{font-variant-numeric:tabular-nums}
+.avatar{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:13px;flex:none}
+.input{height:36px;border:1px solid #D9D4CB;border-radius:8px;padding:0 12px;background:#fff}
+.col{flex:none;width:236px;display:flex;flex-direction:column;gap:10px;min-height:0}
+.colhead{display:flex;align-items:center;gap:8px;padding:0 4px}
+.dot{width:10px;height:10px;border-radius:50%;flex:none}
+.kcard{background:#fff;border:1px solid #E2DED6;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px;text-decoration:none;color:inherit;cursor:grab}
+.kcard:hover{border-color:#B9C6C4;box-shadow:0 2px 10px rgba(27,42,46,.06)}
+.kfoot{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:#5B6A6E}
+.temp{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:6px}
+</style>
+</helmet>
+
+<div style="display: flex; height: 100vh; min-height: 720px; overflow: hidden; flex-wrap: wrap">
+
+  <nav class="nav" aria-label="Principal" style="width: 232px; flex: none; background: #14262B; color: #C9D6D6; display: flex; flex-direction: column; padding: 20px 14px; gap: 4px">
+    <div style="display: flex; align-items: center; gap: 10px; padding: 4px 12px 18px">
+      <div class="serif" style="width: 30px; height: 30px; border-radius: 9px; background: {{accent}}; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 600; font-size: 20px">n</div>
+      <div>
+        <div class="serif" style="font-size: 21px; color: #fff; line-height: 1">nexo</div>
+        <div style="font-size: 11px; color: #8FA3A3; margin-top: 3px">Be essence · Canoas</div>
+      </div>
+    </div>
+    <a href="Main.dc.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span>Painel</span></a>
+    <a href="Caixa.dc.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg><span style="flex: 1">Caixa</span><span class="num" style="background: #0E6E63; color: #fff; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px">12</span></a>
+    <a href="Funil.dc.html" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 5v11"/><path d="M12 5v6"/><path d="M18 5v14"/></svg><span>Funil</span></a>
+    <a href="Contato.dc.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span>Contatos</span></a>
+    <a href="Agenda.dc.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span>Agenda</span></a>
+    <a href="Dashboard.dc.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M18 17V9M13 17V5M8 17v-3"/></svg><span>Relatórios</span></a>
+    <div style="flex: 1"></div>
+    <a href="Configuracoes.dc.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3"/><path d="M1 14h6M9 8h6M17 16h6"/></svg><span>Configurações</span></a>
+    <div style="margin: 10px 0 0; padding: 12px; border-radius: 10px; background: rgba(255,255,255,.06); display: flex; flex-direction: column; gap: 6px">
+      <div style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #fff; font-weight: 500"><span style="width: 8px; height: 8px; border-radius: 50%; background: #4ADE80; flex: none" aria-hidden="true"></span>WhatsApp conectado</div>
+      <div class="mono" style="color: #9FB1B1; font-size: 12px">+55 51 9640-1377</div>
+    </div>
+    <div style="display: flex; align-items: center; gap: 10px; padding: 12px 8px 2px">
+      <div class="avatar" style="width: 30px; height: 30px; background: #C9D6D6; color: #14262B; font-size: 12px">LC</div>
+      <div style="line-height: 1.2"><div style="color: #fff; font-size: 13px; font-weight: 500">Lucas</div><div style="font-size: 11px; color: #8FA3A3">admin</div></div>
+    </div>
+  </nav>
+
+  <main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; height: 100vh; min-height: 720px">
+
+    <header style="flex: none; display: flex; align-items: center; gap: 12px; padding: 10px 20px; border-bottom: 1px solid #E2DED6; background: #F6F4EF; flex-wrap: wrap">
+      <h1 class="serif" style="margin: 0; font-size: 24px; font-weight: 500; letter-spacing: -0.01em">Funil</h1>
+      <button class="btn" type="button" aria-label="Trocar pipeline" style="font-weight: 600">Atendimento Ana<span class="chip chip-ana" style="margin-left: 2px"><svg viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><path d="M12 3l1.8 4.6 4.7 1.8-4.7 1.8L12 16l-1.8-4.8L5.5 9.4l4.7-1.8z"/></svg>movido pela IA</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+      <span class="muted num" style="font-size: 13px">19 cards · 3 em handoff</span>
+      <div style="flex: 1"></div>
+      <label style="position: relative; width: 220px">
+        <span style="position: absolute; left: 1px; top: 1px; width: 1px; height: 1px; overflow: hidden">Buscar card</span>
+        <input class="input" type="search" placeholder="Buscar card" style="padding-left: 36px; width: 100%">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#5B6A6E" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="position: absolute; left: 11px; top: 10px; width: 16px; height: 16px"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+      </label>
+      <button class="btn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z"/></svg>Filtros<span class="num" style="background: #1B2A2E; color: #fff; font-size: 11px; padding: 0 6px; border-radius: 999px">1</span></button>
+      <button class="btn btn-primary" type="button" style="background: {{accent}}; border-color: {{accent}}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>Novo card</button>
+    </header>
+
+    <div style="flex: none; display: flex; align-items: center; gap: 8px; padding: 10px 20px; flex-wrap: wrap">
+      <span class="label">Filtros</span>
+      <button class="btn" type="button" style="height: 30px; padding: 0 10px; font-size: 13px">Responsável: Todos<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+      <button class="btn" type="button" style="height: 30px; padding: 0 10px; font-size: 13px; border-color: #1B2A2E">Unidade: Canoas<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+      <button class="btn" type="button" style="height: 30px; padding: 0 10px; font-size: 13px">Tag<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+      <button class="btn" type="button" style="height: 30px; padding: 0 10px; font-size: 13px">Período: 30 dias<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+      <div style="flex: 1"></div>
+      <span class="muted" style="font-size: 12px; display: inline-flex; align-items: center; gap: 6px"><span class="temp" style="background: #B4660F; margin: 0" aria-hidden="true"></span>quente<span class="temp" style="background: #C9A227; margin: 0 0 0 10px" aria-hidden="true"></span>morno<span class="temp" style="background: #7AA7C7; margin: 0 0 0 10px" aria-hidden="true"></span>frio</span>
+    </div>
+
+    <div style="flex: 1; min-height: 0; overflow-x: auto; overflow-y: hidden; padding: 4px 20px 20px">
+      <div style="display: flex; gap: 14px; height: 100%; min-width: max-content">
+
+        <section class="col" aria-label="Etapa Novo">
+          <div class="colhead"><span class="dot" style="background: #9FB1B1" aria-hidden="true"></span><strong style="font-weight: 600">Novo</strong><span class="muted num">3</span><div style="flex: 1"></div><span class="muted" style="font-size: 12px">inicial</span></div>
+          <div style="flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 10px; padding: 2px">
+            <a class="kcard" href="Contato.dc.html">
+              <div style="display: flex; justify-content: space-between; gap: 8px; align-items: flex-start"><strong style="font-weight: 600">Bianca Torres</strong><span class="chip chip-ana"><svg viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><path d="M12 3l1.8 4.6 4.7 1.8-4.7 1.8L12 16l-1.8-4.8L5.5 9.4l4.7-1.8z"/></svg>Ana</span></div>
+              <div class="muted" style="font-size: 13px">Ainda sem procedimento</div>
+              <div class="kfoot"><span><span class="temp" style="background: #7AA7C7" aria-hidden="true"></span>Instagram</span><span class="num">há 3 min</span></div>
+            </a>
+            <a class="kcard" href="Contato.dc.html">
+              <div style="display: flex; justify-content: space-between; gap: 8px"><strong style="font-weight: 600">Letícia Prado</strong><span class="chip chip-mute">Celular</span></div>
+              <div class="muted" style="font-size: 13px">Perguntou sobre pacotes</div>
+              <div class="kfoot"><span><span class="temp" style="background: #7AA7C7" aria-hidden="true"></span>Indicação</span><span class="num">há 1 h</span></div>
+            </a>
+            <a class="kcard" href="Contato.dc.html">
+              <div style="display: flex; justify-content: space-between; gap: 8px"><strong style="font-weight: 600">Gustavo Reis</strong></div>
+              <div class="muted" style="font-size: 13px">Sem resposta à Ana</div>
+              <div class="kfoot"><span><span class="temp" style="background: #7AA7C7" aria-hidden="true"></span>Google</span><span class="num">ontem</span></div>
+            </a>
+          </div>
+        </section>
+
+        <section class="col" aria-label="Etapa Informado">
+          <div class="colhead"><span class="dot" style="background: #7AA7C7" aria-hidden="true"></span><strong style="font-weight: 600">Informado</strong><span class="muted num">5</span></div>
+          <div style="flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 10px; padding: 2px">
+            <a class="kcard" href="Contato.dc.html">
+              <div style="display: flex; justify-content: space-between; gap: 8px"><strong style="font-weight: 600">Tatiane Alves</strong><span class="chip chip-ana"><svg viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><path d="M12 3l1.8 4.6 4.7 1.8-4.7 1.8L12 16l-1.8-4.8L5.5 9.4l4.7-1.8z"/></svg>Ana</span></div>
+              <div style="font-size: 13px">Botox · <span class="muted">Canoas</span></div>
+              <div class="kfoot"><span><span class="temp" style="background: #C9A227" aria-hidden="true"></span>Instagram</span><span class="num">ontem</span></div>
+            </a>
+            <a class="kcard" href="Contato.dc.html">
+              <div style="display: flex; justify-content: space-between; gap: 8px"><strong style="font-weight: 600">Débora Nunes</strong><span class="chip chip-ana"><svg viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><path d="M12 3l1.8 4.6 4.7 1.8-4.7 1.8L12 16l-1.8-4.8L5.5 9.4l4.7-1.8z"/></svg>Ana</span></div>
+              <div style="font-size: 13px">Preenchimento labial · <span class="muted">Capão</span></div>
+              <div class="kfoot"><span><span class="temp" style="background: #C9A227" aria-hidden="true"></span>Instagram</span><span class="num">há 2 h</span></div>
+            </a>
+            <a class="kcard" href="Contato.dc.html">
+              <div style="display: flex; justify-content: space-between; gap: 8px"><strong style="font-weight: 600">Simone Faria</strong></div>
+              <div style="font-size: 13px">Limpeza de pele · <span class="muted">Canoas</span></div>
+              <div class="kfoot"><span><span class="temp" style="background: #7AA7C7" aria-hidden="true"></span>Google</span><span class="num">há 2 dias</span></div>
+            </a>
+            <a class="kcard" href="Contato.dc.html">
+              <div style="display: flex; justify-content: space-between; gap: 8px"><strong style="font-weight: 600">Renata Lopes</strong></div>
+              <div style="font-size: 13px">Peeling · <span class="muted">Canoas</span></div>
+              <div class="kfoot"><span><span class="temp" style="background: #C9A227" aria-hidden="true"></span>Indicação</span><span class="num">há 3 dias</span></div>
+            </a>
+            <a class="kcard" href="Contato.dc.html">
+              <div style="display: flex; justify-content: space-between; gap: 8px"><strong style="font-weight: 600">Camila Duarte</strong></div>
+              <div style="font-size: 13px">Avaliação facial · <span class="muted">Capão</span></div>
+              <div class="kfoot"><span><span class="temp" style="background: #7AA7C7" aria-hidden="true"></span>Instagram</span><span class="num">há 4 dias</span></div>
+            </a>
+          </div>
+        </section>
+
+        <section class="col" aria-label="Etapa Qualificado">
+          <div class="colhead"><span class="dot" style="background: #C9A227" aria-hidden="true"></span><strong style="font-weight: 600">Qualificado</strong><span class="muted num">4</span></div>
+          <div style="flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 10px; padding: 2px">
+            <a class="kcard" href="CelularChat.dc.html">
+              <div style="display: flex; justify-content: space-between; gap: 8px"><strong style="font-weight: 600">Carla Menezes</strong><span class="chip chip-ana"><svg viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><path d="M12 3l1.8 4.6 4.7 1.8-4.7 1.8L12 16l-1.8-4.8L5.5 9.4l4.7-1.8z"/></svg>Ana atendendo</span></div>
+              <div style="font-size: 13px">Botox · <span class="muted">Canoas</span></div>
+              <div class="kfoot"><span><span class="temp" style="background: #B4660F" aria-hidden="true"></span>Instagram</span><span class="num">há 2 min</span></div>
+            </a>
+            <a class="kcard" href="Contato.dc.html">
+              <div style="display: flex; justify-content: space-between; gap: 8px"><strong style="font-weight: 600">Roberta Dias</strong><span class="chip chip-ana"><svg viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><path d="M12 3l1.8 4.6 4.7 1.8-4.7 1.8L12 16l-1.8-4.8L5.5 9.4l4.7-1.8z"/></svg>Ana atendendo</span></div>
+              <div style="font-size: 13px">Avaliação facial · <span class="muted">Canoas</span></div>
+              <div class="kfoot"><span><span class="temp" style="background: #B4660F" aria-hidden="true"></span>Google</span><span class="num">há 1 h</span></div>
+            </a>
+            <a class="kcard" href="Contato.dc.html" style="border-color: #E8C9A3">
+              <div style="display: flex; justify-content: space-between; gap: 8px"><strong style="font-weight: 600">Vanessa Prates</strong><span class="chip chip-hand">Handoff → Dra. Alessandra</span></div>
+              <div style="font-size: 13px">Dúvida clínica sobre preenchimento</div>
+              <div class="kfoot"><span><span class="temp" style="background: #B4660F" aria-hidden="true"></span>Instagram</span><span class="num">há 25 min</span></div>
+            </a>
+            <a class="kcard" href="Contato.dc.html">
+              <div style="display: flex; justify-content: space-between; gap: 8px"><strong style="font-weight: 600">Aline Castro</strong></div>
+              <div style="font-size: 13px">Limpeza de pele · <span class="muted">Capão</span></div>
+              <div class="kfoot"><span><span class="temp" style="background: #C9A227" aria-hidden="true"></span>Indicação</span><span class="num">ontem</span></div>
+            </a>
+          </div>
+        </section>
+
+        <section class="col" aria-label="Etapa Pré-reservado">
+          <div class="colhead"><span class="dot" style="background: #B4660F" aria-hidden="true"></span><strong style="font-weight: 600">Pré-reservado</strong><span class="muted num">2</span></div>
+          <div style="flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 10px; padding: 2px">
+            <a class="kcard" href="Caixa.dc.html" style="border-color: #E8C9A3">
+              <div style="display: flex; justify-content: space-between; gap: 8px"><strong style="font-weight: 600">Mariana Souza</strong><span class="chip chip-hand">Handoff → Lucas</span></div>
+              <div style="font-size: 13px">Limpeza de pele profunda · <span class="muted">Canoas</span></div>
+              <div style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #8A4B06; background: #FBEEDC; border-radius: 8px; padding: 6px 8px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="width: 14px; height: 14px"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>Pedido: quinta, 15h · criar agendamento</div>
+              <div class="kfoot"><span style="display: inline-flex; align-items: center; gap: 6px"><span class="avatar" style="width: 18px; height: 18px; font-size: 9px; background: #C9D6D6; color: #14262B" aria-hidden="true">LC</span>Lucas</span><span class="num">há 8 min</span></div>
+            </a>
+            <a class="kcard" href="Contato.dc.html">
+              <div style="display: flex; justify-content: space-between; gap: 8px"><strong style="font-weight: 600">Patrícia Lemos</strong><span class="chip chip-mute">2 não lidas</span></div>
+              <div style="font-size: 13px">Peeling · <span class="muted">Canoas</span></div>
+              <div class="kfoot"><span style="display: inline-flex; align-items: center; gap: 6px"><span class="avatar" style="width: 18px; height: 18px; font-size: 9px; background: #C9D6D6; color: #14262B" aria-hidden="true">LC</span>Lucas</span><span class="num">há 40 min</span></div>
+            </a>
+          </div>
+        </section>
+
+        <section class="col" aria-label="Etapa Confirmado">
+          <div class="colhead"><span class="dot" style="background: #0E6E63" aria-hidden="true"></span><strong style="font-weight: 600">Confirmado</strong><span class="muted num">3</span></div>
+          <div style="flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 10px; padding: 2px">
+            <a class="kcard" href="Contato.dc.html">
+              <div style="display: flex; justify-content: space-between; gap: 8px"><strong style="font-weight: 600">Juliana Ramos</strong><span class="chip chip-ok">Qui 3 · 14:00</span></div>
+              <div style="font-size: 13px">Limpeza de pele · <span class="muted">Canoas</span></div>
+              <div class="kfoot"><span style="display: inline-flex; align-items: center; gap: 6px"><span class="avatar" style="width: 18px; height: 18px; font-size: 9px; background: #C9D6D6; color: #14262B" aria-hidden="true">LC</span>Lucas</span><span class="num">há 30 min</span></div>
+            </a>
+            <a class="kcard" href="Contato.dc.html">
+              <div style="display: flex; justify-content: space-between; gap: 8px"><strong style="font-weight: 600">Helena Dutra</strong><span class="chip chip-ok">Sex 4 · 10:30</span></div>
+              <div style="font-size: 13px">Botox · <span class="muted">Capão</span></div>
+              <div class="kfoot"><span style="display: inline-flex; align-items: center; gap: 6px"><span class="avatar" style="width: 18px; height: 18px; font-size: 9px; background: #C9D6D6; color: #14262B" aria-hidden="true">LC</span>Lucas</span><span class="num">ontem</span></div>
+            </a>
+            <a class="kcard" href="Contato.dc.html">
+              <div style="display: flex; justify-content: space-between; gap: 8px"><strong style="font-weight: 600">Priscila Mota</strong><span class="chip chip-ok">Sáb 5 · 09:00</span></div>
+              <div style="font-size: 13px">Avaliação facial · <span class="muted">Canoas</span></div>
+              <div class="kfoot"><span style="display: inline-flex; align-items: center; gap: 6px"><span class="avatar" style="width: 18px; height: 18px; font-size: 9px; background: #C9D6D6; color: #14262B" aria-hidden="true">LC</span>Lucas</span><span class="num">ontem</span></div>
+            </a>
+          </div>
+        </section>
+
+        <section class="col" aria-label="Etapa Pós-atendimento">
+          <div class="colhead"><span class="dot" style="background: #1B2A2E" aria-hidden="true"></span><strong style="font-weight: 600">Pós-atendimento</strong><span class="muted num">2</span><div style="flex: 1"></div><span class="muted" style="font-size: 12px">ganho</span></div>
+          <div style="flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 10px; padding: 2px">
+            <a class="kcard" href="Contato.dc.html">
+              <div style="display: flex; justify-content: space-between; gap: 8px"><strong style="font-weight: 600">Fernanda Koch</strong></div>
+              <div style="font-size: 13px">Limpeza de pele · <span class="muted">Canoas</span></div>
+              <div class="kfoot"><span>Realizado ter 1</span><span class="num">ontem</span></div>
+            </a>
+            <a class="kcard" href="Contato.dc.html">
+              <div style="display: flex; justify-content: space-between; gap: 8px"><strong style="font-weight: 600">Larissa Melo</strong></div>
+              <div style="font-size: 13px">Peeling · <span class="muted">Capão</span></div>
+              <div class="kfoot"><span>Realizado seg 30</span><span class="num">há 3 dias</span></div>
+            </a>
+          </div>
+        </section>
+
+        <section class="col" aria-label="Etapas laterais" style="width: 200px; gap: 14px">
+          <div style="display: flex; flex-direction: column; gap: 10px">
+            <div class="colhead"><span class="dot" style="background: #B3261E" aria-hidden="true"></span><strong style="font-weight: 600">Não compareceu</strong><span class="muted num">1</span></div>
+            <a class="kcard" href="Contato.dc.html" style="padding: 10px 12px">
+              <strong style="font-weight: 600">Nathália Reis</strong>
+              <div class="kfoot"><span>Qua 2 · 16:00</span><span class="chip chip-mute">Reagendar</span></div>
+            </a>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 10px">
+            <div class="colhead"><span class="dot" style="background: #B9C6C4" aria-hidden="true"></span><strong style="font-weight: 600">Inativo</strong><span class="muted num">—</span></div>
+            <div style="border: 1px dashed #D9D4CB; border-radius: 12px; padding: 14px; font-size: 12px; color: #5B6A6E; text-align: center">Nenhum card inativo nos últimos 30 dias.</div>
+          </div>
+        </section>
+
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#0E6E63","options":["#0E6E63","#1D4ED8","#7C2D12","#4A1D96"],"section":"Tema"},"$preview":{"width":1280,"height":880}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { accent: this.props.accent ?? '#0E6E63' };
+  }
+}
+</script>
+</body>
+</html>

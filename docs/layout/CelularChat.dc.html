@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Celular: conversa com Ana atendendo</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;1,9..144,500&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#F6F4EF;color:#1B2A2E;font-family:"IBM Plex Sans",system-ui,sans-serif;font-size:15px;line-height:1.4;-webkit-font-smoothing:antialiased}
+a{color:#0E6E63}a:hover{color:#0A554C}
+*{box-sizing:border-box}
+button,input,textarea{font:inherit;color:inherit}
+.chip{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:500;line-height:18px;white-space:nowrap}
+.chip svg{width:12px;height:12px}
+.chip-ana{background:#E3F1EE;color:#0A554C}
+.chip-mute{background:#EEEBE4;color:#4B5A5E}
+.serif{font-family:"Fraunces","Iowan Old Style",Georgia,serif}
+.mono{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:12.5px}
+.muted{color:#5B6A6E}
+.num{font-variant-numeric:tabular-nums}
+.avatar{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:14px;flex:none}
+.bubble{max-width:82%;padding:10px 12px;border-radius:16px;line-height:1.4;font-size:15px}
+.bubble-in{background:#fff;border:1px solid #E2DED6;border-top-left-radius:4px}
+.bubble-ana{background:#E3F1EE;border-top-right-radius:4px}
+.meta{font-size:11px;color:#5B6A6E;margin-top:4px;display:flex;gap:6px;align-items:center}
+.ibtn{width:44px;height:44px;border-radius:50%;border:1px solid #D9D4CB;background:#fff;display:flex;align-items:center;justify-content:center}
+.ibtn svg{width:20px;height:20px}
+</style>
+</helmet>
+
+<div style="width: 390px; height: 844px; background: #F6F4EF; display: flex; flex-direction: column; overflow: hidden">
+
+  <header style="flex: none; padding: 50px 12px 10px; background: #fff; border-bottom: 1px solid #E2DED6; display: flex; align-items: center; gap: 8px">
+    <a href="CelularConversas.dc.html" aria-label="Voltar para a lista" class="ibtn" style="border-color: transparent"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7M19 12H5"/></svg></a>
+    <div class="avatar" style="background: #E3F1EE; color: #0A554C">CM</div>
+    <div style="flex: 1; min-width: 0; line-height: 1.2">
+      <strong style="font-weight: 600; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Carla Menezes</strong>
+      <span class="mono muted">+55 51 99704-2210</span>
+    </div>
+    <a href="Contato.dc.html" aria-label="Ficha e card" class="ibtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 5v11"/><path d="M12 5v6"/><path d="M18 5v14"/></svg></a>
+  </header>
+
+  <div style="flex: none; display: flex; align-items: center; gap: 8px; padding: 10px 16px; background: #E3F1EE; border-bottom: 1px solid #CFE5E0; color: #0A554C; font-size: 13px">
+    <svg viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true" style="width: 16px; height: 16px; flex: none"><path d="M12 3l1.8 4.6 4.7 1.8-4.7 1.8L12 16l-1.8-4.8L5.5 9.4l4.7-1.8z"/></svg>
+    <span style="flex: 1"><strong style="font-weight: 600">Ana está atendendo.</strong> Etapa: Qualificado · Botox · Canoas</span>
+    <span class="chip chip-mute">há 2 min</span>
+  </div>
+
+  <div style="flex: 1; min-height: 0; overflow: auto; padding: 16px 14px; display: flex; flex-direction: column; gap: 12px">
+    <div style="align-self: center" class="chip chip-mute">Hoje</div>
+
+    <div style="display: flex; flex-direction: column; align-items: flex-start">
+      <div class="bubble bubble-in">Oi, boa tarde. Qual o valor do botox?</div>
+      <div class="meta num">09:46</div>
+    </div>
+
+    <div style="display: flex; flex-direction: column; align-items: flex-end">
+      <div class="bubble bubble-ana">Oi, Carla! Sou a Ana, da Be essence. O valor depende das regiões que você quer tratar, por isso a gente começa com uma avaliação sem custo com a Dra. Alessandra. Você já fez botox antes?</div>
+      <div class="meta"><span class="chip chip-ana"><svg viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><path d="M12 3l1.8 4.6 4.7 1.8-4.7 1.8L12 16l-1.8-4.8L5.5 9.4l4.7-1.8z"/></svg>Ana</span><span class="num">09:46</span></div>
+    </div>
+
+    <div style="display: flex; flex-direction: column; align-items: flex-start">
+      <div class="bubble bubble-in">Nunca fiz. Tenho medo de ficar artificial</div>
+      <div class="meta num">09:48</div>
+    </div>
+
+    <div style="display: flex; flex-direction: column; align-items: flex-end">
+      <div class="bubble bubble-ana">Super normal esse receio. O resultado que a Dra. busca é natural, suavizando as linhas sem travar a expressão. Posso te explicar como funciona a avaliação e ver um horário em Canoas ou Capão?</div>
+      <div class="meta"><span class="chip chip-ana"><svg viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><path d="M12 3l1.8 4.6 4.7 1.8-4.7 1.8L12 16l-1.8-4.8L5.5 9.4l4.7-1.8z"/></svg>Ana</span><span class="num">09:50</span></div>
+    </div>
+  </div>
+
+  <div style="flex: none; background: #fff; border-top: 1px solid #E2DED6; padding: 12px 16px 30px; display: flex; flex-direction: column; gap: 10px">
+    <div style="display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: 12px; background: #F6F4EF; border: 1px dashed #D9D4CB">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#5B6A6E" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="width: 18px; height: 18px; flex: none"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+      <div style="font-size: 13px; line-height: 1.35"><strong style="font-weight: 600">Você poderá responder quando a Ana passar o bastão.</strong> <span class="muted">Ela avisa o Lucas no handoff; até lá, a conversa segue com ela ou pelo celular da clínica.</span></div>
+    </div>
+    <div style="display: flex; align-items: center; gap: 8px">
+      <label for="msg" style="position: absolute; left: 1px; top: 1px; width: 1px; height: 1px; overflow: hidden">Mensagem</label>
+      <textarea id="msg" rows="1" disabled placeholder="Ana está atendendo" style="flex: 1; height: 44px; border: 1px solid #E2DED6; border-radius: 22px; padding: 11px 16px; background: #F6F4EF; color: #5B6A6E; resize: none"></textarea>
+      <button type="button" class="ibtn" disabled aria-label="Enviar (indisponível enquanto a Ana atende)" style="background: #EEEBE4; color: #9FB1B1; border-color: transparent"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg></button>
+    </div>
+    <a href="Configuracoes.dc.html" style="font-size: 12px; font-weight: 500; align-self: center">Como funciona a passagem de bastão</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#0E6E63","options":["#0E6E63","#1D4ED8","#7C2D12","#4A1D96"],"section":"Tema"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { accent: this.props.accent ?? '#0E6E63' };
+  }
+}
+</script>
+</body>
+</html>

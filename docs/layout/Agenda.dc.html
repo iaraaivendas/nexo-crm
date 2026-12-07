@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Agenda da semana</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;1,9..144,500&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#F6F4EF;color:#1B2A2E;font-family:"IBM Plex Sans",system-ui,sans-serif;font-size:14px;line-height:1.45;-webkit-font-smoothing:antialiased}
+a{color:#0E6E63}a:hover{color:#0A554C}
+*{box-sizing:border-box}
+button,input,textarea,select{font:inherit;color:inherit}
+.nav a{color:#C9D6D6;text-decoration:none;display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:8px;font-weight:500}
+.nav a:hover{background:rgba(255,255,255,.06);color:#fff}
+.nav a[aria-current="page"]{background:rgba(255,255,255,.12);color:#fff}
+.nav svg{width:18px;height:18px;flex:none}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:500;line-height:18px;white-space:nowrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:36px;padding:0 14px;border-radius:8px;border:1px solid #D9D4CB;background:#fff;font-weight:500;cursor:pointer;white-space:nowrap;text-decoration:none;color:inherit}
+.btn:hover{background:#F6F4EF}
+.btn-primary{color:#fff}
+.btn svg{width:16px;height:16px}
+.icon-btn{width:36px;padding:0}
+.label{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#5B6A6E;font-weight:600}
+.mono{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:12.5px}
+.serif{font-family:"Fraunces","Iowan Old Style",Georgia,serif}
+.muted{color:#5B6A6E}
+.num{font-variant-numeric:tabular-nums}
+.avatar{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:13px;flex:none}
+.tab{height:30px;padding:0 12px;border-radius:8px;border:0;background:transparent;color:#4B5A5E;font-weight:500;cursor:pointer}
+.tab[aria-selected="true"]{background:#1B2A2E;color:#fff}
+.grid{display:grid;grid-template-columns:56px repeat(7, minmax(0, 1fr));}
+.hour{height:64px;border-top:1px solid #E8E4DC;font-size:11px;color:#5B6A6E;padding:4px 8px 0 0;text-align:right}
+.cell{height:64px;border-top:1px solid #E8E4DC;border-left:1px solid #E8E4DC;position:relative}
+.cell.today{background:#FBFAF7}
+.ev{position:absolute;left:4px;right:4px;border-radius:8px;padding:6px 8px;font-size:12px;line-height:1.3;overflow:hidden;text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:2px}
+.ev strong{font-weight:600}
+.ev-conf{background:#DDEFEA;border-left:3px solid #0E6E63;color:#0A3F38}
+.ev-pre{background:#FFF7EA;border:1px dashed #D9A05B;color:#6B3A05}
+.ev-done{background:#EEEBE4;color:#4B5A5E}
+.ev-noshow{background:#FBE4E2;border:1px solid #E5A29C;color:#7A1C16}
+.ev-google{background:repeating-linear-gradient(135deg,#ECEAE4 0 6px,#E3E0D8 6px 12px);color:#4B5A5E;border:1px solid #D9D4CB}
+.lg{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#4B5A5E}
+.lg i{width:12px;height:12px;border-radius:3px;display:inline-block}
+</style>
+</helmet>
+
+<div style="display: flex; height: 100vh; min-height: 720px; overflow: hidden; flex-wrap: wrap">
+
+  <nav class="nav" aria-label="Principal" style="width: 232px; flex: none; background: #14262B; color: #C9D6D6; display: flex; flex-direction: column; padding: 20px 14px; gap: 4px">
+    <div style="display: flex; align-items: center; gap: 10px; padding: 4px 12px 18px">
+      <div class="serif" style="width: 30px; height: 30px; border-radius: 9px; background: {{accent}}; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 600; font-size: 20px">n</div>
+      <div>
+        <div class="serif" style="font-size: 21px; color: #fff; line-height: 1">nexo</div>
+        <div style="font-size: 11px; color: #8FA3A3; margin-top: 3px">Be essence · Canoas</div>
+      </div>
+    </div>
+    <a href="Main.dc.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span>Painel</span></a>
+    <a href="Caixa.dc.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg><span style="flex: 1">Caixa</span><span class="num" style="background: #0E6E63; color: #fff; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px">12</span></a>
+    <a href="Funil.dc.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 5v11"/><path d="M12 5v6"/><path d="M18 5v14"/></svg><span>Funil</span></a>
+    <a href="Contato.dc.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span>Contatos</span></a>
+    <a href="Agenda.dc.html" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span>Agenda</span></a>
+    <a href="Dashboard.dc.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M18 17V9M13 17V5M8 17v-3"/></svg><span>Relatórios</span></a>
+    <div style="flex: 1"></div>
+    <a href="Configuracoes.dc.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3"/><path d="M1 14h6M9 8h6M17 16h6"/></svg><span>Configurações</span></a>
+    <div style="margin: 10px 0 0; padding: 12px; border-radius: 10px; background: rgba(255,255,255,.06); display: flex; flex-direction: column; gap: 6px">
+      <div style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #fff; font-weight: 500"><span style="width: 8px; height: 8px; border-radius: 50%; background: #4ADE80; flex: none" aria-hidden="true"></span>WhatsApp conectado</div>
+      <div class="mono" style="color: #9FB1B1; font-size: 12px">+55 51 9640-1377</div>
+    </div>
+    <div style="display: flex; align-items: center; gap: 10px; padding: 12px 8px 2px">
+      <div class="avatar" style="width: 30px; height: 30px; background: #C9D6D6; color: #14262B; font-size: 12px">LC</div>
+      <div style="line-height: 1.2"><div style="color: #fff; font-size: 13px; font-weight: 500">Lucas</div><div style="font-size: 11px; color: #8FA3A3">admin</div></div>
+    </div>
+  </nav>
+
+  <main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; height: 100vh; min-height: 720px">
+
+    <header style="flex: none; display: flex; align-items: center; gap: 12px; padding: 10px 20px; border-bottom: 1px solid #E2DED6; background: #F6F4EF; flex-wrap: wrap">
+      <h1 class="serif" style="margin: 0; font-size: 24px; font-weight: 500; letter-spacing: -0.01em">Agenda</h1>
+      <div style="display: flex; align-items: center; gap: 2px; margin-left: 8px">
+        <button class="btn icon-btn" type="button" aria-label="Semana anterior" style="height: 32px; width: 32px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+        <button class="btn" type="button" style="height: 32px">Hoje</button>
+        <button class="btn icon-btn" type="button" aria-label="Próxima semana" style="height: 32px; width: 32px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+      </div>
+      <strong style="font-weight: 600; font-size: 15px">30 nov – 6 dez 2026</strong>
+      <div style="flex: 1"></div>
+      <div role="tablist" aria-label="Visão" style="display: flex; gap: 2px; background: #EEEBE4; padding: 3px; border-radius: 10px">
+        <button class="tab" type="button" role="tab" aria-selected="false">Dia</button>
+        <button class="tab" type="button" role="tab" aria-selected="true">Semana</button>
+        <button class="tab" type="button" role="tab" aria-selected="false">Mês</button>
+      </div>
+      <button class="btn" type="button" style="border-color: #1B2A2E">Unidade: Canoas<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+      <button class="btn" type="button">Profissional: Todos<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+      <button class="btn btn-primary" type="button" style="background: {{accent}}; border-color: {{accent}}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>Novo agendamento</button>
+    </header>
+
+    <div style="flex: none; display: flex; align-items: center; gap: 16px; padding: 10px 20px; flex-wrap: wrap">
+      <span class="lg"><i style="background: #DDEFEA; border-left: 3px solid #0E6E63" aria-hidden="true"></i>Confirmado</span>
+      <span class="lg"><i style="background: #FFF7EA; border: 1px dashed #D9A05B" aria-hidden="true"></i>Pré-reservado</span>
+      <span class="lg"><i style="background: #EEEBE4" aria-hidden="true"></i>Realizado</span>
+      <span class="lg"><i style="background: #FBE4E2; border: 1px solid #E5A29C" aria-hidden="true"></i>Não compareceu</span>
+      <span class="lg"><i style="background: repeating-linear-gradient(135deg,#ECEAE4 0 3px,#D9D4CB 3px 6px); border: 1px solid #D9D4CB" aria-hidden="true"></i>Google (só leitura)</span>
+      <div style="flex: 1"></div>
+      <span class="muted" style="font-size: 12px; display: inline-flex; align-items: center; gap: 6px"><svg viewBox="0 0 24 24" fill="none" stroke="#14532D" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="width: 14px; height: 14px"><path d="M20 6 9 17l-5-5"/></svg>Google Calendar de Lucas sincronizado há 2 min</span>
+    </div>
+
+    <div style="flex: 1; min-height: 0; overflow: auto; padding: 0 20px 20px">
+      <div style="background: #fff; border: 1px solid #E2DED6; border-radius: 12px; overflow: hidden; min-width: 760px">
+        <div class="grid" style="border-bottom: 1px solid #E2DED6; background: #FBFAF7">
+          <div></div>
+          <div style="padding: 10px 8px; text-align: center; border-left: 1px solid #E8E4DC"><div class="label">Seg</div><div class="num" style="font-size: 18px">30</div></div>
+          <div style="padding: 10px 8px; text-align: center; border-left: 1px solid #E8E4DC"><div class="label">Ter</div><div class="num" style="font-size: 18px">1</div></div>
+          <div style="padding: 10px 8px; text-align: center; border-left: 1px solid #E8E4DC"><div class="label">Qua</div><div class="num" style="font-size: 18px">2</div></div>
+          <div style="padding: 10px 8px; text-align: center; border-left: 1px solid #E8E4DC; background: #fff"><div class="label" style="color: #0E6E63">Qui · hoje</div><div class="num" style="font-size: 18px; font-weight: 600; width: 32px; height: 32px; border-radius: 50%; background: #0E6E63; color: #fff; display: inline-flex; align-items: center; justify-content: center">3</div></div>
+          <div style="padding: 10px 8px; text-align: center; border-left: 1px solid #E8E4DC"><div class="label">Sex</div><div class="num" style="font-size: 18px">4</div></div>
+          <div style="padding: 10px 8px; text-align: center; border-left: 1px solid #E8E4DC"><div class="label">Sáb</div><div class="num" style="font-size: 18px">5</div></div>
+          <div style="padding: 10px 8px; text-align: center; border-left: 1px solid #E8E4DC; color: #9FB1B1"><div class="label" style="color: #9FB1B1">Dom</div><div class="num" style="font-size: 18px">6</div></div>
+        </div>
+
+        <div class="grid">
+          <div class="hour num">08:00</div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell today"></div><div class="cell"></div><div class="cell"></div><div class="cell" style="background: #FBFAF7"></div>
+
+          <div class="hour num">09:00</div>
+          <div class="cell"></div>
+          <div class="cell"><a class="ev ev-done" href="Contato.dc.html" style="top: 2px; height: 58px"><strong>Larissa Melo</strong><span>Peeling · realizado</span></a></div>
+          <div class="cell"></div>
+          <div class="cell today"><div class="ev ev-google" style="top: 2px; height: 122px"><strong>Google · Ocupado</strong><span>Agenda pessoal do Lucas</span></div></div>
+          <div class="cell"></div>
+          <div class="cell"><a class="ev ev-conf" href="Contato.dc.html" style="top: 2px; height: 58px"><strong>Priscila Mota</strong><span>Avaliação facial</span></a></div>
+          <div class="cell" style="background: #FBFAF7"></div>
+
+          <div class="hour num">10:00</div>
+          <div class="cell"><a class="ev ev-done" href="Contato.dc.html" style="top: 2px; height: 90px"><strong>Fernanda Koch</strong><span>Limpeza de pele · realizado</span></a></div>
+          <div class="cell"></div>
+          <div class="cell"></div>
+          <div class="cell today"></div>
+          <div class="cell"><a class="ev ev-conf" href="Contato.dc.html" style="top: 34px; height: 58px"><strong>Helena Dutra</strong><span>Botox · 10:30</span></a></div>
+          <div class="cell"></div>
+          <div class="cell" style="background: #FBFAF7"></div>
+
+          <div class="hour num">11:00</div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell today"></div><div class="cell"></div><div class="cell"></div><div class="cell" style="background: #FBFAF7"></div>
+
+          <div class="hour num">12:00</div><div class="cell" style="background: #FBFAF7"></div><div class="cell" style="background: #FBFAF7"></div><div class="cell" style="background: #FBFAF7"></div><div class="cell today" style="background: #F3F1EB"></div><div class="cell" style="background: #FBFAF7"></div><div class="cell" style="background: #FBFAF7"></div><div class="cell" style="background: #FBFAF7"></div>
+
+          <div class="hour num">13:00</div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell today"></div><div class="cell"></div><div class="cell"></div><div class="cell" style="background: #FBFAF7"></div>
+
+          <div class="hour num">14:00</div>
+          <div class="cell"></div>
+          <div class="cell"></div>
+          <div class="cell"></div>
+          <div class="cell today"><a class="ev ev-conf" href="Contato.dc.html" style="top: 2px; height: 58px"><strong>Juliana Ramos</strong><span>Limpeza de pele · confirmado</span></a></div>
+          <div class="cell"></div>
+          <div class="cell"></div>
+          <div class="cell" style="background: #FBFAF7"></div>
+
+          <div class="hour num">15:00</div>
+          <div class="cell"></div>
+          <div class="cell"></div>
+          <div class="cell"></div>
+          <div class="cell today"><a class="ev ev-pre" href="Contato.dc.html" style="top: 2px; height: 58px"><strong>Mariana Souza</strong><span>Limpeza de pele · pré-reservado</span></a></div>
+          <div class="cell"></div>
+          <div class="cell"></div>
+          <div class="cell" style="background: #FBFAF7"></div>
+
+          <div class="hour num">16:00</div>
+          <div class="cell"></div>
+          <div class="cell"></div>
+          <div class="cell"><a class="ev ev-noshow" href="Contato.dc.html" style="top: 2px; height: 58px"><strong>Nathália Reis</strong><span>Não compareceu</span></a></div>
+          <div class="cell today"></div>
+          <div class="cell"><div class="ev ev-google" style="top: 2px; height: 122px"><strong>Google · Ocupado</strong><span>Reunião externa</span></div></div>
+          <div class="cell"></div>
+          <div class="cell" style="background: #FBFAF7"></div>
+
+          <div class="hour num">17:00</div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell today"></div><div class="cell"></div><div class="cell"></div><div class="cell" style="background: #FBFAF7"></div>
+
+          <div class="hour num">18:00</div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell today"></div><div class="cell"></div><div class="cell"></div><div class="cell" style="background: #FBFAF7"></div>
+        </div>
+      </div>
+      <p class="muted" style="font-size: 12px; margin: 10px 2px 0">Horário de funcionamento de Canoas: seg–sex 8h–19h, sáb 8h–13h. Agendar fora dele pede confirmação.</p>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#0E6E63","options":["#0E6E63","#1D4ED8","#7C2D12","#4A1D96"],"section":"Tema"},"$preview":{"width":1280,"height":880}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { accent: this.props.accent ?? '#0E6E63' };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Ficha do contato</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;1,9..144,500&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#F6F4EF;color:#1B2A2E;font-family:"IBM Plex Sans",system-ui,sans-serif;font-size:14px;line-height:1.45;-webkit-font-smoothing:antialiased}
+a{color:#0E6E63}a:hover{color:#0A554C}
+*{box-sizing:border-box}
+button,input,textarea,select{font:inherit;color:inherit}
+.nav a{color:#C9D6D6;text-decoration:none;display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:8px;font-weight:500}
+.nav a:hover{background:rgba(255,255,255,.06);color:#fff}
+.nav a[aria-current="page"]{background:rgba(255,255,255,.12);color:#fff}
+.nav svg{width:18px;height:18px;flex:none}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:500;line-height:18px;white-space:nowrap}
+.chip svg{width:12px;height:12px}
+.chip-ana{background:#E3F1EE;color:#0A554C}
+.chip-hand{background:#FBEEDC;color:#8A4B06}
+.chip-ok{background:#E3F3E8;color:#14532D}
+.chip-mute{background:#EEEBE4;color:#4B5A5E}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:36px;padding:0 14px;border-radius:8px;border:1px solid #D9D4CB;background:#fff;font-weight:500;cursor:pointer;white-space:nowrap;text-decoration:none;color:inherit}
+.btn:hover{background:#F6F4EF}
+.btn-primary{color:#fff}
+.btn svg{width:16px;height:16px}
+.icon-btn{width:36px;padding:0}
+.card{background:#fff;border:1px solid #E2DED6;border-radius:12px}
+.label{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#5B6A6E;font-weight:600}
+.mono{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:12.5px}
+.serif{font-family:"Fraunces","Iowan Old Style",Georgia,serif}
+.muted{color:#5B6A6E}
+.num{font-variant-numeric:tabular-nums}
+.avatar{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:13px;flex:none}
+.input{height:36px;border:1px solid #D9D4CB;border-radius:8px;padding:0 12px;background:#fff;width:100%}
+.tab{height:30px;padding:0 10px;border-radius:8px;border:0;background:transparent;color:#4B5A5E;font-weight:500;cursor:pointer;white-space:nowrap}
+.tab[aria-selected="true"]{background:#1B2A2E;color:#fff}
+.field{display:flex;flex-direction:column;gap:3px}
+.field dt{font-size:11px;color:#5B6A6E;font-weight:500}
+.field dd{margin:0}
+.ev{display:flex;gap:12px;position:relative;padding-bottom:16px}
+.ev .ico{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none;background:#fff;border:1px solid #E2DED6;z-index:1}
+.ev .ico svg{width:14px;height:14px}
+.ev .line{position:absolute;left:13px;top:28px;bottom:0;width:1px;background:#E2DED6}
+.ev .body{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;padding-top:4px}
+</style>
+</helmet>
+
+<div style="display: flex; height: 100vh; min-height: 720px; overflow: hidden; flex-wrap: wrap">
+
+  <nav class="nav" aria-label="Principal" style="width: 232px; flex: none; background: #14262B; color: #C9D6D6; display: flex; flex-direction: column; padding: 20px 14px; gap: 4px">
+    <div style="display: flex; align-items: center; gap: 10px; padding: 4px 12px 18px">
+      <div class="serif" style="width: 30px; height: 30px; border-radius: 9px; background: {{accent}}; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 600; font-size: 20px">n</div>
+      <div>
+        <div class="serif" style="font-size: 21px; color: #fff; line-height: 1">nexo</div>
+        <div style="font-size: 11px; color: #8FA3A3; margin-top: 3px">Be essence · Canoas</div>
+      </div>
+    </div>
+    <a href="Main.dc.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span>Painel</span></a>
+    <a href="Caixa.dc.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg><span style="flex: 1">Caixa</span><span class="num" style="background: #0E6E63; color: #fff; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px">12</span></a>
+    <a href="Funil.dc.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 5v11"/><path d="M12 5v6"/><path d="M18 5v14"/></svg><span>Funil</span></a>
+    <a href="Contato.dc.html" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span>Contatos</span></a>
+    <a href="Agenda.dc.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span>Agenda</span></a>
+    <a href="Dashboard.dc.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M18 17V9M13 17V5M8 17v-3"/></svg><span>Relatórios</span></a>
+    <div style="flex: 1"></div>
+    <a href="Configuracoes.dc.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3"/><path d="M1 14h6M9 8h6M17 16h6"/></svg><span>Configurações</span></a>
+    <div style="margin: 10px 0 0; padding: 12px; border-radius: 10px; background: rgba(255,255,255,.06); display: flex; flex-direction: column; gap: 6px">
+      <div style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #fff; font-weight: 500"><span style="width: 8px; height: 8px; border-radius: 50%; background: #4ADE80; flex: none" aria-hidden="true"></span>WhatsApp conectado</div>
+      <div class="mono" style="color: #9FB1B1; font-size: 12px">+55 51 9640-1377</div>
+    </div>
+    <div style="display: flex; align-items: center; gap: 10px; padding: 12px 8px 2px">
+      <div class="avatar" style="width: 30px; height: 30px; background: #C9D6D6; color: #14262B; font-size: 12px">LC</div>
+      <div style="line-height: 1.2"><div style="color: #fff; font-size: 13px; font-weight: 500">Lucas</div><div style="font-size: 11px; color: #8FA3A3">admin</div></div>
+    </div>
+  </nav>
+
+  <main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; height: 100vh; min-height: 720px">
+
+    <header style="flex: none; display: flex; align-items: center; gap: 12px; padding: 10px 20px; border-bottom: 1px solid #E2DED6; background: #F6F4EF; flex-wrap: wrap">
+      <nav aria-label="Caminho" style="display: flex; align-items: center; gap: 8px; font-size: 13px"><a href="Contato.dc.html" style="text-decoration: none; font-weight: 500">Contatos</a><span class="muted" aria-hidden="true">/</span><span class="muted">Mariana Souza</span></nav>
+      <div style="flex: 1"></div>
+      <a class="btn" href="Caixa.dc.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>Abrir conversa</a>
+      <a class="btn btn-primary" href="Agenda.dc.html" style="background: {{accent}}; border-color: {{accent}}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>Agendar</a>
+      <button class="btn icon-btn" type="button" aria-label="Mais ações"><svg viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/><circle cx="5" cy="12" r="1.6"/></svg></button>
+    </header>
+
+    <div style="flex: 1; min-height: 0; display: flex; flex-wrap: wrap; gap: 0">
+
+      <aside aria-label="Dados do contato" style="flex: 1 1 288px; max-width: 320px; min-width: 0; overflow: auto; padding: 20px; border-right: 1px solid #E2DED6; display: flex; flex-direction: column; gap: 16px">
+        <div style="display: flex; align-items: center; gap: 12px">
+          <div class="avatar" style="width: 52px; height: 52px; font-size: 18px; background: #FBEEDC; color: #8A4B06">MS</div>
+          <div style="min-width: 0">
+            <h1 class="serif" style="margin: 0; font-size: 22px; font-weight: 500; line-height: 1.15">Mariana Souza</h1>
+            <div class="mono muted">+55 51 99812-4471</div>
+          </div>
+        </div>
+        <div style="display: flex; gap: 6px; flex-wrap: wrap"><span class="chip chip-mute">Canoas</span><span class="chip chip-mute">Limpeza de pele</span><button class="btn" type="button" style="height: 22px; padding: 0 8px; font-size: 12px; border-radius: 999px">+ tag</button></div>
+
+        <div class="card" style="padding: 14px; display: flex; flex-direction: column; gap: 12px">
+          <span class="label">Sobre</span>
+          <dl style="margin: 0; display: flex; flex-direction: column; gap: 10px">
+            <div class="field"><dt>E-mail</dt><dd class="muted">— adicionar</dd></div>
+            <div class="field"><dt>Origem</dt><dd>Instagram · anúncio limpeza de pele</dd></div>
+            <div class="field"><dt>Primeiro contato</dt><dd class="num">Qui 3 dez · 09:41</dd></div>
+            <div class="field"><dt>Opt-in de follow-up</dt><dd style="display: flex; align-items: center; gap: 6px"><svg viewBox="0 0 24 24" fill="none" stroke="#14532D" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="width: 14px; height: 14px"><path d="M20 6 9 17l-5-5"/></svg>Aceitou (pela Ana)</dd></div>
+            <div class="field"><dt>Observações</dt><dd class="muted" style="font-style: italic">Prefere horários à tarde.</dd></div>
+          </dl>
+        </div>
+
+        <div class="card" style="padding: 14px; display: flex; flex-direction: column; gap: 12px; border-color: #CFE5E0">
+          <div style="display: flex; align-items: center; gap: 8px"><span class="label">Identificado pela Ana</span><span class="chip chip-ana"><svg viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><path d="M12 3l1.8 4.6 4.7 1.8-4.7 1.8L12 16l-1.8-4.8L5.5 9.4l4.7-1.8z"/></svg>IA</span></div>
+          <dl style="margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px">
+            <div class="field"><dt>Procedimento</dt><dd>Limpeza de pele profunda</dd></div>
+            <div class="field"><dt>Unidade</dt><dd>Canoas</dd></div>
+            <div class="field"><dt>Temperatura</dt><dd style="display: flex; align-items: center; gap: 6px"><span style="width: 8px; height: 8px; border-radius: 50%; background: #B4660F" aria-hidden="true"></span>Quente</dd></div>
+            <div class="field"><dt>Status (RA-15)</dt><dd class="mono">pre_reservado</dd></div>
+            <div class="field" style="grid-column: span 2"><dt>Handoff</dt><dd><span class="chip chip-hand">Lucas · quer confirmar horário</span></dd></div>
+            <div class="field" style="grid-column: span 2"><dt>Pedido de agendamento</dt><dd>“Quinta à tarde, Canoas, pode ser 15h”</dd></div>
+          </dl>
+          <span class="muted" style="font-size: 11px">Atualizado pela Ana há 8 min · somente leitura</span>
+        </div>
+      </aside>
+
+      <section aria-label="Linha do tempo" style="flex: 3 1 420px; min-width: 0; display: flex; flex-direction: column; min-height: 0">
+        <div style="display: flex; align-items: center; gap: 4px; padding: 14px 20px 8px; flex-wrap: wrap" role="tablist" aria-label="Filtrar linha do tempo">
+          <button class="tab" type="button" role="tab" aria-selected="true">Tudo</button>
+          <button class="tab" type="button" role="tab" aria-selected="false">Mensagens</button>
+          <button class="tab" type="button" role="tab" aria-selected="false">Etapas</button>
+          <button class="tab" type="button" role="tab" aria-selected="false">Agendamentos</button>
+          <button class="tab" type="button" role="tab" aria-selected="false">Edições</button>
+          <div style="flex: 1"></div>
+          <button class="btn" type="button" style="height: 30px; padding: 0 10px; font-size: 13px">Adicionar observação</button>
+        </div>
+
+        <div style="flex: 1; min-height: 0; overflow: auto; padding: 8px 20px 20px">
+          <div class="label" style="margin: 8px 0 14px">Hoje · quinta, 3 de dezembro</div>
+
+          <div class="ev">
+            <div class="ico" style="background: #FBEEDC; border-color: #F0D7B5"><svg viewBox="0 0 24 24" fill="none" stroke="#8A4B06" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div><div class="line" aria-hidden="true"></div>
+            <div class="body"><div><strong style="font-weight: 600">Lucas</strong> respondeu pela caixa <span class="muted num">· 09:55</span></div><div class="muted" style="font-size: 13px">“Quinta às 15h está reservado para você em Canoas…”</div></div>
+          </div>
+
+          <div class="ev">
+            <div class="ico" style="background: #E3F1EE; border-color: #CFE5E0"><svg viewBox="0 0 24 24" fill="#0A554C" stroke="none" aria-hidden="true"><path d="M12 3l1.8 4.6 4.7 1.8-4.7 1.8L12 16l-1.8-4.8L5.5 9.4l4.7-1.8z"/></svg></div><div class="line" aria-hidden="true"></div>
+            <div class="body">
+              <div><strong style="font-weight: 600">Ana</strong> moveu para <span class="chip chip-mute">Pré-reservado</span> e passou o bastão para Lucas <span class="muted num">· 09:44</span></div>
+              <div class="muted" style="font-size: 13px">Motivo: quer confirmar horário · pedido: quinta, 15h · temperatura: quente</div>
+            </div>
+          </div>
+
+          <div class="ev">
+            <div class="ico" style="background: #E3F1EE; border-color: #CFE5E0"><svg viewBox="0 0 24 24" fill="#0A554C" stroke="none" aria-hidden="true"><path d="M12 3l1.8 4.6 4.7 1.8-4.7 1.8L12 16l-1.8-4.8L5.5 9.4l4.7-1.8z"/></svg></div><div class="line" aria-hidden="true"></div>
+            <div class="body"><div><strong style="font-weight: 600">Ana</strong> moveu para <span class="chip chip-mute">Qualificado</span> <span class="muted num">· 09:43</span></div><div class="muted" style="font-size: 13px">Preencheu procedimento (limpeza de pele profunda) e unidade (Canoas)</div></div>
+          </div>
+
+          <div class="ev">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="#1B2A2E" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></div><div class="line" aria-hidden="true"></div>
+            <div class="body"><div>Conversa no WhatsApp · 6 mensagens <span class="muted num">· 09:41–09:52</span></div><div class="muted" style="font-size: 13px">Mariana 3 · Ana 2 · Lucas 1 · <a href="Caixa.dc.html">abrir conversa</a></div></div>
+          </div>
+
+          <div class="ev">
+            <div class="ico" style="background: #E3F1EE; border-color: #CFE5E0"><svg viewBox="0 0 24 24" fill="#0A554C" stroke="none" aria-hidden="true"><path d="M12 3l1.8 4.6 4.7 1.8-4.7 1.8L12 16l-1.8-4.8L5.5 9.4l4.7-1.8z"/></svg></div><div class="line" aria-hidden="true"></div>
+            <div class="body"><div><strong style="font-weight: 600">Ana</strong> moveu para <span class="chip chip-mute">Informado</span> <span class="muted num">· 09:41</span></div></div>
+          </div>
+
+          <div class="ev" style="padding-bottom: 4px">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="#1B2A2E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg></div>
+            <div class="body"><div><strong style="font-weight: 600">Sistema</strong> criou o contato e o card em <span class="chip chip-mute">Novo</span> <span class="muted num">· 09:41</span></div><div class="muted" style="font-size: 13px">Primeira mensagem recebida no número da clínica · origem Instagram</div></div>
+          </div>
+        </div>
+      </section>
+
+      <aside aria-label="Card, agenda e conversa" style="flex: 1 1 288px; max-width: 320px; min-width: 0; overflow: auto; padding: 20px; border-left: 1px solid #E2DED6; background: #FBFAF7; display: flex; flex-direction: column; gap: 14px">
+        <div class="card" style="padding: 14px; display: flex; flex-direction: column; gap: 12px">
+          <div style="display: flex; justify-content: space-between; align-items: center"><span class="label">Card no funil</span><a href="Funil.dc.html" style="font-size: 12px; font-weight: 500">Ver no funil</a></div>
+          <div class="muted" style="font-size: 12px">Pipeline <strong style="color: #1B2A2E; font-weight: 500">Atendimento Ana</strong></div>
+          <label style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 11px; color: #5B6A6E; font-weight: 500">Etapa</span><select class="input" style="appearance: auto"><option>Novo</option><option>Informado</option><option>Qualificado</option><option selected>Pré-reservado</option><option>Confirmado</option><option>Pós-atendimento</option></select></label>
+          <dl style="margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px">
+            <div class="field"><dt>Responsável</dt><dd style="display: flex; align-items: center; gap: 6px"><span class="avatar" style="width: 20px; height: 20px; font-size: 10px; background: #C9D6D6; color: #14262B" aria-hidden="true">LC</span>Lucas</dd></div>
+            <div class="field"><dt>Valor</dt><dd class="muted">—</dd></div>
+            <div class="field"><dt>Na etapa há</dt><dd class="num">12 min</dd></div>
+            <div class="field"><dt>Origem do card</dt><dd>Automático</dd></div>
+          </dl>
+        </div>
+
+        <div class="card" style="padding: 14px; display: flex; flex-direction: column; gap: 10px">
+          <div style="display: flex; justify-content: space-between; align-items: center"><span class="label">Agendamentos</span><a href="Agenda.dc.html" style="font-size: 12px; font-weight: 500">Agenda</a></div>
+          <div style="border: 1px dashed #E8C9A3; background: #FFF9F1; border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px">
+            <div style="display: flex; align-items: center; gap: 6px"><span class="chip chip-hand">Pedido pela Ana</span></div>
+            <div style="font-size: 13px"><strong style="font-weight: 600">Qui 3 dez · 15:00</strong> · Canoas · Limpeza de pele profunda</div>
+            <a class="btn btn-primary" href="Agenda.dc.html" style="background: {{accent}}; border-color: {{accent}}; height: 34px">Criar agendamento</a>
+          </div>
+          <div class="muted" style="font-size: 12px">Nenhum agendamento anterior.</div>
+        </div>
+
+        <div class="card" style="padding: 14px; display: flex; flex-direction: column; gap: 10px">
+          <span class="label">Conversa</span>
+          <div style="display: flex; align-items: center; gap: 8px"><span style="width: 8px; height: 8px; border-radius: 50%; background: #0E6E63" aria-hidden="true"></span><span>Aberta · atribuída a Lucas</span></div>
+          <div class="muted" style="font-size: 13px">Última mensagem há 8 min: “Pode sim!”</div>
+          <a class="btn" href="Caixa.dc.html">Abrir conversa</a>
+        </div>
+      </aside>
+
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#0E6E63","options":["#0E6E63","#1D4ED8","#7C2D12","#4A1D96"],"section":"Tema"},"$preview":{"width":1280,"height":880}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { accent: this.props.accent ?? '#0E6E63' };
+  }
+}
+</script>
+</body>
+</html>
