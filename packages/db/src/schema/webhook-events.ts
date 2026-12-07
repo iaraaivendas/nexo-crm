@@ -26,5 +26,6 @@ export const webhookEvents = pgTable(
     index("webhook_events_organization_id_idx").on(t.organizationId),
     index("webhook_events_connection_id_idx").on(t.connectionId),
     index("webhook_events_received_at_idx").on(t.receivedAt),
+    index("webhook_events_agent_id_idx").on(t.agentId),
   ],
 );

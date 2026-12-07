@@ -4,7 +4,12 @@ import { eq, inArray } from "drizzle-orm";
 
 type DealRow = typeof schema.deals.$inferSelect;
 
-/** `Deal` do contrato. Handoff (Task 25) e próximo agendamento (Task 27) entram depois. */
+/** `Handoff` do contrato a partir do que o agente gravou no card. */
+export function presentHandoff(h: schema.DealHandoff | null | undefined) {
+  return h?.ativo ? { active: true, to: h.destino, reason: h.motivo, since: h.desde } : null;
+}
+
+/** `Deal` do contrato. Próximo agendamento entra com a agenda (Task 27). */
 export async function presentDeals(tx: Tx, rows: DealRow[]) {
   if (rows.length === 0) return [];
   const contactIds = [...new Set(rows.map((d) => d.contactId))];
@@ -67,7 +72,7 @@ export async function presentDeals(tx: Tx, rows: DealRow[]) {
       fields: d.fields,
       origin: d.origin,
       aiHandling: conv?.aiHandling ?? false,
-      handoff: null,
+      handoff: presentHandoff(d.handoff),
       enteredStageAt: d.enteredStageAt.toISOString(),
       lastInteractionAt: conv?.lastMessageAt?.toISOString() ?? null,
       nextAppointment: null,

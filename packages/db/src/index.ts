@@ -3,6 +3,8 @@ export { type Cipher, createCipher, DEV_ENCRYPTION_KEY } from "./crypto.ts";
 export { messagePreview, orgTimezone, recordMessageTimeline } from "./messaging.ts";
 export { MIGRATIONS_FOLDER, runMigrations } from "./migrate.ts";
 export {
+  type AgentState,
+  agentStateByContact,
   createPipeline,
   type DealBadge,
   ensureAutoDeal,

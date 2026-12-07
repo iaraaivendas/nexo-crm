@@ -4,6 +4,7 @@ import { type EventJob, type MediaJob, QUEUE_NAMES } from "@nexo/shared";
 import { createStorage, storageConfigFromEnv } from "@nexo/storage";
 import { Queue, Worker } from "bullmq";
 import { Redis } from "ioredis";
+import { applyAgentLeadEvent } from "./agent/apply-lead-event.ts";
 import { processEvolutionEvent } from "./evolution/process-event.ts";
 import { downloadMedia, markMediaFailed } from "./media/download.ts";
 import { createPublisher } from "./publish.ts";
@@ -61,6 +62,13 @@ const evolutionWorker = new Worker<EventJob>(
   { connection, prefix: "nexo", concurrency: 1 },
 );
 
+// Concorrência 1: eventos dos agentes aplicados na ordem de chegada.
+const agentWorker = new Worker<EventJob>(
+  QUEUE_NAMES.agentEvents,
+  (job) => applyAgentLeadEvent({ db, publish }, job.data.eventId),
+  { connection, prefix: "nexo", concurrency: 1 },
+);
+
 const mediaWorker = new Worker<MediaJob>(
   QUEUE_NAMES.mediaDownload,
   async (job) => {
@@ -72,6 +80,9 @@ const mediaWorker = new Worker<MediaJob>(
 
 evolutionWorker.on("failed", (job, error) => {
   console.error(`[worker] evento ${job?.id} falhou`, error);
+});
+agentWorker.on("failed", (job, error) => {
+  console.error(`[worker] evento de agente ${job?.id} falhou`, error);
 });
 mediaWorker.on("failed", (job, error) => {
   console.error(`[worker] mídia ${job?.id} falhou (tentativa ${job?.attemptsMade})`, error);
@@ -85,7 +96,7 @@ mediaWorker.on("failed", (job, error) => {
 console.log(`Nexo worker iniciado (armazenamento: ${storage.driver})`);
 
 async function shutdown() {
-  await Promise.all([evolutionWorker.close(), mediaWorker.close()]);
+  await Promise.all([evolutionWorker.close(), agentWorker.close(), mediaWorker.close()]);
   await mediaQueue.close();
   publisher.disconnect();
   connection.disconnect();

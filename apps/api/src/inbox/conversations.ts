@@ -1,6 +1,7 @@
 import type { Tx } from "@nexo/db";
 import * as schema from "@nexo/db";
 import { and, desc, eq, inArray, isNotNull, isNull, type SQL, sql } from "drizzle-orm";
+import { presentHandoff } from "../deals/present.ts";
 import { authorNames, presentAuthor } from "./present.ts";
 
 export type ConversationFilter =
@@ -87,10 +88,9 @@ export async function loadConversations(tx: Tx, where: SQL | undefined) {
     tx,
     last.map((l) => l.author),
   );
-  const deals = await schema.latestDealsByContact(
-    tx,
-    rows.map((r) => r.contact.id),
-  );
+  const contactIds = rows.map((r) => r.contact.id);
+  const deals = await schema.latestDealsByContact(tx, contactIds);
+  const agentState = await schema.agentStateByContact(tx, contactIds);
 
   return rows.map(({ conversation: c, contact, assignee, connection }) => {
     const lm = lastBy.get(c.id);
@@ -109,8 +109,7 @@ export async function loadConversations(tx: Tx, where: SQL | undefined) {
           }
         : null,
       aiHandling: c.aiHandling,
-      // Preenchido pela API de agentes (Task 25).
-      handoff: null,
+      handoff: presentHandoff(agentState.get(contact.id)?.handoff),
       awaitingSince: c.aiHandling ? null : (c.awaitingSince?.toISOString() ?? null),
       deal: dealBadge(deals.get(contact.id)),
       connection: connection?.id ? { id: connection.id, status: connection.status } : null,

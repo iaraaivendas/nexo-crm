@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import * as schema from "./schema/index.ts";
 import type { StageKind } from "./schema/pipelines.ts";
 import type { Tx } from "./with-org.ts";
@@ -181,6 +181,34 @@ export async function ensureAutoDeal(
     to: { name: stage.name, color: stage.color },
   });
   return deal;
+}
+
+/** Card do agente mais recente de cada contato: campos, handoff e quando o agente mexeu. */
+export async function agentStateByContact(tx: Tx, contactIds: string[]) {
+  if (contactIds.length === 0) return new Map<string, AgentState>();
+  const d = schema.deals;
+  const rows = await tx
+    .selectDistinctOn([d.contactId], {
+      contactId: d.contactId,
+      fields: d.fields,
+      handoff: d.handoff,
+      agentUpdatedAt: d.agentUpdatedAt,
+    })
+    .from(d)
+    .where(and(inArray(d.contactId, contactIds), isNotNull(d.agentUpdatedAt)))
+    .orderBy(d.contactId, desc(d.agentUpdatedAt));
+  return new Map(
+    rows.map(({ contactId, agentUpdatedAt, ...state }) => [
+      contactId,
+      { ...state, agentUpdatedAt: agentUpdatedAt as Date },
+    ]),
+  );
+}
+
+export interface AgentState {
+  fields: Record<string, unknown>;
+  handoff: schema.DealHandoff | null;
+  agentUpdatedAt: Date;
 }
 
 export interface DealBadge {

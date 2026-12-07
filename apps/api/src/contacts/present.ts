@@ -1,10 +1,30 @@
 import type { Tx } from "@nexo/db";
 import * as schema from "@nexo/db";
 import { desc, eq, sql } from "drizzle-orm";
+import { presentHandoff } from "../deals/present.ts";
 
 type ContactRow = typeof schema.contacts.$inferSelect;
 
-/** `ContactDetail` do contrato; módulo IA (Task 25) e agenda (Task 27) entram depois. */
+const text = (v: unknown) => (typeof v === "string" ? v : null);
+const TEMPERATURES = ["frio", "morno", "quente"] as const;
+
+/** Seção "Identificado pela Ana" da ficha. */
+function presentAi(state: schema.AgentState) {
+  const f = state.fields;
+  const temperatura = TEMPERATURES.find((t) => t === f.temperatura) ?? null;
+  return {
+    procedimento: text(f.procedimento),
+    unidade: text(f.unidade),
+    temperatura,
+    statusFunil: text(f.status_funil),
+    handoff: presentHandoff(state.handoff),
+    preReserva: text(f.pre_reserva),
+    optInFollowup: typeof f.opt_in_followup === "boolean" ? f.opt_in_followup : null,
+    updatedAt: state.agentUpdatedAt.toISOString(),
+  };
+}
+
+/** `ContactDetail` do contrato; a agenda entra com a Task 27. */
 export async function presentContactDetail(tx: Tx, contact: ContactRow) {
   const cv = schema.conversations;
   const [conv] = await tx
@@ -22,6 +42,7 @@ export async function presentContactDetail(tx: Tx, contact: ContactRow) {
     .orderBy(sql`${cv.lastMessageAt} desc nulls last`, desc(cv.createdAt))
     .limit(1);
   const deals = await schema.latestDealsByContact(tx, [contact.id]);
+  const agent = (await schema.agentStateByContact(tx, [contact.id])).get(contact.id);
 
   return {
     id: contact.id,
@@ -37,7 +58,7 @@ export async function presentContactDetail(tx: Tx, contact: ContactRow) {
     notes: contact.notes,
     optIn: contact.optIn,
     fields: contact.fields,
-    ai: null,
+    ai: agent ? presentAi(agent) : null,
     conversation: conv
       ? {
           id: conv.id,

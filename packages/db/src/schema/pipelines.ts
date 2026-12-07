@@ -57,6 +57,15 @@ export const stages = pgTable(
 
 export type DealOrigin = "manual" | "auto" | "agent";
 
+/** Handoff pedido pelo agente (selo no card e na conversa). */
+export interface DealHandoff {
+  ativo: boolean;
+  tipo: string | null;
+  motivo: string | null;
+  destino: string | null;
+  desde: string | null;
+}
+
 /** Card do funil. */
 export const deals = pgTable(
   "deals",
@@ -83,6 +92,10 @@ export const deals = pgTable(
     /** Preenchido ao entrar numa etapa de ganho ou perda. */
     closedAt: timestamp("closed_at", { withTimezone: true }),
     origin: text("origin").$type<DealOrigin>().notNull().default("manual"),
+    handoff: jsonb("handoff").$type<DealHandoff | null>(),
+    /** `atualizado_em` do último evento do agente aplicado: evento mais velho não regride. */
+    agentUpdatedAt: timestamp("agent_updated_at", { withTimezone: true }),
+    lastAgentEventId: text("last_agent_event_id"),
   },
   (t) => [
     index("deals_organization_id_idx").on(t.organizationId),

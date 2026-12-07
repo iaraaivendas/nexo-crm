@@ -332,3 +332,60 @@ describe("nova conversa pelo contato", () => {
     expect(again).toMatchObject({ id: conv.id, status: "aberta" });
   });
 });
+
+describe("o que a Ana identificou", () => {
+  it("ficha mostra a seção IA e a caixa e o card mostram o handoff", async () => {
+    const conn = await seedConnection();
+    await schema.withOrg(ctx.db, orgId, async (tx) => {
+      await tx
+        .insert(schema.conversations)
+        .values({ organizationId: orgId, connectionId: conn.id, contactId });
+      const p = await schema.seedPipelineRa15(tx, orgId);
+      await tx.insert(schema.deals).values({
+        organizationId: orgId,
+        pipelineId: p.id,
+        stageId: (await schema.initialStage(tx, p.id))?.id ?? "",
+        contactId,
+        title: "Paciente Teste",
+        origin: "agent",
+        fields: {
+          procedimento: "Botox",
+          unidade: "Centro",
+          temperatura: "quente",
+          status_funil: "pre_reservado",
+          pre_reserva: "2026-12-10T14:00",
+          opt_in_followup: true,
+        },
+        handoff: {
+          ativo: true,
+          tipo: "humano",
+          motivo: "pediu preço",
+          destino: "Recepção",
+          desde: "2026-12-07T18:00:00.000Z",
+        },
+        agentUpdatedAt: new Date("2026-12-07T18:00:00Z"),
+      });
+    });
+    const handoff = {
+      active: true,
+      to: "Recepção",
+      reason: "pediu preço",
+      since: "2026-12-07T18:00:00.000Z",
+    };
+    const detail = (await get(`/api/org/contacts/${contactId}`)).json();
+    expect(detail.ai).toEqual({
+      procedimento: "Botox",
+      unidade: "Centro",
+      temperatura: "quente",
+      statusFunil: "pre_reservado",
+      handoff,
+      preReserva: "2026-12-10T14:00",
+      optInFollowup: true,
+      updatedAt: "2026-12-07T18:00:00.000Z",
+    });
+    const [conversation] = (await get("/api/org/conversations")).json();
+    expect(conversation.handoff).toEqual(handoff);
+    const deal = (await get(`/api/org/deals/${detail.deal.id}`)).json();
+    expect(deal.handoff).toEqual(handoff);
+  });
+});
