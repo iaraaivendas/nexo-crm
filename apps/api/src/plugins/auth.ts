@@ -5,6 +5,7 @@ import { and, eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import fp from "fastify-plugin";
 import type { Auth } from "../auth.ts";
+import { logoUrl } from "../lib/logo.ts";
 
 export type PlatformRole = "superadmin" | "user";
 export type OrgRole = "admin" | "usuario";
@@ -30,6 +31,7 @@ export interface OrgContext {
   plan: Plan;
   limits: PlanLimits;
   timezone: string;
+  logoUrl: string | null;
 }
 
 declare module "fastify" {
@@ -103,6 +105,7 @@ export async function loadOrgContext(
       plan,
       limits: resolveLimits(plan, org.limitOverrides as Partial<PlanLimits> | null),
       timezone: org.timezone,
+      logoUrl: logoUrl(org.logo),
     },
     role: membership?.role === "usuario" ? "usuario" : "admin",
   };
