@@ -29,6 +29,7 @@ export interface ContatosSearch {
   q?: string;
   tag?: string;
   stageId?: string;
+  origin?: string;
   from?: DayKey;
   to?: DayKey;
   /** abre o formulário de novo contato */
@@ -39,6 +40,7 @@ export function validateContatosSearch(s: Record<string, unknown>): ContatosSear
     q: str(s.q),
     tag: str(s.tag),
     stageId: str(s.stageId),
+    origin: str(s.origin),
     from: day(s.from),
     to: day(s.to),
     novo: flag(s.novo),

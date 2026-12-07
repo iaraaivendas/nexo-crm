@@ -46,6 +46,20 @@ export function apiErrorCode(e: unknown): string | null {
   return null;
 }
 
+/** `422 { error: "validation", issues: [{ path, message }] }` → primeira mensagem de cada campo. */
+export function validationIssues(e: unknown): Record<string, string> {
+  if (!(e instanceof ApiError) || e.status !== 422 || !isRecord(e.body)) return {};
+  const { issues } = e.body;
+  if (!Array.isArray(issues)) return {};
+  const out: Record<string, string> = {};
+  for (const i of issues) {
+    if (!isRecord(i) || !Array.isArray(i.path) || typeof i.message !== "string") continue;
+    const key = String(i.path[0] ?? "");
+    if (!(key in out)) out[key] = i.message;
+  }
+  return out;
+}
+
 async function parseBody(res: Response): Promise<unknown> {
   if (res.status === 204) return null;
   const text = await res.text();

@@ -26,7 +26,11 @@ function AppLayout() {
   return (
     <AppShell
       hideBottomNav={inConversation}
-      fullHeight={pathname.startsWith("/caixa") || pathname.startsWith("/funil")}
+      fullHeight={
+        pathname.startsWith("/caixa") ||
+        pathname.startsWith("/funil") ||
+        pathname.startsWith("/contatos/")
+      }
     >
       {needsOrg ? (
         <EmptyState

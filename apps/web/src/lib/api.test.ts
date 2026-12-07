@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiError, apiFetch, isPlanLimitError } from "./api.ts";
+import { ApiError, apiFetch, isPlanLimitError, validationIssues } from "./api.ts";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -61,5 +61,26 @@ describe("isPlanLimitError", () => {
     ).toBe(false);
     expect(isPlanLimitError(new Error("x"))).toBe(false);
     expect(isPlanLimitError(null)).toBe(false);
+  });
+});
+
+describe("validationIssues", () => {
+  it("mapeia o 422 para mensagem por campo (a primeira de cada um)", () => {
+    const e = new ApiError(422, {
+      error: "validation",
+      issues: [
+        { path: ["phone"], message: "Telefone inválido. Use DDD e número." },
+        { path: ["phone"], message: "outra" },
+        { path: ["name"], message: "Informe o nome" },
+      ],
+    });
+    expect(validationIssues(e)).toEqual({
+      phone: "Telefone inválido. Use DDD e número.",
+      name: "Informe o nome",
+    });
+  });
+  it("devolve vazio para outros erros", () => {
+    expect(validationIssues(new ApiError(409, { error: "duplicate" }))).toEqual({});
+    expect(validationIssues(new Error("x"))).toEqual({});
   });
 });

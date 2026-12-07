@@ -4,6 +4,7 @@ import type { ConversationDetail } from "../conversations/types.ts";
 import type {
   ContactCreate,
   ContactDetail,
+  ContactFacets,
   ContactFilters,
   ContactList,
   ContactPatch,
@@ -16,6 +17,14 @@ export function useContacts(filters: ContactFilters & { limit?: number; offset?:
     queryKey: ["contacts", filters],
     queryFn: () => apiFetch<ContactList>(`/api/org/contacts${qs({ ...filters })}`),
     placeholderData: (prev) => prev,
+  });
+}
+
+export function useContactFacets() {
+  return useQuery({
+    queryKey: ["contacts", "facets"],
+    queryFn: () => apiFetch<ContactFacets>("/api/org/contacts/facets"),
+    staleTime: 60_000,
   });
 }
 

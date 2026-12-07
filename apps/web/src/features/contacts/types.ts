@@ -37,6 +37,12 @@ export interface ContactFilters {
   to?: string;
 }
 
+/** `GET /api/org/contacts/facets`: valores em uso, para os filtros da lista */
+export interface ContactFacets {
+  tags: { name: string; count: number }[];
+  origins: { name: string; count: number }[];
+}
+
 /** Campos fixos do módulo IA, preenchidos pelo agente (somente leitura na tela) */
 export interface ContactAiFields {
   procedimento: string | null;

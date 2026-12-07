@@ -633,6 +633,20 @@ on("POST", "/api/org/contacts", "org", ({ db, org, body }) => {
   return created(toContactDetail(db, c));
 });
 
+/** Valores existentes para os filtros da lista (registrado antes de `/:id`). */
+on("GET", "/api/org/contacts/facets", "org", ({ db, org }) => {
+  const tags = new Map<string, number>();
+  const origins = new Map<string, number>();
+  for (const c of db.contacts) {
+    if (c.orgId !== org.id) continue;
+    for (const t of c.tags) tags.set(t, (tags.get(t) ?? 0) + 1);
+    if (c.origin) origins.set(c.origin, (origins.get(c.origin) ?? 0) + 1);
+  }
+  const list = (m: Map<string, number>) =>
+    [...m].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count);
+  return ok({ tags: list(tags), origins: list(origins) });
+});
+
 on("GET", "/api/org/contacts/:id", "org", ({ db, org, params }) => {
   const c = db.contacts.find((x) => x.id === params.id && x.orgId === org.id);
   return c ? ok(toContactDetail(db, c)) : notFound();

@@ -151,7 +151,8 @@ interface MessagePage { items: Message[]; nextBefore: string | null }
 | Método | Caminho | Corpo / query | Resposta |
 | --- | --- | --- | --- |
 | GET | `/api/org/contacts` | `?q&tag&stageId&origin&from&to&limit=50&offset=0` | `{ items: ContactSummary[]; total: number }` |
-| POST | `/api/org/contacts` | `ContactCreate` | `201 ContactDetail` · `409 duplicate` · `422` |
+| GET | `/api/org/contacts/facets` | — | `{ tags: { name: string; count: number }[]; origins: { name: string; count: number }[] }` (registrar antes de `/:id`) |
+| POST | `/api/org/contacts` | `ContactCreate` | `201 ContactDetail` · `409 { error: "duplicate", existingId }` · `422` |
 | GET | `/api/org/contacts/:id` | — | `ContactDetail` |
 | PATCH | `/api/org/contacts/:id` | `ContactPatch` | `ContactDetail` (timeline `edicao`) |
 | GET | `/api/org/contacts/:id/timeline` | `?type=mensagem,etapa,handoff,agendamento,atribuicao,edicao,sistema` | `TimelineEvent[]` (mais novos primeiro) |
@@ -390,3 +391,9 @@ Quando o PLANO não fecha com a SPEC, a SPEC venceu. O que a tela precisou e o P
 38. **Selo do card** (um por card, por prioridade): Handoff → destino, Ana atendendo, próximo agendamento ("Qui 3 · 14:00"), não lidas, origem Ana. Depois vêm até duas tags e "+n".
 39. **Clique no card** abre a conversa (`/caixa/:conversationId`); card sem conversa abre a ficha do contato.
 40. **Modo mock sem persistência**: o banco simulado vive na memória da aba e volta ao seed ao recarregar. Por isso o teste do PLANO "a coluna destino mostra o card após recarregar" virou "sai do Funil e volta" (a tela busca de novo e o card continua na etapa nova).
+41. **Filtros da lista de contatos** `GET /api/org/contacts/facets`: tags e origens em uso, com contagem, para montar os menus de Tag e Origem sem baixar todos os contatos. Etapa usa `GET /api/org/pipelines` (agrupada por funil quando há mais de um).
+42. **Lista de contatos** pagina com "Mostrar mais" (aumenta `limit` de 50 em 50, `total` vem da API). Na URL: `/contatos?q&tag&stageId&origin&from&to&novo`; `from`/`to` (vindo do Painel) aparece como o filtro "Criados: 1 nov a 30 nov", que se tira no ×.
+43. **Ficha do contato**: três colunas a partir de 1280 px (dados · linha do tempo · card, agenda e conversa, como no layout); duas colunas até 768 px; uma coluna no celular, nessa ordem: dados, card/agenda/conversa, linha do tempo. O pedido de agendamento da Ana aparece só no cartão "Agendamentos" (na Caixa ele fica no card).
+44. **Abas da linha do tempo** usam `?type=`: Tudo; Mensagens = `mensagem`; Etapas = `etapa,handoff`; Agendamentos = `agendamento`; Edições = `edicao,atribuicao,sistema`.
+45. **"Adicionar observação"** leva ao campo Observações (decisão 18). O botão "Mais ações" do layout ficou de fora: a SPEC não define ações para ele.
+46. **Cadastro manual**: telefone repetido devolve `409 { error: "duplicate", existingId }` e o diálogo oferece "Abrir a ficha desse contato"; erros `422 { error: "validation", issues: [{ path, message }] }` aparecem embaixo do campo. Depois de salvar, a ficha abre; "Iniciar conversa" chama `POST /api/org/contacts/:id/conversations` e vai para a Caixa.

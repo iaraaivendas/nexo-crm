@@ -53,6 +53,8 @@ for (const vp of VIEWPORTS) {
       await page.waitForLoadState("networkidle");
       if (query === "abrir=1") {
         const first = page.locator("[data-first-item]").first();
+        // o modo mock não usa a rede: espera a lista aparecer antes de clicar
+        await first.waitFor({ timeout: 10_000 }).catch(() => undefined);
         if (await first.count()) {
           await first.click();
           await page.waitForLoadState("networkidle");
