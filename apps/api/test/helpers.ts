@@ -139,7 +139,7 @@ export async function memberSession(
   email: string,
   role: "admin" | "usuario" = "admin",
 ): Promise<{ cookie: string; userId: string }> {
-  await seedInvitation(ctx.db, organizationId, email, role);
+  const inv = await seedInvitation(ctx.db, organizationId, email, role);
   const up = await signUp(ctx.app, email);
   if (up.statusCode !== 200) throw new Error(`sign-up falhou: ${up.body}`);
   const [u] = await ctx.db.select().from(schema.user).where(eq(schema.user.email, email));
@@ -151,6 +151,10 @@ export async function memberSession(
     role,
     createdAt: new Date(),
   });
+  await ctx.db
+    .update(schema.invitation)
+    .set({ status: "accepted" })
+    .where(eq(schema.invitation.id, inv.id));
   return { cookie: await signIn(ctx.app, email), userId: u.id };
 }
 

@@ -1,0 +1,201 @@
+import { randomUUID } from "node:crypto";
+import * as schema from "@nexo/db";
+import { allows, requiredPlanFor } from "@nexo/shared";
+import { and, count, eq, gt } from "drizzle-orm";
+import type { FastifyPluginAsync } from "fastify";
+import { z } from "zod";
+import { audit } from "../../lib/audit.ts";
+import { Conflict, NotFound, PlanLimitError } from "../../lib/errors.ts";
+import { invitationMail } from "../../lib/mail-templates.ts";
+import { requireOrg, requireRole } from "../../plugins/org-context.ts";
+
+const inviteBody = z.object({
+  email: z.email().transform((e) => e.trim().toLowerCase()),
+  role: z.enum(["admin", "usuario"]),
+});
+const patchBody = z.object({
+  active: z.boolean().optional(),
+  role: z.enum(["admin", "usuario"]).optional(),
+});
+const idParams = z.object({ id: z.string().min(1) });
+
+/** Membros ativos + convites pendentes válidos: é o que conta no limite de usuários. */
+export async function countSeats(db: schema.Db, organizationId: string): Promise<number> {
+  const [members] = await db
+    .select({ n: count() })
+    .from(schema.member)
+    .where(and(eq(schema.member.organizationId, organizationId), eq(schema.member.active, true)));
+  const [pending] = await db
+    .select({ n: count() })
+    .from(schema.invitation)
+    .where(
+      and(
+        eq(schema.invitation.organizationId, organizationId),
+        eq(schema.invitation.status, "pending"),
+        gt(schema.invitation.expiresAt, new Date()),
+      ),
+    );
+  return (members?.n ?? 0) + (pending?.n ?? 0);
+}
+
+export const memberRoutes: FastifyPluginAsync = async (app) => {
+  app.addHook("preHandler", requireOrg);
+  const db = app.db;
+
+  app.get("/api/org/members", async (request) => {
+    const members = await db
+      .select({
+        id: schema.member.id,
+        userId: schema.user.id,
+        name: schema.user.name,
+        email: schema.user.email,
+        image: schema.user.image,
+        role: schema.member.role,
+        active: schema.member.active,
+        createdAt: schema.member.createdAt,
+      })
+      .from(schema.member)
+      .innerJoin(schema.user, eq(schema.user.id, schema.member.userId))
+      .where(eq(schema.member.organizationId, request.org.id))
+      .orderBy(schema.user.name);
+    const invitations = await db
+      .select({
+        id: schema.invitation.id,
+        email: schema.invitation.email,
+        role: schema.invitation.role,
+        status: schema.invitation.status,
+        expiresAt: schema.invitation.expiresAt,
+        createdAt: schema.invitation.createdAt,
+      })
+      .from(schema.invitation)
+      .where(
+        and(
+          eq(schema.invitation.organizationId, request.org.id),
+          eq(schema.invitation.status, "pending"),
+          gt(schema.invitation.expiresAt, new Date()),
+        ),
+      );
+    return { members, invitations };
+  });
+
+  app.post("/api/org/invitations", { preHandler: requireRole("admin") }, async (request, reply) => {
+    const body = inviteBody.parse(request.body);
+    const org = request.org;
+    const user = request.user;
+    if (!user) throw NotFound();
+
+    const [existingMember] = await db
+      .select({ id: schema.member.id })
+      .from(schema.member)
+      .innerJoin(schema.user, eq(schema.user.id, schema.member.userId))
+      .where(and(eq(schema.member.organizationId, org.id), eq(schema.user.email, body.email)));
+    if (existingMember) throw Conflict("already_member");
+    const [existingInvite] = await db
+      .select({ id: schema.invitation.id })
+      .from(schema.invitation)
+      .where(
+        and(
+          eq(schema.invitation.organizationId, org.id),
+          eq(schema.invitation.email, body.email),
+          eq(schema.invitation.status, "pending"),
+          gt(schema.invitation.expiresAt, new Date()),
+        ),
+      );
+    if (existingInvite) throw Conflict("already_invited");
+
+    const needed = (await countSeats(db, org.id)) + 1;
+    if (!allows(org.limits, "users", needed)) {
+      throw new PlanLimitError("users", requiredPlanFor("users", needed));
+    }
+
+    const [invitation] = await db
+      .insert(schema.invitation)
+      .values({
+        id: randomUUID(),
+        organizationId: org.id,
+        email: body.email,
+        role: body.role,
+        status: "pending",
+        expiresAt: new Date(Date.now() + 7 * 86_400_000),
+        inviterId: user.id,
+        createdAt: new Date(),
+      })
+      .returning();
+    if (!invitation) throw new Error("falha ao criar convite");
+    await app.sendMail(
+      invitationMail(body.email, org.name, `${app.config.baseUrl}/convite/${invitation.id}`),
+    );
+    await audit(db, {
+      actorUserId: user.id,
+      action: "invite_member",
+      organizationId: org.id,
+      data: { email: body.email, role: body.role },
+    });
+    return reply.code(201).send(invitation);
+  });
+
+  app.patch("/api/org/members/:id", { preHandler: requireRole("admin") }, async (request) => {
+    const { id } = idParams.parse(request.params);
+    const body = patchBody.parse(request.body);
+    const user = request.user;
+    if (!user) throw NotFound();
+    const [target] = await db
+      .select()
+      .from(schema.member)
+      .where(and(eq(schema.member.id, id), eq(schema.member.organizationId, request.org.id)));
+    if (!target) throw NotFound();
+    if (target.userId === user.id && (body.active === false || body.role === "usuario")) {
+      throw Conflict("cannot_change_self");
+    }
+    if (body.active === true && !target.active) {
+      const needed = (await countSeats(db, request.org.id)) + 1;
+      if (!allows(request.org.limits, "users", needed)) {
+        throw new PlanLimitError("users", requiredPlanFor("users", needed));
+      }
+    }
+    const [updated] = await db
+      .update(schema.member)
+      .set({
+        ...(body.active !== undefined && { active: body.active }),
+        ...(body.role !== undefined && { role: body.role }),
+      })
+      .where(eq(schema.member.id, id))
+      .returning();
+    if (body.active === false) {
+      // Sessões abertas nessa organização perdem o acesso na próxima requisição.
+      await db
+        .update(schema.session)
+        .set({ activeOrganizationId: null })
+        .where(
+          and(
+            eq(schema.session.userId, target.userId),
+            eq(schema.session.activeOrganizationId, request.org.id),
+          ),
+        );
+    }
+    await audit(db, {
+      actorUserId: user.id,
+      action: "update_member",
+      organizationId: request.org.id,
+      data: { memberId: id, ...body },
+    });
+    return updated;
+  });
+
+  app.post(
+    "/api/org/invitations/:id/cancel",
+    { preHandler: requireRole("admin") },
+    async (request) => {
+      const { id } = idParams.parse(request.params);
+      const [inv] = await db
+        .update(schema.invitation)
+        .set({ status: "canceled" })
+        .where(
+          and(eq(schema.invitation.id, id), eq(schema.invitation.organizationId, request.org.id)),
+        )
+        .returning();
+      if (!inv) throw NotFound();
+      return inv;
+    },
+  );
+};

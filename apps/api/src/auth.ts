@@ -61,7 +61,7 @@ export function createAuth({ db, config, sendMail }: AuthDeps) {
             const [m] = await db
               .select({ organizationId: schema.member.organizationId })
               .from(schema.member)
-              .where(eq(schema.member.userId, session.userId))
+              .where(and(eq(schema.member.userId, session.userId), eq(schema.member.active, true)))
               .orderBy(desc(schema.member.createdAt))
               .limit(1);
             return { data: { ...session, activeOrganizationId: m?.organizationId ?? null } };
@@ -108,6 +108,11 @@ export function createAuth({ db, config, sendMail }: AuthDeps) {
         allowUserToCreateOrganization: false,
         invitationExpiresIn: 60 * 60 * 24 * 7,
         schema: {
+          member: {
+            additionalFields: {
+              active: { type: "boolean", required: false, defaultValue: true, input: false },
+            },
+          },
           organization: {
             additionalFields: {
               timezone: { type: "string", required: true, defaultValue: "America/Sao_Paulo" },

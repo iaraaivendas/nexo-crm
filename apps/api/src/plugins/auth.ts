@@ -85,7 +85,13 @@ export async function loadOrgContext(
   const [membership] = await db
     .select({ role: schema.member.role })
     .from(schema.member)
-    .where(and(eq(schema.member.organizationId, org.id), eq(schema.member.userId, user.id)))
+    .where(
+      and(
+        eq(schema.member.organizationId, org.id),
+        eq(schema.member.userId, user.id),
+        eq(schema.member.active, true),
+      ),
+    )
     .limit(1);
   if (!membership && user.role !== "superadmin") return null;
   const plan = org.plan as Plan;

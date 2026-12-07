@@ -8,6 +8,8 @@ import { authPlugin } from "./plugins/auth.ts";
 import { healthRoutes } from "./routes/health.ts";
 import { meRoutes } from "./routes/me.ts";
 import { contactRoutes } from "./routes/org/contacts.ts";
+import { memberRoutes } from "./routes/org/members.ts";
+import { organizationRoutes } from "./routes/org/organization.ts";
 import { superadminOrganizationRoutes } from "./routes/superadmin/organizations.ts";
 
 declare module "fastify" {
@@ -51,6 +53,8 @@ export async function buildApp(
   await app.register(healthRoutes);
   await app.register(meRoutes);
   await app.register(contactRoutes);
+  await app.register(memberRoutes);
+  await app.register(organizationRoutes);
   await app.register(superadminOrganizationRoutes);
   return app;
 }

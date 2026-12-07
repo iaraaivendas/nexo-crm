@@ -103,6 +103,7 @@ export const member = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
     role: text("role").default("usuario").notNull(),
+    active: boolean("active").default(true).notNull(),
     createdAt: timestamp("created_at").notNull(),
   },
   (table) => [
