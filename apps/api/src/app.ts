@@ -13,6 +13,7 @@ import { realtimeRoutes } from "./realtime/ws.ts";
 import { healthRoutes } from "./routes/health.ts";
 import { meRoutes } from "./routes/me.ts";
 import { mediaRoutes } from "./routes/media.ts";
+import { orgAgentRoutes } from "./routes/org/agents.ts";
 import { connectionRoutes } from "./routes/org/connections.ts";
 import { contactRoutes } from "./routes/org/contacts.ts";
 import { conversationRoutes } from "./routes/org/conversations.ts";
@@ -20,6 +21,7 @@ import { dealRoutes } from "./routes/org/deals.ts";
 import { memberRoutes } from "./routes/org/members.ts";
 import { organizationRoutes } from "./routes/org/organization.ts";
 import { pipelineRoutes } from "./routes/org/pipelines.ts";
+import { superadminAgentRoutes } from "./routes/superadmin/agents.ts";
 import { superadminConnectionRoutes } from "./routes/superadmin/connections.ts";
 import { superadminHealthRoutes } from "./routes/superadmin/health.ts";
 import { superadminOrganizationRoutes } from "./routes/superadmin/organizations.ts";
@@ -110,5 +112,7 @@ export async function buildApp(
   await app.register(conversationRoutes);
   await app.register(pipelineRoutes);
   await app.register(dealRoutes);
+  await app.register(orgAgentRoutes);
+  await app.register(superadminAgentRoutes);
   return app;
 }
