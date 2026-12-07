@@ -3,7 +3,7 @@ import { Bot, Paperclip, SendHorizontal, X } from "lucide-react";
 import { type FormEvent, type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { useSendMessage } from "../../features/conversations/api.ts";
 import type { ConversationDetail } from "../../features/conversations/types.ts";
-import { useMedia } from "../../hooks/use-media.ts";
+import { COARSE, useMedia } from "../../hooks/use-media.ts";
 import { apiErrorCode } from "../../lib/api.ts";
 import { firstName, formatBytes } from "../../lib/format.ts";
 import { errorMessage } from "../states.tsx";
@@ -62,7 +62,7 @@ function OpenComposer({ conversation }: { conversation: ConversationDetail }) {
   const id = conversation.id;
   const send = useSendMessage(id);
   const qc = useQueryClient();
-  const touch = useMedia("(pointer: coarse)");
+  const touch = useMedia(COARSE);
   const [text, setText] = useState(() => drafts.get(id) ?? "");
   const [file, setFile] = useState<File | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);

@@ -15,3 +15,5 @@ export function useMedia(query: string): boolean {
 
 export const DESKTOP = "(min-width: 1024px)";
 export const WIDE = "(min-width: 1280px)";
+/** toque sem mouse: arrastar dá lugar ao menu "Mover para…" */
+export const COARSE = "(pointer: coarse)";

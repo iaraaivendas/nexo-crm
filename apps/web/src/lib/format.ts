@@ -185,6 +185,21 @@ export function formatAgo(v: string | number | Date | null | undefined, now = Da
   return `há ${formatDuration(s)}`;
 }
 
+/** Versão curta para cards: "agora" · "há 5 min" · "há 2 h" · "há 3 d" */
+export function formatAgoShort(
+  v: string | number | Date | null | undefined,
+  now = Date.now(),
+): string {
+  if (!v) return "—";
+  const s = Math.max(0, (now - toDate(v).getTime()) / 1000);
+  if (s < 45) return "agora";
+  const m = Math.round(s / 60);
+  if (m < 60) return `há ${Math.max(1, m)} min`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `há ${h} h`;
+  return `há ${Math.floor(h / 24)} d`;
+}
+
 /** Minutos desde o instante, para "Aguardando você · 40 min". */
 export function formatWaiting(v: string | number | Date, now = Date.now()): string {
   return formatDuration((now - toDate(v).getTime()) / 1000);

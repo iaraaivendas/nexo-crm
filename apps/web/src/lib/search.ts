@@ -85,16 +85,24 @@ export function validateAgendaSearch(s: Record<string, unknown>): AgendaSearch {
 export interface FunilSearch {
   pipelineId?: string;
   stageId?: string;
+  /** id de usuário, `me` ou `none` */
   assignedTo?: string;
   tag?: string;
   q?: string;
+  /** cards criados no período (dias inclusivos, fuso da organização) */
+  from?: DayKey;
+  to?: DayKey;
 }
 export function validateFunilSearch(s: Record<string, unknown>): FunilSearch {
+  const from = day(s.from);
+  const to = day(s.to);
   return {
     pipelineId: str(s.pipelineId),
     stageId: str(s.stageId),
     assignedTo: str(s.assignedTo),
     tag: str(s.tag),
     q: str(s.q),
+    from: from && to ? from : undefined,
+    to: from && to ? to : undefined,
   };
 }
