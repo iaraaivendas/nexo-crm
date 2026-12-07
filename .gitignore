@@ -9,3 +9,7 @@ test-results
 .superpowers
 coverage
 .data/
+!.env.development.example
+apps/web/e2e/screenshots/
+apps/web/test-results/
+apps/web/playwright-report/
