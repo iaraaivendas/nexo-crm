@@ -29,7 +29,8 @@ function AppLayout() {
       fullHeight={
         pathname.startsWith("/caixa") ||
         pathname.startsWith("/funil") ||
-        pathname.startsWith("/contatos/")
+        pathname.startsWith("/contatos/") ||
+        pathname.startsWith("/agenda")
       }
     >
       {needsOrg ? (

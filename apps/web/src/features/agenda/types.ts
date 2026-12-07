@@ -49,7 +49,7 @@ export interface AppointmentInput {
   subject: string;
   notes?: string | null;
   status: AppointmentStatus;
-  /** reenviado como `true` depois do `409 outside_hours`, quando a pessoa confirma o aviso */
+  /** reenviado como `true` depois do `409 fora_do_horario`, quando a pessoa confirma o aviso */
   confirmOutsideHours?: boolean;
 }
 

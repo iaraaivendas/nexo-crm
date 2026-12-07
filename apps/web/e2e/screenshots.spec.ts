@@ -14,6 +14,10 @@ const SCREENS: { name: string; path: string; user?: typeof ADMIN }[] = [
   { name: "contatos", path: "/contatos" },
   { name: "contato", path: "/contatos?abrir=1" },
   { name: "agenda", path: "/agenda" },
+  { name: "agenda-dia", path: "/agenda?view=dia" },
+  { name: "agenda-mes", path: "/agenda?view=mes" },
+  { name: "agenda-lista", path: "/agenda?view=lista" },
+  { name: "agenda-novo", path: "/agenda?novo=1" },
   { name: "relatorios", path: "/relatorios" },
   { name: "config-time", path: "/configuracoes/time" },
   { name: "config-funis", path: "/configuracoes/funis" },
@@ -49,7 +53,7 @@ for (const vp of VIEWPORTS) {
         );
       }
       const [path, query] = s.path.split("?");
-      await page.goto(path ?? "/");
+      await page.goto(query && query !== "abrir=1" ? s.path : (path ?? "/"));
       await page.waitForLoadState("networkidle");
       if (query === "abrir=1") {
         const first = page.locator("[data-first-item]").first();

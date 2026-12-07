@@ -1626,6 +1626,17 @@ export function createDb(now: number, plan: Plan, connection: "connected" | "dis
     addAppointment(c, deal, ts, PROCEDURES[p] as Proc, status, loc, pro);
   });
 
+  /* Um agendamento que não chegou ao Google, para a tela mostrar o motivo */
+  const failed = db.appointments.find(
+    (a) =>
+      a.professionalId === "u_helena" && a.status === "confirmado" && a.startsAt > iso(now + DAY),
+  );
+  if (failed)
+    failed.sync = {
+      status: "erro",
+      error: "o calendário escolhido não existe mais no Google",
+    };
+
   /* Blocos do Google da Dra. Helena (cinza, só leitura) */
   const blocks: [number, number, number, string][] = [
     [0, 12, 1, "Almoço com fornecedor"],
@@ -1636,7 +1647,7 @@ export function createDb(now: number, plan: Plan, connection: "connected" | "dis
   ];
   for (const [off, h, dur, title] of blocks) {
     let s = at(off, h);
-    if (localWeekday(s) === 0) s += DAY;
+    if (localWeekday(s) === 0) s += off < 0 ? -DAY : DAY;
     db.googleBlocks.push({
       id: id("gb"),
       orgId: ORG_ID,
