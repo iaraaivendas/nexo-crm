@@ -14,6 +14,8 @@ export default defineConfig({
     locale: "pt-BR",
     timezoneId: "America/Sao_Paulo",
     trace: "retain-on-failure",
+    // campos de hora e data no formato brasileiro (24 h), como no Chrome em português
+    launchOptions: { args: ["--lang=pt-BR"] },
   },
   projects: [
     {

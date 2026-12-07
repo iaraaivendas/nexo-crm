@@ -832,20 +832,26 @@
   grid-template-rows: 1fr;
   transition: grid-template-rows var(--acc-expand) var(--acc-ease);
 }
+/* fechado, o conteúdo fica invisível também para leitor de tela e Tab
+   (visibility troca no fim do recolhimento, para a animação aparecer) */
 .t-acc-panel-inner {
   overflow: hidden;
   opacity: 0;
   filter: blur(2px);
+  visibility: hidden;
   transition:
     opacity var(--acc-collapse) var(--acc-ease),
-    filter var(--acc-collapse) var(--acc-ease);
+    filter var(--acc-collapse) var(--acc-ease),
+    visibility 0s linear var(--acc-collapse);
 }
 .t-acc[data-open="true"] .t-acc-panel-inner {
   opacity: 1;
   filter: blur(0);
+  visibility: visible;
   transition:
     opacity var(--acc-expand) var(--acc-ease),
-    filter var(--acc-expand) var(--acc-ease);
+    filter var(--acc-expand) var(--acc-ease),
+    visibility 0s;
 }
 /* Flip the chevron vertically to turn the "v" into a "^".
    scaleY(-1) about the centre passes through a flat line at
