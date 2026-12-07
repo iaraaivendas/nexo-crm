@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import * as schema from "@nexo/db";
 import { allows, requiredPlanFor } from "@nexo/shared";
-import { and, count, eq, gt } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt } from "drizzle-orm";
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { audit } from "../../lib/audit.ts";
@@ -38,35 +38,73 @@ export async function countSeats(db: schema.Db, organizationId: string): Promise
   return (members?.n ?? 0) + (pending?.n ?? 0);
 }
 
+const memberColumns = {
+  id: schema.member.id,
+  userId: schema.user.id,
+  name: schema.user.name,
+  email: schema.user.email,
+  role: schema.member.role,
+  active: schema.member.active,
+  createdAt: schema.member.createdAt,
+};
+
+/** Pessoas da organização no formato `Member` da interface: ativas primeiro, depois por nome. */
+export function listMembers(db: schema.Db, organizationId: string, memberId?: string) {
+  return db
+    .select(memberColumns)
+    .from(schema.member)
+    .innerJoin(schema.user, eq(schema.user.id, schema.member.userId))
+    .where(
+      and(
+        eq(schema.member.organizationId, organizationId),
+        memberId ? eq(schema.member.id, memberId) : undefined,
+      ),
+    )
+    .orderBy(desc(schema.member.active), asc(schema.user.name));
+}
+
+const invitationColumns = {
+  id: schema.invitation.id,
+  email: schema.invitation.email,
+  role: schema.invitation.role,
+  status: schema.invitation.status,
+  expiresAt: schema.invitation.expiresAt,
+  createdAt: schema.invitation.createdAt,
+};
+
+/** Prévia pública do convite (a tela de aceite, antes do login). O id do convite é o segredo do link. */
+export const publicInvitationRoutes: FastifyPluginAsync = async (app) => {
+  app.get("/api/invitations/:id", async (request) => {
+    const { id } = idParams.parse(request.params);
+    const [inv] = await app.db
+      .select({
+        id: schema.invitation.id,
+        email: schema.invitation.email,
+        organizationName: schema.organization.name,
+        role: schema.invitation.role,
+        status: schema.invitation.status,
+        expiresAt: schema.invitation.expiresAt,
+      })
+      .from(schema.invitation)
+      .innerJoin(schema.organization, eq(schema.organization.id, schema.invitation.organizationId))
+      .where(eq(schema.invitation.id, id));
+    if (!inv) throw NotFound();
+    // Pendente mas vencido não pode mais ser aceito: a tela mostra como indisponível.
+    const status =
+      inv.status === "pending" && inv.expiresAt <= new Date() ? "canceled" : inv.status;
+    return { ...inv, status };
+  });
+};
+
 export const memberRoutes: FastifyPluginAsync = async (app) => {
   app.addHook("preHandler", requireOrg);
   const db = app.db;
 
-  app.get("/api/org/members", async (request) => {
-    const members = await db
-      .select({
-        id: schema.member.id,
-        userId: schema.user.id,
-        name: schema.user.name,
-        email: schema.user.email,
-        image: schema.user.image,
-        role: schema.member.role,
-        active: schema.member.active,
-        createdAt: schema.member.createdAt,
-      })
-      .from(schema.member)
-      .innerJoin(schema.user, eq(schema.user.id, schema.member.userId))
-      .where(eq(schema.member.organizationId, request.org.id))
-      .orderBy(schema.user.name);
-    const invitations = await db
-      .select({
-        id: schema.invitation.id,
-        email: schema.invitation.email,
-        role: schema.invitation.role,
-        status: schema.invitation.status,
-        expiresAt: schema.invitation.expiresAt,
-        createdAt: schema.invitation.createdAt,
-      })
+  app.get("/api/org/members", async (request) => listMembers(db, request.org.id));
+
+  app.get("/api/org/invitations", { preHandler: requireRole("admin") }, async (request) =>
+    db
+      .select(invitationColumns)
       .from(schema.invitation)
       .where(
         and(
@@ -74,9 +112,9 @@ export const memberRoutes: FastifyPluginAsync = async (app) => {
           eq(schema.invitation.status, "pending"),
           gt(schema.invitation.expiresAt, new Date()),
         ),
-      );
-    return { members, invitations };
-  });
+      )
+      .orderBy(desc(schema.invitation.createdAt)),
+  );
 
   app.post("/api/org/invitations", { preHandler: requireRole("admin") }, async (request, reply) => {
     const body = inviteBody.parse(request.body);
@@ -120,7 +158,7 @@ export const memberRoutes: FastifyPluginAsync = async (app) => {
         inviterId: user.id,
         createdAt: new Date(),
       })
-      .returning();
+      .returning(invitationColumns);
     if (!invitation) throw new Error("falha ao criar convite");
     await app.sendMail(
       invitationMail(body.email, org.name, `${app.config.baseUrl}/convite/${invitation.id}`),
@@ -145,7 +183,7 @@ export const memberRoutes: FastifyPluginAsync = async (app) => {
       .where(and(eq(schema.member.id, id), eq(schema.member.organizationId, request.org.id)));
     if (!target) throw NotFound();
     if (target.userId === user.id && (body.active === false || body.role === "usuario")) {
-      throw Conflict("cannot_change_self");
+      throw Conflict("self");
     }
     if (body.active === true && !target.active) {
       const needed = (await countSeats(db, request.org.id)) + 1;
@@ -153,14 +191,13 @@ export const memberRoutes: FastifyPluginAsync = async (app) => {
         throw new PlanLimitError("users", requiredPlanFor("users", needed));
       }
     }
-    const [updated] = await db
+    await db
       .update(schema.member)
       .set({
         ...(body.active !== undefined && { active: body.active }),
         ...(body.role !== undefined && { role: body.role }),
       })
-      .where(eq(schema.member.id, id))
-      .returning();
+      .where(eq(schema.member.id, id));
     if (body.active === false) {
       // Sessões abertas nessa organização perdem o acesso na próxima requisição.
       await db
@@ -179,23 +216,28 @@ export const memberRoutes: FastifyPluginAsync = async (app) => {
       organizationId: request.org.id,
       data: { memberId: id, ...body },
     });
+    const [updated] = await listMembers(db, request.org.id, id);
     return updated;
   });
 
-  app.post(
-    "/api/org/invitations/:id/cancel",
+  app.delete(
+    "/api/org/invitations/:id",
     { preHandler: requireRole("admin") },
-    async (request) => {
+    async (request, reply) => {
       const { id } = idParams.parse(request.params);
       const [inv] = await db
         .update(schema.invitation)
         .set({ status: "canceled" })
         .where(
-          and(eq(schema.invitation.id, id), eq(schema.invitation.organizationId, request.org.id)),
+          and(
+            eq(schema.invitation.id, id),
+            eq(schema.invitation.organizationId, request.org.id),
+            eq(schema.invitation.status, "pending"),
+          ),
         )
-        .returning();
+        .returning({ id: schema.invitation.id });
       if (!inv) throw NotFound();
-      return inv;
+      return reply.code(204).send();
     },
   );
 };

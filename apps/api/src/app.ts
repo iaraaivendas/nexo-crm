@@ -23,7 +23,7 @@ import { dashboardRoutes } from "./routes/org/dashboard.ts";
 import { dealRoutes } from "./routes/org/deals.ts";
 import { googleRoutes } from "./routes/org/google.ts";
 import { locationRoutes } from "./routes/org/locations.ts";
-import { memberRoutes } from "./routes/org/members.ts";
+import { memberRoutes, publicInvitationRoutes } from "./routes/org/members.ts";
 import { organizationRoutes } from "./routes/org/organization.ts";
 import { pipelineRoutes } from "./routes/org/pipelines.ts";
 import { superadminAgentRoutes } from "./routes/superadmin/agents.ts";
@@ -118,6 +118,7 @@ export async function buildApp(
   await app.register(meRoutes);
   await app.register(contactRoutes);
   await app.register(memberRoutes);
+  await app.register(publicInvitationRoutes);
   await app.register(organizationRoutes);
   await app.register(superadminOrganizationRoutes);
   await app.register(superadminConnectionRoutes);

@@ -7,7 +7,8 @@ import { z } from "zod";
 import { audit } from "../../lib/audit.ts";
 import { Conflict, HttpError, NotFound, PlanLimitError } from "../../lib/errors.ts";
 import { requireSuperadmin } from "../../plugins/superadmin.ts";
-import { presentConnection } from "../org/connections.ts";
+import { orgLimits } from "../../superadmin/present.ts";
+import { presentConnection, presentConnections } from "../org/connections.ts";
 
 const body = z.object({
   instanceName: z
@@ -29,7 +30,12 @@ export const superadminConnectionRoutes: FastifyPluginAsync = async (app) => {
         .from(schema.whatsappConnections)
         .where(eq(schema.whatsappConnections.organizationId, id)),
     );
-    return rows.map(presentConnection);
+    const [org] = await app.db
+      .select()
+      .from(schema.organization)
+      .where(eq(schema.organization.id, id));
+    if (!org) throw NotFound();
+    return presentConnections(rows, orgLimits(org).whatsappConnections);
   });
 
   app.post("/api/superadmin/organizations/:id/connections", async (request, reply) => {

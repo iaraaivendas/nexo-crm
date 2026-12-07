@@ -49,17 +49,30 @@ describe("superadmin › organizações", () => {
       payload: newOrg,
     });
     expect(res.statusCode).toBe(201);
-    const body = res.json();
-    expect(body.organization).toMatchObject({
+    const org = res.json();
+    expect(org).toEqual({
+      id: expect.any(String),
       name: "Be essence",
       slug: "be-essence",
       plan: "premium",
+      timezone: "America/Sao_Paulo",
+      createdAt: expect.any(String),
+      membersCount: 0,
+      connectionStatus: null,
+      connectionPhone: null,
+      lastEventAt: null,
+      errorsLast24h: 0,
     });
-    expect(body.invitation).toMatchObject({
+    const [invitation] = await ctx.db
+      .select()
+      .from(schema.invitation)
+      .where(eq(schema.invitation.organizationId, org.id));
+    expect(invitation).toMatchObject({
       email: "dona@be.exemplo.com",
       role: "admin",
       status: "pending",
     });
+    const body = { organization: org, invitation: invitation as { id: string } };
 
     const mail = ctx.mails.find((m) => m.to === "dona@be.exemplo.com");
     expect(mail?.text).toContain(`/convite/${body.invitation.id}`);
@@ -110,6 +123,41 @@ describe("superadmin › organizações", () => {
   it("lista, muda o plano com override e entra como, gravando audit_log", async () => {
     const cookie = await superadminSession(ctx);
     const a = await seedOrganization(ctx.db, { name: "Clínica A", plan: "essencial" });
+    const admin = await memberSession(ctx, a.id, "admin@a.exemplo.com", "admin");
+    const lastEventAt = new Date(Date.now() - 60_000);
+    await schema.withOrg(ctx.db, a.id, async (tx) => {
+      await tx.insert(schema.whatsappConnections).values([
+        {
+          organizationId: a.id,
+          instanceName: "a1",
+          phone: "5551999990000",
+          status: "connected",
+          createdAt: new Date(Date.now() - 2000),
+        },
+        { organizationId: a.id, instanceName: "a2", status: "disconnected" },
+      ]);
+      await tx.insert(schema.webhookEvents).values([
+        {
+          organizationId: a.id,
+          source: "evolution",
+          event: "messages.upsert",
+          instance: "a1",
+          payload: {},
+          error: "boom",
+          receivedAt: lastEventAt,
+        },
+        {
+          organizationId: a.id,
+          source: "evolution",
+          event: "messages.upsert",
+          instance: "a1",
+          payload: {},
+          error: "antigo",
+          receivedAt: new Date(Date.now() - 2 * 86_400_000),
+        },
+      ]);
+      await schema.seedPipelineRa15(tx, a.id);
+    });
 
     const list = await ctx.app.inject({
       method: "GET",
@@ -117,9 +165,57 @@ describe("superadmin › organizações", () => {
       headers: { cookie },
     });
     expect(list.statusCode).toBe(200);
-    expect(list.json().organizations).toEqual([
-      expect.objectContaining({ id: a.id, name: "Clínica A", plan: "essencial", members: 0 }),
+    expect(list.json()).toEqual([
+      {
+        id: a.id,
+        name: "Clínica A",
+        slug: expect.any(String),
+        plan: "essencial",
+        timezone: "America/Sao_Paulo",
+        createdAt: expect.any(String),
+        membersCount: 1,
+        connectionStatus: "disconnected",
+        connectionPhone: "5551999990000",
+        lastEventAt: lastEventAt.toISOString(),
+        errorsLast24h: 1,
+      },
     ]);
+
+    const detail = await ctx.app.inject({
+      method: "GET",
+      url: `/api/superadmin/organizations/${a.id}`,
+      headers: { cookie },
+    });
+    expect(detail.statusCode).toBe(200);
+    const d = detail.json();
+    expect(d).toMatchObject({
+      id: a.id,
+      membersCount: 1,
+      limits: { pipelines: 2, whatsappConnections: 1 },
+      limitOverrides: {},
+      members: [
+        {
+          userId: admin.userId,
+          email: "admin@a.exemplo.com",
+          role: "admin",
+          active: true,
+          createdAt: expect.any(String),
+        },
+      ],
+      agents: [],
+    });
+    expect(
+      d.connections.map((c: { instanceName: string; readOnly: boolean }) => [
+        c.instanceName,
+        c.readOnly,
+      ]),
+    ).toEqual([
+      ["a1", false],
+      ["a2", true],
+    ]);
+    expect(d.pipelines).toHaveLength(1);
+    expect(d.pipelines[0].name).toBe("Atendimento Ana");
+    expect(d.pipelines[0].stages[0]).toEqual({ key: "novo", name: expect.any(String) });
 
     const patch = await ctx.app.inject({
       method: "PATCH",
@@ -131,6 +227,9 @@ describe("superadmin › organizações", () => {
     expect(patch.json()).toMatchObject({
       plan: "profissional",
       limits: { users: 7, pipelines: 5 },
+      limitOverrides: { users: 7 },
+      membersCount: 1,
+      pipelines: [expect.objectContaining({ name: "Atendimento Ana" })],
     });
 
     const enter = await ctx.app.inject({

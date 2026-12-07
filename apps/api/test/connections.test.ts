@@ -136,13 +136,54 @@ describe("conexões de WhatsApp", () => {
       headers: { cookie: admin.cookie },
     });
     expect(qr.statusCode).toBe(200);
-    expect(qr.json()).toEqual({ qrBase64: "data:image/png;base64,QR" });
+    expect(qr.json()).toEqual({ status: "connecting", qrBase64: "data:image/png;base64,QR" });
 
     const list = await ctx.app.inject({
       method: "GET",
       url: "/api/org/connections",
       headers: { cookie: admin.cookie },
     });
-    expect(list.json()[0].status).toBe("connecting");
+    expect(list.json()[0]).toMatchObject({ status: "connecting", readOnly: false });
+  });
+
+  it("conexão além do limite do plano fica só leitura e não pode ser conectada", async () => {
+    const org = await seedOrganization(ctx.db, { plan: "essencial" });
+    const [first, second] = await schema.withOrg(ctx.db, org.id, (tx) =>
+      tx
+        .insert(schema.whatsappConnections)
+        .values([
+          {
+            organizationId: org.id,
+            instanceName: "antiga",
+            createdAt: new Date(Date.now() - 1000),
+          },
+          { organizationId: org.id, instanceName: "excedente" },
+        ])
+        .returning(),
+    );
+    const admin = await memberSession(ctx, org.id, "admin@exemplo.com", "admin");
+    const list = await ctx.app.inject({
+      method: "GET",
+      url: "/api/org/connections",
+      headers: { cookie: admin.cookie },
+    });
+    expect(
+      list
+        .json()
+        .map((c: { instanceName: string; readOnly: boolean }) => [c.instanceName, c.readOnly]),
+    ).toEqual([
+      ["antiga", false],
+      ["excedente", true],
+    ]);
+    const connect = (id: string | undefined) =>
+      ctx.app.inject({
+        method: "POST",
+        url: `/api/org/connections/${id}/connect`,
+        headers: { cookie: admin.cookie },
+      });
+    const blocked = await connect(second?.id);
+    expect(blocked.statusCode).toBe(403);
+    expect(blocked.json()).toEqual({ error: "read_only" });
+    expect((await connect(first?.id)).statusCode).toBe(200);
   });
 });

@@ -1,13 +1,14 @@
 import { randomUUID } from "node:crypto";
 import * as schema from "@nexo/db";
-import { PLANS, type PlanLimits, resolveLimits } from "@nexo/shared";
-import { count, eq } from "drizzle-orm";
+import { PLANS } from "@nexo/shared";
+import { eq } from "drizzle-orm";
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { audit } from "../../lib/audit.ts";
 import { Conflict, NotFound } from "../../lib/errors.ts";
 import { invitationMail } from "../../lib/mail-templates.ts";
 import { requireSuperadmin } from "../../plugins/superadmin.ts";
+import { orgDetail, orgSummaries } from "../../superadmin/present.ts";
 
 const planSchema = z.enum(PLANS as unknown as ["essencial", "profissional", "premium"]);
 const limitOverridesSchema = z
@@ -42,63 +43,17 @@ const patchBody = z.object({
 
 const idParams = z.object({ id: z.string().min(1) });
 
-function present(org: typeof schema.organization.$inferSelect) {
-  const plan = org.plan as (typeof PLANS)[number];
-  return {
-    id: org.id,
-    name: org.name,
-    slug: org.slug,
-    logo: org.logo,
-    timezone: org.timezone,
-    plan,
-    limitOverrides: (org.limitOverrides as Partial<PlanLimits> | null) ?? null,
-    limits: resolveLimits(plan, org.limitOverrides as Partial<PlanLimits> | null),
-    createdAt: org.createdAt,
-  };
-}
-
 export const superadminOrganizationRoutes: FastifyPluginAsync = async (app) => {
   app.addHook("preHandler", requireSuperadmin);
   const db = app.db;
 
-  app.get("/api/superadmin/organizations", async () => {
-    const orgs = await db.select().from(schema.organization).orderBy(schema.organization.name);
-    const counts = await db
-      .select({ organizationId: schema.member.organizationId, members: count() })
-      .from(schema.member)
-      .groupBy(schema.member.organizationId);
-    const byOrg = new Map(counts.map((c) => [c.organizationId, c.members]));
-    return {
-      organizations: orgs.map((o) => ({
-        ...present(o),
-        members: byOrg.get(o.id) ?? 0,
-        // Preenchidos nas fatias de conexão e saúde.
-        connection: null,
-        lastEventAt: null,
-      })),
-    };
-  });
+  app.get("/api/superadmin/organizations", async () => orgSummaries(db));
 
   app.get("/api/superadmin/organizations/:id", async (request) => {
     const { id } = idParams.parse(request.params);
-    const [org] = await db.select().from(schema.organization).where(eq(schema.organization.id, id));
-    if (!org) throw NotFound();
-    const members = await db
-      .select({
-        id: schema.member.id,
-        role: schema.member.role,
-        userId: schema.user.id,
-        name: schema.user.name,
-        email: schema.user.email,
-      })
-      .from(schema.member)
-      .innerJoin(schema.user, eq(schema.user.id, schema.member.userId))
-      .where(eq(schema.member.organizationId, id));
-    const invitations = await db
-      .select()
-      .from(schema.invitation)
-      .where(eq(schema.invitation.organizationId, id));
-    return { organization: present(org), members, invitations };
+    const detail = await orgDetail(db, id);
+    if (!detail) throw NotFound();
+    return detail;
   });
 
   app.post("/api/superadmin/organizations", async (request, reply) => {
@@ -154,9 +109,8 @@ export const superadminOrganizationRoutes: FastifyPluginAsync = async (app) => {
         `${app.config.baseUrl}/convite/${result.invitation.id}`,
       ),
     );
-    return reply
-      .code(201)
-      .send({ organization: present(result.org), invitation: result.invitation });
+    const [summary] = await orgSummaries(db, [result.org.id]);
+    return reply.code(201).send(summary);
   });
 
   app.patch("/api/superadmin/organizations/:id", async (request) => {
@@ -176,7 +130,7 @@ export const superadminOrganizationRoutes: FastifyPluginAsync = async (app) => {
       .returning();
     if (!org) throw NotFound();
     await audit(db, { actorUserId: user.id, action: "update_org", organizationId: id, data: body });
-    return present(org);
+    return orgDetail(db, id);
   });
 
   app.post("/api/superadmin/organizations/:id/enter", async (request) => {

@@ -1,5 +1,5 @@
 import * as schema from "@nexo/db";
-import { desc, eq, isNotNull } from "drizzle-orm";
+import { asc, desc, eq, isNotNull, sql } from "drizzle-orm";
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { audit } from "../../lib/audit.ts";
@@ -12,45 +12,84 @@ export const superadminHealthRoutes: FastifyPluginAsync = async (app) => {
   app.addHook("preHandler", requireSuperadmin);
 
   app.get("/api/superadmin/health", async () => {
-    const failed = await schema.withSuperadmin(app.db, (tx) =>
-      tx
+    const org = schema.organization;
+    const ev = schema.webhookEvents;
+    const conn = schema.whatsappConnections;
+    const link = schema.googleCalendarLinks;
+    return schema.withSuperadmin(app.db, async (tx) => {
+      const failed = await tx
         .select({
-          id: schema.webhookEvents.id,
-          organizationId: schema.webhookEvents.organizationId,
-          organizationName: schema.organization.name,
-          source: schema.webhookEvents.source,
-          event: schema.webhookEvents.event,
-          instance: schema.webhookEvents.instance,
-          receivedAt: schema.webhookEvents.receivedAt,
-          attempts: schema.webhookEvents.attempts,
-          error: schema.webhookEvents.error,
+          id: ev.id,
+          source: ev.source,
+          organizationId: org.id,
+          organizationName: org.name,
+          event: ev.event,
+          instance: ev.instance,
+          agentName: schema.agents.name,
+          receivedAt: ev.receivedAt,
+          processedAt: ev.processedAt,
+          error: ev.error,
         })
-        .from(schema.webhookEvents)
-        .innerJoin(
-          schema.organization,
-          eq(schema.organization.id, schema.webhookEvents.organizationId),
-        )
-        .where(isNotNull(schema.webhookEvents.error))
-        .orderBy(desc(schema.webhookEvents.receivedAt))
-        .limit(200),
-    );
-    const connections = await schema.withSuperadmin(app.db, (tx) =>
-      tx
+        .from(ev)
+        .leftJoin(org, eq(org.id, ev.organizationId))
+        .leftJoin(schema.agents, eq(schema.agents.id, ev.agentId))
+        .where(isNotNull(ev.error))
+        .orderBy(desc(ev.receivedAt))
+        .limit(200);
+      const connections = await tx
         .select({
-          id: schema.whatsappConnections.id,
-          organizationId: schema.whatsappConnections.organizationId,
-          organizationName: schema.organization.name,
-          instanceName: schema.whatsappConnections.instanceName,
-          status: schema.whatsappConnections.status,
-          lastEventAt: schema.whatsappConnections.lastEventAt,
+          organizationId: org.id,
+          organizationName: org.name,
+          instanceName: conn.instanceName,
+          status: conn.status,
+          lastEventAt: conn.lastEventAt,
         })
-        .from(schema.whatsappConnections)
-        .innerJoin(
-          schema.organization,
-          eq(schema.organization.id, schema.whatsappConnections.organizationId),
-        ),
-    );
-    return { failedEvents: failed, connections };
+        .from(conn)
+        .innerJoin(org, eq(org.id, conn.organizationId))
+        // Caídas primeiro, depois conectando; dentro do grupo, há mais tempo sem evento primeiro.
+        .orderBy(
+          sql`case ${conn.status} when 'disconnected' then 0 when 'connecting' then 1 else 2 end`,
+          asc(conn.lastEventAt),
+        );
+      const googleLinks = await tx
+        .select({
+          organizationId: org.id,
+          organizationName: org.name,
+          userName: schema.user.name,
+          lastSyncAt: link.lastSyncAt,
+          lastError: link.lastError,
+        })
+        .from(link)
+        .innerJoin(org, eq(org.id, link.organizationId))
+        .innerJoin(schema.user, eq(schema.user.id, link.userId))
+        .orderBy(asc(org.name), asc(schema.user.name));
+      return {
+        events: failed.map((e) => ({
+          id: e.id,
+          source: e.source,
+          organization: e.organizationId
+            ? { id: e.organizationId, name: e.organizationName ?? "" }
+            : null,
+          event: e.event,
+          origin: (e.source === "agent_api" ? e.agentName : e.instance) ?? "",
+          receivedAt: e.receivedAt,
+          processedAt: e.processedAt,
+          error: e.error,
+        })),
+        connections: connections.map((c) => ({
+          organization: { id: c.organizationId, name: c.organizationName },
+          instanceName: c.instanceName,
+          status: c.status,
+          lastEventAt: c.lastEventAt,
+        })),
+        googleLinks: googleLinks.map((g) => ({
+          organization: { id: g.organizationId, name: g.organizationName },
+          userName: g.userName,
+          lastSyncAt: g.lastSyncAt,
+          lastError: g.lastError,
+        })),
+      };
+    });
   });
 
   app.post("/api/superadmin/health/reprocess/:eventId", async (request) => {
@@ -75,6 +114,6 @@ export const superadminHealthRoutes: FastifyPluginAsync = async (app) => {
         data: { eventId },
       });
     }
-    return { ok: true };
+    return { id: row.id, processedAt: row.processedAt, error: row.error };
   });
 };

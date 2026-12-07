@@ -54,21 +54,103 @@ describe("Configurações › Time", () => {
     expect((await invite(cookie, "X@exemplo.com")).statusCode).toBe(409);
   });
 
-  it("lista membros e convites pendentes", async () => {
+  it("lista membros (ativos primeiro) e, só para admin, os convites pendentes", async () => {
     const org = await seedOrganization(ctx.db, { plan: "premium" });
-    const { cookie } = await memberSession(ctx, org.id, "admin@exemplo.com", "admin");
-    await invite(cookie, "pendente@exemplo.com");
+    const admin = await memberSession(ctx, org.id, "zeca@exemplo.com", "admin");
+    const ana = await memberSession(ctx, org.id, "ana@exemplo.com", "usuario");
+    await ctx.db
+      .update(schema.member)
+      .set({ active: false })
+      .where(eq(schema.member.userId, ana.userId));
+    const bia = await memberSession(ctx, org.id, "bia@exemplo.com", "usuario");
+    for (const [id, name] of [
+      [admin.userId, "Zeca"],
+      [ana.userId, "Ana"],
+      [bia.userId, "Bia"],
+    ] as const) {
+      await ctx.db.update(schema.user).set({ name }).where(eq(schema.user.id, id));
+    }
+    await invite(admin.cookie, "pendente@exemplo.com");
+
     const res = await ctx.app.inject({
       method: "GET",
       url: "/api/org/members",
-      headers: { cookie },
+      headers: { cookie: bia.cookie },
     });
     expect(res.statusCode).toBe(200);
-    const body = res.json();
-    expect(body.members).toEqual([
-      expect.objectContaining({ email: "admin@exemplo.com", role: "admin", active: true }),
+    const members = res.json() as Record<string, unknown>[];
+    expect(members.map((m) => [m.email, m.active])).toEqual([
+      ["bia@exemplo.com", true],
+      ["zeca@exemplo.com", true],
+      ["ana@exemplo.com", false],
     ]);
-    expect(body.invitations).toEqual([expect.objectContaining({ email: "pendente@exemplo.com" })]);
+    expect(members[1]).toEqual({
+      id: expect.any(String),
+      userId: admin.userId,
+      name: expect.any(String),
+      email: "zeca@exemplo.com",
+      role: "admin",
+      active: true,
+      createdAt: expect.any(String),
+    });
+
+    const list = (cookie: string) =>
+      ctx.app.inject({ method: "GET", url: "/api/org/invitations", headers: { cookie } });
+    expect((await list(bia.cookie)).statusCode).toBe(403);
+    const invitations = await list(admin.cookie);
+    expect(invitations.statusCode).toBe(200);
+    expect(invitations.json()).toEqual([
+      {
+        id: expect.any(String),
+        email: "pendente@exemplo.com",
+        role: "usuario",
+        status: "pending",
+        expiresAt: expect.any(String),
+        createdAt: expect.any(String),
+      },
+    ]);
+  });
+
+  it("admin cancela convite com DELETE; outro id dá 404", async () => {
+    const org = await seedOrganization(ctx.db, { plan: "premium" });
+    const { cookie } = await memberSession(ctx, org.id, "admin@exemplo.com", "admin");
+    const created = (await invite(cookie, "sai@exemplo.com")).json();
+    const del = (id: string) =>
+      ctx.app.inject({ method: "DELETE", url: `/api/org/invitations/${id}`, headers: { cookie } });
+    expect((await del(created.id)).statusCode).toBe(204);
+    const after = await ctx.app.inject({
+      method: "GET",
+      url: "/api/org/invitations",
+      headers: { cookie },
+    });
+    expect(after.json()).toEqual([]);
+    expect((await del("nao-existe")).statusCode).toBe(404);
+  });
+
+  it("prévia pública do convite: sem sessão; vencido aparece como cancelado; 404 sem convite", async () => {
+    const org = await seedOrganization(ctx.db, { name: "Be essence", plan: "premium" });
+    const { cookie } = await memberSession(ctx, org.id, "admin@exemplo.com", "admin");
+    const created = (await invite(cookie, "novo@exemplo.com", "admin")).json();
+    const preview = (id: string) =>
+      ctx.app.inject({ method: "GET", url: `/api/invitations/${id}` });
+
+    const ok = await preview(created.id);
+    expect(ok.statusCode).toBe(200);
+    expect(ok.json()).toEqual({
+      id: created.id,
+      email: "novo@exemplo.com",
+      organizationName: "Be essence",
+      role: "admin",
+      status: "pending",
+      expiresAt: expect.any(String),
+    });
+
+    await ctx.db
+      .update(schema.invitation)
+      .set({ expiresAt: new Date(Date.now() - 1000) })
+      .where(eq(schema.invitation.id, created.id));
+    expect((await preview(created.id)).json().status).toBe("canceled");
+    expect((await preview("nao-existe")).statusCode).toBe(404);
   });
 
   it("desativar membro impede o acesso àquela organização", async () => {
@@ -88,7 +170,11 @@ describe("Configurações › Time", () => {
       payload: { active: false },
     });
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toMatchObject({ active: false });
+    expect(res.json()).toMatchObject({
+      active: false,
+      email: "user@exemplo.com",
+      userId: user.userId,
+    });
 
     const me = await ctx.app.inject({
       method: "GET",
@@ -118,6 +204,7 @@ describe("Configurações › Time", () => {
       payload: { active: false },
     });
     expect(res.statusCode).toBe(409);
+    expect(res.json()).toEqual({ error: "self" });
   });
 
   it("GET /api/org traz plano só leitura e PATCH muda nome e fuso (admin)", async () => {

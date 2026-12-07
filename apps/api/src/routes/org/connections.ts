@@ -5,8 +5,10 @@ import { z } from "zod";
 import { HttpError, NotFound } from "../../lib/errors.ts";
 import { orgTx, requireOrg, requireRole } from "../../plugins/org-context.ts";
 
+type ConnectionRow = typeof schema.whatsappConnections.$inferSelect;
+
 /** O que sai da API sobre uma conexão (nunca a apikey). */
-export function presentConnection(row: typeof schema.whatsappConnections.$inferSelect) {
+export function presentConnection(row: ConnectionRow, readOnly = false) {
   return {
     id: row.id,
     instanceName: row.instanceName,
@@ -14,7 +16,18 @@ export function presentConnection(row: typeof schema.whatsappConnections.$inferS
     profileName: row.profileName,
     status: row.status,
     lastEventAt: row.lastEventAt,
+    readOnly,
   };
+}
+
+/**
+ * Conexões da organização em ordem de criação. As que passam do limite do plano (depois de um
+ * rebaixamento) ficam só leitura: aparecem, mas não podem ser conectadas de novo.
+ */
+export function presentConnections(rows: ConnectionRow[], limit: number) {
+  return [...rows]
+    .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
+    .map((row, i) => presentConnection(row, i >= limit));
 }
 
 const idParams = z.object({ id: z.uuid() });
@@ -26,7 +39,7 @@ export const connectionRoutes: FastifyPluginAsync = async (app) => {
     const rows = await orgTx(request, (tx) =>
       tx.select().from(schema.whatsappConnections).orderBy(schema.whatsappConnections.createdAt),
     );
-    return rows.map(presentConnection);
+    return presentConnections(rows, request.org.limits.whatsappConnections);
   });
 
   async function qr(request: Parameters<typeof orgTx>[0], markConnecting: boolean) {
@@ -41,6 +54,13 @@ export const connectionRoutes: FastifyPluginAsync = async (app) => {
         .where(eq(schema.whatsappConnections.id, parsed.data.id)),
     );
     if (!conn) throw NotFound();
+    if (markConnecting) {
+      const all = await orgTx(request, (tx) => tx.select().from(schema.whatsappConnections));
+      const view = presentConnections(all, request.org.limits.whatsappConnections);
+      if (view.find((c) => c.id === conn.id)?.readOnly) {
+        throw new HttpError(403, { error: "read_only" });
+      }
+    }
     const { base64 } = await evo.getQrCode(conn.instanceName);
     if (markConnecting && conn.status !== "connected") {
       await orgTx(request, (tx) =>
@@ -50,7 +70,8 @@ export const connectionRoutes: FastifyPluginAsync = async (app) => {
           .where(eq(schema.whatsappConnections.id, conn.id)),
       );
     }
-    return { qrBase64: base64 };
+    const status = markConnecting && conn.status !== "connected" ? "connecting" : conn.status;
+    return { status, qrBase64: base64 || null };
   }
 
   app.post("/api/org/connections/:id/connect", { preHandler: requireRole("admin") }, (request) =>

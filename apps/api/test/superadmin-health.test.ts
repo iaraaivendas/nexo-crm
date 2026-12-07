@@ -35,9 +35,22 @@ describe("superadmin › saúde", () => {
       headers: { cookie },
     });
     expect(list.statusCode).toBe(200);
-    expect(list.json().failedEvents).toEqual([
-      expect.objectContaining({ id: ev?.id, organizationName: "Clínica A", error: "boom" }),
-    ]);
+    expect(list.json()).toEqual({
+      events: [
+        {
+          id: ev?.id,
+          source: "evolution",
+          organization: { id: org.id, name: "Clínica A" },
+          event: "messages.upsert",
+          origin: "x",
+          receivedAt: expect.any(String),
+          processedAt: null,
+          error: "boom",
+        },
+      ],
+      connections: [],
+      googleLinks: [],
+    });
 
     const re = await ctx.app.inject({
       method: "POST",
@@ -45,6 +58,7 @@ describe("superadmin › saúde", () => {
       headers: { cookie },
     });
     expect(re.statusCode).toBe(200);
+    expect(re.json()).toEqual({ id: ev?.id, processedAt: null, error: null });
     const [after] = await schema.withSuperadmin(ctx.db, (tx) =>
       tx.select().from(schema.webhookEvents),
     );
