@@ -176,6 +176,37 @@ describe("lista de contatos", () => {
   });
 });
 
+describe("valores em uso para os filtros", () => {
+  it("tags e origens com contagem, mais usadas primeiro, sem origem vazia e só da organização", async () => {
+    const insert = (org: string, phone: string, origin: string | null, tags: string[]) =>
+      schema.withOrg(ctx.db, org, (tx) =>
+        tx
+          .insert(schema.contacts)
+          .values({ organizationId: org, name: phone, phone, origin, tags }),
+      );
+    await insert(orgId, "+5551900000002", "instagram", ["botox", "retorno"]);
+    await insert(orgId, "+5551900000003", null, ["avaliação"]);
+    await insert(orgId, "+5551900000004", "", []);
+    const other = (await seedOrganization(ctx.db, { name: "Outra Clínica", slug: "outra-clinica" }))
+      .id;
+    await insert(other, "+5551900000005", "indicação", ["botox", "fio"]);
+
+    const res = await get("/api/org/contacts/facets");
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({
+      tags: [
+        { name: "botox", count: 2 },
+        { name: "avaliação", count: 1 },
+        { name: "retorno", count: 1 },
+      ],
+      origins: [
+        { name: "instagram", count: 1 },
+        { name: "whatsapp", count: 1 },
+      ],
+    });
+  });
+});
+
 describe("cadastro de contato", () => {
   it("normaliza o telefone, devolve a ficha e recusa duplicado com o id existente", async () => {
     const res = await post("/api/org/contacts", {

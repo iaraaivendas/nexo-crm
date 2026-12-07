@@ -237,15 +237,30 @@ export async function leadsPerDay(tx: Tx, r: Range, timeZone: string) {
 }
 
 /** Mensagens enviadas por semana (segunda-feira): IA × pessoas (CRM e celular da empresa). */
+/** Mensagens enviadas por semana (segunda-feira no fuso da organização); semanas vazias vêm com zero. */
 export async function messagesByAuthorWeekly(tx: Tx, r: Range, timeZone: string) {
+  const last = new Date(r.to.getTime() - 1);
   return rows<{ week: string; agent: number; humans: number }>(
     tx,
-    sql`select to_char(date_trunc('week', m.sent_at at time zone ${timeZone}), 'YYYY-MM-DD') as week,
-          count(*) filter (where m.author like 'agent:%')::int as agent,
-          count(*) filter (where m.author like 'user:%' or m.author = 'team_phone')::int as humans
-        from messages m
-        where m.direction = 'out' and m.sent_at >= ${r.from} and m.sent_at < ${r.to}
-        group by 1 order by 1`,
+    sql`with weeks as (
+          select generate_series(
+            date_trunc('week', ${r.from}::timestamptz at time zone ${timeZone}),
+            date_trunc('week', ${last}::timestamptz at time zone ${timeZone}),
+            interval '1 week'
+          ) as week
+        ),
+        counts as (
+          select date_trunc('week', m.sent_at at time zone ${timeZone}) as week,
+            count(*) filter (where m.author like 'agent:%')::int as agent,
+            count(*) filter (where m.author like 'user:%' or m.author = 'team_phone')::int as humans
+          from messages m
+          where m.direction = 'out' and m.sent_at >= ${r.from} and m.sent_at < ${r.to}
+          group by 1
+        )
+        select to_char(w.week, 'YYYY-MM-DD') as week,
+          coalesce(c.agent, 0)::int as agent, coalesce(c.humans, 0)::int as humans
+        from weeks w left join counts c on c.week = w.week
+        order by w.week`,
   );
 }
 

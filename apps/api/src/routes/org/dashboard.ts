@@ -32,26 +32,27 @@ export const dashboardRoutes: FastifyPluginAsync = async (app) => {
     if (to.getTime() - from.getTime() > MAX_DAYS * DAY) {
       throw Invalid(["from"], "Escolha um período de até um ano");
     }
-    if (query.locationId && !isUuid(query.locationId))
-      throw Invalid(["locationId"], "Unidade inválida");
-    if (query.pipelineId && !isUuid(query.pipelineId))
-      throw Invalid(["pipelineId"], "Funil inválido");
     const period = { from, to };
     const previous = { from: new Date(from.getTime() - (to.getTime() - from.getTime())), to: from };
-    const locationId = query.locationId ?? null;
+    // Filtros que não apontam para nada (link antigo, id de outra organização) caem no padrão.
+    const locationId = query.locationId && isUuid(query.locationId) ? query.locationId : null;
+    const requestedPipeline =
+      query.pipelineId && isUuid(query.pipelineId) ? query.pipelineId : null;
     const timeZone = request.org.timezone;
 
     return orgTx(request, async (tx) => {
       const p = schema.pipelines;
-      const [pipeline] = query.pipelineId
-        ? await tx.select({ id: p.id, name: p.name }).from(p).where(eq(p.id, query.pipelineId))
+      const [requested] = requestedPipeline
+        ? await tx.select({ id: p.id, name: p.name }).from(p).where(eq(p.id, requestedPipeline))
+        : [];
+      const [pipeline] = requested
+        ? [requested]
         : await tx
             .select({ id: p.id, name: p.name })
             .from(p)
             .where(isNull(p.archivedAt))
             .orderBy(desc(p.isDefault), asc(p.createdAt), asc(p.id))
             .limit(1);
-      if (query.pipelineId && !pipeline) throw Invalid(["pipelineId"], "Funil não encontrado");
       const pipelineId = pipeline?.id ?? null;
 
       const contactsNow = await q.newContacts(tx, period);

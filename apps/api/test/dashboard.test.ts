@@ -383,6 +383,28 @@ describe("painel", () => {
     expect(ok.json().pipeline).toBeNull();
   });
 
+  it("funil inexistente ou de outra organização cai no funil padrão", async () => {
+    const vendas = (await req("POST", "/api/org/pipelines", { name: "Vendas" })).json();
+    for (const pipelineId of ["7d1f3c2e-0000-4000-8000-000000000000", "nao-e-uuid"]) {
+      const res = await req("GET", `/api/org/dashboard?pipelineId=${pipelineId}`);
+      expect(res.statusCode).toBe(200);
+      expect(res.json().pipeline).toEqual({ id: vendas.id, name: "Vendas" });
+    }
+  });
+
+  it("semanas sem mensagem aparecem com zero", async () => {
+    // 03/03/2031 é segunda-feira; três semanas inteiras no fuso de São Paulo.
+    const d = await dashboard(
+      new Date("2031-03-03T03:00:00.000Z"),
+      new Date("2031-03-24T03:00:00.000Z"),
+    );
+    expect(d.messagesByAuthorWeekly).toEqual([
+      { week: "2031-03-03", agent: 0, humans: 0 },
+      { week: "2031-03-10", agent: 0, humans: 0 },
+      { week: "2031-03-17", agent: 0, humans: 0 },
+    ]);
+  });
+
   it("responde em menos de 2 s com 10 000 mensagens", async () => {
     const now = Date.now();
     for (let i = 0; i < 50; i += 1) {

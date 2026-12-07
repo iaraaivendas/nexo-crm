@@ -12,6 +12,7 @@ import { orgTx, requireOrg } from "../../plugins/org-context.ts";
 
 const idParams = z.object({ id: z.string() });
 const isUuid = (s: string) => z.uuid().safeParse(s).success;
+type Facet = { name: string; count: number };
 
 const fieldValue = z.union([z.string().max(500), z.number(), z.boolean(), z.null()]);
 const patchBody = z.object({
@@ -78,6 +79,23 @@ export const contactRoutes: FastifyPluginAsync = async (app) => {
     const { limit, offset, ...filters } = listQuery.parse(request.query);
     return orgTx(request, (tx) => loadContactList(tx, filters, { limit, offset }));
   });
+
+  /** Tags e origens em uso, com quantos contatos têm cada uma, para os filtros da lista. */
+  app.get("/api/org/contacts/facets", async (request) =>
+    orgTx(request, async (tx) => {
+      const tags = await tx.execute(
+        sql`select t.name, count(*)::int as count
+            from contacts c, unnest(c.tags) as t(name)
+            group by t.name order by count desc, t.name`,
+      );
+      const origins = await tx.execute(
+        sql`select origin as name, count(*)::int as count from contacts
+            where origin is not null and origin <> ''
+            group by origin order by count desc, origin`,
+      );
+      return { tags: tags.rows as Facet[], origins: origins.rows as Facet[] };
+    }),
+  );
 
   app.post("/api/org/contacts", async (request, reply) => {
     const body = createBody.parse(request.body);

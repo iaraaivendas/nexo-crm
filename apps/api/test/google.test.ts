@@ -109,7 +109,7 @@ describe("conta Google", () => {
     expect(url.searchParams.get("state")).toMatch(/^[\w-]+\.[\w-]+$/);
   });
 
-  it("callback com state inválido, vencido ou de outra pessoa dá 400 e não fala com o Google", async () => {
+  it("callback com state inválido, vencido ou de outra pessoa volta com google=erro e não fala com o Google", async () => {
     const other = await memberSession(ctx, orgId, "outra@exemplo.com", "usuario");
     const secret = testConfig.authSecret;
     const states = [
@@ -120,8 +120,10 @@ describe("conta Google", () => {
     ];
     for (const state of states) {
       const res = await req("GET", `/api/org/google/callback?code=x&state=${state}`);
-      expect(res.statusCode).toBe(400);
-      expect(res.json()).toEqual({ error: "invalid_state" });
+      expect(res.statusCode).toBe(302);
+      expect(res.headers.location).toBe(
+        "http://localhost:5173/configuracoes/minha-conta?google=erro",
+      );
     }
     expect(calls).toEqual([]);
     expect(await linkRow()).toBeUndefined();
@@ -141,7 +143,7 @@ describe("conta Google", () => {
     expect((await req("GET", "/api/org/google")).json()).toEqual({
       connected: true,
       email: "dra@gmail.com",
-      calendarId: "primary",
+      calendarId: "dra@gmail.com",
       calendarName: "dra@gmail.com",
       lastSyncAt: null,
       lastError: null,

@@ -115,7 +115,8 @@ export const googleRoutes: FastifyPluginAsync = async (app) => {
     const query = callbackQuery.parse(request.query);
     const target = query.state ? verifyState(app.config.authSecret, query.state) : null;
     if (!target || target.userId !== request.user?.id || target.orgId !== request.org.id) {
-      return reply.code(400).send({ error: "invalid_state" });
+      request.log.warn("callback do Google com state inválido");
+      return reply.redirect(back("erro"));
     }
     if (query.error || !query.code) return reply.redirect(back("erro"));
     const google = client();
@@ -133,7 +134,8 @@ export const googleRoutes: FastifyPluginAsync = async (app) => {
         refreshTokenEncrypted: refreshEncrypted,
         tokenExpiresAt: tokens.expiresAt,
         scope: tokens.scope,
-        calendarId: "primary",
+        // O id real (o e-mail da conta), para a lista de calendários marcar o escolhido.
+        calendarId: primary.id,
         calendarName: primary.summary,
         syncToken: null,
         connectedAt: new Date(),
