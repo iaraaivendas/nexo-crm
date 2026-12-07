@@ -1,0 +1,132 @@
+import { randomUUID } from "node:crypto";
+import * as schema from "@nexo/db";
+import { createDb, type Db } from "@nexo/db";
+import { TEST_DATABASE_URL, truncateAll } from "@nexo/db/test";
+import type { FastifyInstance } from "fastify";
+import { buildApp } from "../src/app.ts";
+import type { AppConfig } from "../src/config.ts";
+import type { Mail } from "../src/lib/mail.ts";
+
+export const SUPERADMIN_EMAIL = "superadmin@exemplo.com";
+export const PASSWORD = "senha-de-teste-123";
+
+export const testConfig: AppConfig = {
+  databaseUrl: TEST_DATABASE_URL,
+  baseUrl: "http://localhost:5173",
+  authSecret: "segredo-de-teste-com-mais-de-32-caracteres!!",
+  superadminEmail: SUPERADMIN_EMAIL,
+  resendApiKey: null,
+  mailFrom: "teste@exemplo.com",
+  trustedOrigins: ["http://localhost:5173"],
+  isProduction: false,
+};
+
+export interface TestContext {
+  app: FastifyInstance;
+  db: Db;
+  mails: Mail[];
+  close: () => Promise<void>;
+}
+
+export async function createTestApp(): Promise<TestContext> {
+  const db = createDb(TEST_DATABASE_URL, { max: 5 });
+  await truncateAll(db);
+  const mails: Mail[] = [];
+  const app = await buildApp({
+    db,
+    config: testConfig,
+    sendMail: async (mail) => {
+      mails.push(mail);
+    },
+  });
+  return {
+    app,
+    db,
+    mails,
+    close: async () => {
+      await app.close();
+      await db.$client.end();
+    },
+  };
+}
+
+export async function seedOrganization(
+  db: Db,
+  values: Partial<typeof schema.organization.$inferInsert> = {},
+) {
+  const id = values.id ?? randomUUID();
+  const [org] = await db
+    .insert(schema.organization)
+    .values({
+      id,
+      name: "Clínica Teste",
+      slug: `org-${id.slice(0, 8)}`,
+      createdAt: new Date(),
+      ...values,
+    })
+    .returning();
+  if (!org) throw new Error("falha ao criar organização");
+  return org;
+}
+
+export async function seedInvitation(
+  db: Db,
+  organizationId: string,
+  email: string,
+  role: "admin" | "usuario" = "usuario",
+  inviterId?: string,
+) {
+  let inviter = inviterId;
+  if (!inviter) {
+    inviter = randomUUID();
+    await db.insert(schema.user).values({
+      id: inviter,
+      name: "Quem convidou",
+      email: `convidou-${inviter.slice(0, 8)}@exemplo.com`,
+      emailVerified: true,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+  }
+  const [inv] = await db
+    .insert(schema.invitation)
+    .values({
+      id: randomUUID(),
+      organizationId,
+      email,
+      role,
+      status: "pending",
+      expiresAt: new Date(Date.now() + 86_400_000),
+      inviterId: inviter,
+      createdAt: new Date(),
+    })
+    .returning();
+  if (!inv) throw new Error("falha ao criar convite");
+  return inv;
+}
+
+export function cookieFrom(res: { headers: Record<string, unknown> }): string {
+  const raw = res.headers["set-cookie"];
+  const list = Array.isArray(raw) ? raw : raw ? [String(raw)] : [];
+  return list.map((c) => String(c).split(";")[0]).join("; ");
+}
+
+export async function signUp(app: FastifyInstance, email: string, name = "Pessoa Teste") {
+  return app.inject({
+    method: "POST",
+    url: "/api/auth/sign-up/email",
+    headers: { origin: testConfig.baseUrl },
+    payload: { email, password: PASSWORD, name },
+  });
+}
+
+export async function signIn(app: FastifyInstance, email: string): Promise<string> {
+  const res = await app.inject({
+    method: "POST",
+    url: "/api/auth/sign-in/email",
+    headers: { origin: testConfig.baseUrl },
+    payload: { email, password: PASSWORD },
+  });
+  if (res.statusCode !== 200) throw new Error(`sign-in falhou: ${res.statusCode} ${res.body}`);
+  return cookieFrom(res);
+}

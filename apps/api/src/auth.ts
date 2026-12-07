@@ -1,0 +1,118 @@
+import type { Db } from "@nexo/db";
+import * as schema from "@nexo/db";
+import { betterAuth } from "better-auth";
+import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { APIError } from "better-auth/api";
+import { admin, organization } from "better-auth/plugins";
+import { createAccessControl } from "better-auth/plugins/access";
+import * as adminAccess from "better-auth/plugins/admin/access";
+import * as orgAccess from "better-auth/plugins/organization/access";
+import { and, eq, gt } from "drizzle-orm";
+import type { AppConfig } from "./config.ts";
+import type { SendMail } from "./lib/mail.ts";
+
+/** Papel global: superadmin = plataforma (Matheus); user = todo o resto. */
+const platformAc = createAccessControl(adminAccess.defaultStatements);
+const platformRoles = {
+  superadmin: platformAc.newRole(adminAccess.adminAc.statements),
+  user: platformAc.newRole(adminAccess.userAc.statements),
+};
+
+/** Papel na organização: admin = cliente contratante; usuario = time do cliente. */
+const orgAc = createAccessControl(orgAccess.defaultStatements);
+const orgRoles = {
+  admin: orgAc.newRole(orgAccess.ownerAc.statements),
+  usuario: orgAc.newRole(orgAccess.memberAc.statements),
+};
+
+export interface AuthDeps {
+  db: Db;
+  config: AppConfig;
+  sendMail: SendMail;
+}
+
+export function createAuth({ db, config, sendMail }: AuthDeps) {
+  return betterAuth({
+    appName: "Nexo CRM",
+    baseURL: config.baseUrl,
+    basePath: "/api/auth",
+    secret: config.authSecret,
+    trustedOrigins: config.trustedOrigins,
+    database: drizzleAdapter(db, { provider: "pg", schema }),
+    emailAndPassword: {
+      enabled: true,
+      minPasswordLength: 8,
+      async sendResetPassword({ user, url }) {
+        await sendMail({
+          to: user.email,
+          subject: "Redefinir sua senha do Nexo CRM",
+          text: `Olá, ${user.name}.\n\nPara criar uma senha nova, abra: ${url}\n\nSe não foi você, ignore este e-mail.`,
+        });
+      },
+    },
+    session: { expiresIn: 60 * 60 * 24 * 30, updateAge: 60 * 60 * 24 },
+    advanced: { useSecureCookies: config.isProduction },
+    databaseHooks: {
+      user: {
+        create: {
+          // Sem cadastro público: só entra quem tem convite pendente ou é o superadmin.
+          async before(user) {
+            const email = user.email.toLowerCase();
+            if (config.superadminEmail && email === config.superadminEmail) return;
+            const [pending] = await db
+              .select({ id: schema.invitation.id })
+              .from(schema.invitation)
+              .where(
+                and(
+                  eq(schema.invitation.email, email),
+                  eq(schema.invitation.status, "pending"),
+                  gt(schema.invitation.expiresAt, new Date()),
+                ),
+              )
+              .limit(1);
+            if (!pending) {
+              throw new APIError("FORBIDDEN", {
+                message: "Cadastro só por convite. Peça um convite ao responsável pela sua conta.",
+              });
+            }
+          },
+        },
+      },
+    },
+    plugins: [
+      admin({
+        ac: platformAc,
+        roles: platformRoles,
+        adminRoles: ["superadmin"],
+        defaultRole: "user",
+      }),
+      organization({
+        ac: orgAc,
+        roles: orgRoles,
+        creatorRole: "admin",
+        allowUserToCreateOrganization: false,
+        invitationExpiresIn: 60 * 60 * 24 * 7,
+        schema: {
+          organization: {
+            additionalFields: {
+              timezone: { type: "string", required: true, defaultValue: "America/Sao_Paulo" },
+              plan: { type: "string", required: true, defaultValue: "essencial" },
+              limitOverrides: { type: "json", required: false },
+              settings: { type: "json", required: false },
+            },
+          },
+        },
+        async sendInvitationEmail(data) {
+          const link = `${config.baseUrl}/convite/${data.id}`;
+          await sendMail({
+            to: data.email,
+            subject: `Convite para ${data.organization.name} no Nexo CRM`,
+            text: `Você foi convidado para entrar em ${data.organization.name} no Nexo CRM.\n\nAceite o convite: ${link}\n\nO convite vale por 7 dias.`,
+          });
+        },
+      }),
+    ],
+  });
+}
+
+export type Auth = ReturnType<typeof createAuth>;

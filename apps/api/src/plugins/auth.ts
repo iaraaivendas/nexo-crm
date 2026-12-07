@@ -1,0 +1,135 @@
+import * as schema from "@nexo/db";
+import { type Plan, type PlanLimits, resolveLimits } from "@nexo/shared";
+import { fromNodeHeaders } from "better-auth/node";
+import { and, eq } from "drizzle-orm";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import fp from "fastify-plugin";
+import type { Auth } from "../auth.ts";
+
+export type PlatformRole = "superadmin" | "user";
+export type OrgRole = "admin" | "usuario";
+
+export interface SessionUser {
+  id: string;
+  name: string;
+  email: string;
+  role: PlatformRole;
+}
+
+export interface Session {
+  id: string;
+  userId: string;
+  activeOrganizationId: string | null;
+  impersonatedBy: string | null;
+}
+
+export interface OrgContext {
+  id: string;
+  name: string;
+  slug: string;
+  plan: Plan;
+  limits: PlanLimits;
+  timezone: string;
+}
+
+declare module "fastify" {
+  interface FastifyInstance {
+    auth: Auth;
+    db: schema.Db;
+  }
+  interface FastifyRequest {
+    user: SessionUser | null;
+    session: Session | null;
+  }
+}
+
+async function loadSession(app: FastifyInstance, request: FastifyRequest) {
+  const result = await app.auth.api.getSession({ headers: fromNodeHeaders(request.headers) });
+  if (!result) return;
+  const u = result.user as typeof result.user & { role?: string | null };
+  const s = result.session as typeof result.session & {
+    activeOrganizationId?: string | null;
+    impersonatedBy?: string | null;
+  };
+  request.user = {
+    id: u.id,
+    name: u.name,
+    email: u.email,
+    role: u.role === "superadmin" ? "superadmin" : "user",
+  };
+  request.session = {
+    id: s.id,
+    userId: s.userId,
+    activeOrganizationId: s.activeOrganizationId ?? null,
+    impersonatedBy: s.impersonatedBy ?? null,
+  };
+}
+
+export async function requireUser(request: FastifyRequest, reply: FastifyReply) {
+  if (!request.user) return reply.code(401).send({ error: "unauthorized" });
+}
+
+/** Organização ativa da sessão e o papel do usuário nela (superadmin entra sem ser membro). */
+export async function loadOrgContext(
+  db: schema.Db,
+  user: SessionUser,
+  organizationId: string | null,
+): Promise<{ org: OrgContext; role: OrgRole } | null> {
+  if (!organizationId) return null;
+  const [org] = await db
+    .select()
+    .from(schema.organization)
+    .where(eq(schema.organization.id, organizationId))
+    .limit(1);
+  if (!org) return null;
+  const [membership] = await db
+    .select({ role: schema.member.role })
+    .from(schema.member)
+    .where(and(eq(schema.member.organizationId, org.id), eq(schema.member.userId, user.id)))
+    .limit(1);
+  if (!membership && user.role !== "superadmin") return null;
+  const plan = org.plan as Plan;
+  return {
+    org: {
+      id: org.id,
+      name: org.name,
+      slug: org.slug,
+      plan,
+      limits: resolveLimits(plan, org.limitOverrides as Partial<PlanLimits> | null),
+      timezone: org.timezone,
+    },
+    role: membership?.role === "usuario" ? "usuario" : "admin",
+  };
+}
+
+export const authPlugin = fp<{ auth: Auth; db: schema.Db }>(async (app, opts) => {
+  app.decorate("auth", opts.auth);
+  app.decorate("db", opts.db);
+  app.decorateRequest("user", null);
+  app.decorateRequest("session", null);
+
+  app.route({
+    method: ["GET", "POST"],
+    url: "/api/auth/*",
+    async handler(request, reply) {
+      const url = new URL(request.url, `http://${request.headers.host ?? "localhost"}`);
+      const req = new Request(url, {
+        method: request.method,
+        headers: fromNodeHeaders(request.headers),
+        ...(request.body ? { body: JSON.stringify(request.body) } : {}),
+      });
+      const response = await app.auth.handler(req);
+      reply.status(response.status);
+      for (const cookie of response.headers.getSetCookie()) reply.header("set-cookie", cookie);
+      response.headers.forEach((value, key) => {
+        if (key !== "set-cookie") reply.header(key, value);
+      });
+      return reply.send(response.body ? await response.text() : null);
+    },
+  });
+
+  app.addHook("preHandler", async (request) => {
+    if (request.url.startsWith("/api/auth/")) return;
+    await loadSession(app, request);
+  });
+});

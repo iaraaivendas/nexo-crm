@@ -1,2 +1,2 @@
 // Tabelas do Nexo. Cada arquivo de domínio é reexportado aqui.
-export {};
+export * from "./auth.ts";
