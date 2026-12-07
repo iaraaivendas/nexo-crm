@@ -123,17 +123,17 @@ function ConnectionsCard({ org }: { org: OrgDetail }) {
       {org.connections.length ? (
         <ul className="cfg-list" aria-label="Números de WhatsApp">
           {org.connections.map((c) => (
-            <li key={c.id} className="crow">
-              <span className={cn("crow-icon", `is-${c.status}`)} aria-hidden="true">
+            <li key={c.id} className="connrow">
+              <span className={cn("connrow-icon", `is-${c.status}`)} aria-hidden="true">
                 <Smartphone />
               </span>
               <span className="mrow-main">
-                <span className="crow-title">
+                <span className="connrow-title">
                   <strong className="mono">{c.instanceName}</strong>
                   <span className={cn("chip", CONN[c.status].chip)}>{CONN[c.status].text}</span>
                   {c.readOnly ? <span className="chip chip-mute">só leitura</span> : null}
                 </span>
-                <span className="muted crow-meta">
+                <span className="muted connrow-meta">
                   {c.phone ? (
                     <span className="mono">{formatPhone(c.phone)}</span>
                   ) : (

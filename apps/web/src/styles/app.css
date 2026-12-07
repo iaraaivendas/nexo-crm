@@ -4853,7 +4853,7 @@ button.mev {
 
 /* Linhas de pessoa, convite, conexão */
 .mrow,
-.crow {
+.connrow {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -4879,7 +4879,7 @@ button.mev {
   min-width: 96px;
 }
 .mrow-icon,
-.crow-icon,
+.connrow-icon,
 .gcal-icon {
   width: 36px;
   height: 36px;
@@ -4892,7 +4892,7 @@ button.mev {
   color: var(--ink-2);
 }
 .mrow-icon svg,
-.crow-icon svg,
+.connrow-icon svg,
 .gcal-icon svg {
   width: 18px;
   height: 18px;
@@ -4920,14 +4920,14 @@ button.mev {
   .mrow-action:empty {
     display: none;
   }
-  .crow {
+  .connrow {
     flex-wrap: wrap;
     padding: 12px 14px;
   }
-  .crow > .mrow-main {
+  .connrow > .mrow-main {
     flex-basis: calc(100% - 48px);
   }
-  .crow > .mrow-action {
+  .connrow > .mrow-action {
     margin-left: 48px;
   }
 }
@@ -5386,33 +5386,33 @@ button.mev {
 }
 
 /* Conexões */
-.crow-icon.is-connected {
+.connrow-icon.is-connected {
   background: var(--ok-bg);
   color: var(--ok-ink);
 }
-.crow-icon.is-connecting {
+.connrow-icon.is-connecting {
   background: var(--warn-bg);
   color: var(--warn-ink);
 }
-.crow-icon.is-disconnected {
+.connrow-icon.is-disconnected {
   background: var(--danger-bg);
   color: var(--danger-ink);
 }
-.crow-icon.is-ana {
+.connrow-icon.is-ana {
   background: var(--accent-soft);
   color: var(--accent-hover);
 }
-.crow-title {
+.connrow-title {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 4px 8px;
   min-width: 0;
 }
-.crow-meta {
+.connrow-meta {
   font-size: 12.5px;
 }
-.crow-note {
+.connrow-note {
   font-size: 12px;
 }
 .qr-wrap {

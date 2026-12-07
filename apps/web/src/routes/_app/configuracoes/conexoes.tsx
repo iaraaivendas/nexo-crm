@@ -78,12 +78,12 @@ function ConnectionRow({
 }) {
   const s = STATUS[c.status];
   return (
-    <li className={cn("crow", c.readOnly && "is-off")}>
-      <span className={cn("crow-icon", `is-${c.status}`)} aria-hidden="true">
+    <li className={cn("connrow", c.readOnly && "is-off")}>
+      <span className={cn("connrow-icon", `is-${c.status}`)} aria-hidden="true">
         <Smartphone />
       </span>
       <span className="mrow-main">
-        <span className="crow-title">
+        <span className="connrow-title">
           <strong className="ellipsis">{c.profileName ?? c.instanceName}</strong>
           <span className={cn("chip", s.chip)}>{s.text}</span>
           {c.readOnly ? (
@@ -93,7 +93,7 @@ function ConnectionRow({
             </span>
           ) : null}
         </span>
-        <span className="muted crow-meta">
+        <span className="muted connrow-meta">
           {c.phone ? <span className="mono">{formatPhone(c.phone)}</span> : "Nunca conectado"}
           {" · "}
           {c.lastEventAt ? `último evento ${formatAgo(c.lastEventAt)}` : "sem eventos ainda"}
@@ -101,7 +101,7 @@ function ConnectionRow({
           <span className="mono">{c.instanceName}</span>
         </span>
         {c.readOnly ? (
-          <span className="crow-note muted">
+          <span className="connrow-note muted">
             Passou do limite do plano: o número fica parado até sobrar vaga.
           </span>
         ) : null}

@@ -18,6 +18,8 @@ const semSobra = (page: Page) =>
 
 test("Contatos: busca vai para a URL e a ficha mostra a linha do tempo", async ({ page }) => {
   await openContatos(page);
+  // a linha é uma grade de colunas no computador (outra tela já sobrescreveu .crow sem querer)
+  await expect(page.locator(".crow[href]").first()).toHaveCSS("display", "grid");
   await page.getByRole("searchbox", { name: /Buscar por nome/ }).fill("Bianca");
   await expect(page).toHaveURL(/q=Bianca/);
   const linhas = page.locator(".crow[href]");

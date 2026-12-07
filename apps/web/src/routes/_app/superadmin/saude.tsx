@@ -75,7 +75,7 @@ function SaudePage() {
                   {h.events.map((e) => (
                     <li key={e.id} className="evrow">
                       <span className="evrow-main">
-                        <span className="crow-title">
+                        <span className="connrow-title">
                           <span className="chip chip-mute">{SOURCE[e.source]}</span>
                           <strong className="mono">{e.event}</strong>
                           <span className="muted">
@@ -126,13 +126,13 @@ function SaudePage() {
               >
                 <ul className="cfg-list" aria-label="Conexões de todas as organizações">
                   {[...h.connections].sort(byStatus).map((c) => (
-                    <li key={`${c.organization.id}-${c.instanceName}`} className="crow">
-                      <span className={cn("crow-icon", `is-${c.status}`)} aria-hidden="true">
+                    <li key={`${c.organization.id}-${c.instanceName}`} className="connrow">
+                      <span className={cn("connrow-icon", `is-${c.status}`)} aria-hidden="true">
                         <Smartphone />
                       </span>
                       <span className="mrow-main">
                         <strong className="ellipsis">{c.organization.name}</strong>
-                        <span className="muted crow-meta">
+                        <span className="muted connrow-meta">
                           <span className="mono">{c.instanceName}</span> ·{" "}
                           {c.lastEventAt
                             ? `último evento ${formatAgo(c.lastEventAt)}`
@@ -156,10 +156,10 @@ function SaudePage() {
                 {h.googleLinks.length ? (
                   <ul className="cfg-list" aria-label="Contas Google conectadas">
                     {h.googleLinks.map((g) => (
-                      <li key={`${g.organization.id}-${g.userName}`} className="crow">
+                      <li key={`${g.organization.id}-${g.userName}`} className="connrow">
                         <span
                           className={cn(
-                            "crow-icon",
+                            "connrow-icon",
                             g.lastError ? "is-disconnected" : "is-connected",
                           )}
                           aria-hidden="true"
@@ -168,7 +168,7 @@ function SaudePage() {
                         </span>
                         <span className="mrow-main">
                           <strong className="ellipsis">{g.userName}</strong>
-                          <span className="muted crow-meta">
+                          <span className="muted connrow-meta">
                             {g.organization.name} · sincronizado {formatAgo(g.lastSyncAt)}
                           </span>
                           {g.lastError ? <span className="evrow-error">{g.lastError}</span> : null}

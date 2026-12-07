@@ -120,7 +120,7 @@ function TimePage() {
                 <li key={m.id} className={cn("mrow", !m.active && "is-off")}>
                   <Avatar name={m.name} size={36} />
                   <span className="mrow-main">
-                    <span className="crow-title">
+                    <span className="connrow-title">
                       <strong className="ellipsis">
                         {m.name}
                         {me ? <span className="muted"> (você)</span> : null}

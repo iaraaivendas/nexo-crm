@@ -43,6 +43,8 @@ for (const vp of VIEWPORTS) {
     if (only && !only.includes(s.name)) continue;
     test(`${s.name} ${vp.label}`, async ({ page }) => {
       test.skip(!process.env.SHOTS, "só com SHOTS=1");
+      // login, duas navegações, espera das fontes e 2 s de folga: 30 s não bastam com a máquina ocupada
+      test.setTimeout(60_000);
       await page.setViewportSize({ width: vp.width, height: vp.height });
       if (s.path !== "/login") {
         const user = s.user ?? ADMIN;

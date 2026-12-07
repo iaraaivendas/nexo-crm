@@ -25,11 +25,11 @@ export function AgentCard({
   return (
     <article className="agent" aria-labelledby={`agente-${a.id}`}>
       <header className="agent-head">
-        <span className="crow-icon is-ana" aria-hidden="true">
+        <span className="connrow-icon is-ana" aria-hidden="true">
           <Bot />
         </span>
         <span className="mrow-main">
-          <span className="crow-title">
+          <span className="connrow-title">
             <strong id={`agente-${a.id}`}>{a.name}</strong>
             <span className={cn("chip", a.active ? "chip-ok" : "chip-mute")}>
               {a.active ? "Ativo" : "Pausado"}
