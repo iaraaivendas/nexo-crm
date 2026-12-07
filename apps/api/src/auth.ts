@@ -10,6 +10,7 @@ import * as orgAccess from "better-auth/plugins/organization/access";
 import { and, desc, eq, gt } from "drizzle-orm";
 import type { AppConfig } from "./config.ts";
 import type { SendMail } from "./lib/mail.ts";
+import { invitationMail } from "./lib/mail-templates.ts";
 
 /** Papel global: superadmin = plataforma (Matheus); user = todo o resto. */
 const platformAc = createAccessControl(adminAccess.defaultStatements);
@@ -117,12 +118,13 @@ export function createAuth({ db, config, sendMail }: AuthDeps) {
           },
         },
         async sendInvitationEmail(data) {
-          const link = `${config.baseUrl}/convite/${data.id}`;
-          await sendMail({
-            to: data.email,
-            subject: `Convite para ${data.organization.name} no Nexo CRM`,
-            text: `Você foi convidado para entrar em ${data.organization.name} no Nexo CRM.\n\nAceite o convite: ${link}\n\nO convite vale por 7 dias.`,
-          });
+          await sendMail(
+            invitationMail(
+              data.email,
+              data.organization.name,
+              `${config.baseUrl}/convite/${data.id}`,
+            ),
+          );
         },
       }),
     ],

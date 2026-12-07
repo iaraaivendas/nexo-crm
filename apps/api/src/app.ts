@@ -8,6 +8,14 @@ import { authPlugin } from "./plugins/auth.ts";
 import { healthRoutes } from "./routes/health.ts";
 import { meRoutes } from "./routes/me.ts";
 import { contactRoutes } from "./routes/org/contacts.ts";
+import { superadminOrganizationRoutes } from "./routes/superadmin/organizations.ts";
+
+declare module "fastify" {
+  interface FastifyInstance {
+    config: AppConfig;
+    sendMail: SendMail;
+  }
+}
 
 export interface AppDeps {
   db: Db;
@@ -37,9 +45,12 @@ export async function buildApp(
     deps.sendMail ??
     createMailer({ apiKey: deps.config.resendApiKey, from: deps.config.mailFrom, log: app.log });
   const auth = deps.auth ?? createAuth({ db: deps.db, config: deps.config, sendMail });
+  app.decorate("config", deps.config);
+  app.decorate("sendMail", sendMail);
   await app.register(authPlugin, { auth, db: deps.db });
   await app.register(healthRoutes);
   await app.register(meRoutes);
   await app.register(contactRoutes);
+  await app.register(superadminOrganizationRoutes);
   return app;
 }

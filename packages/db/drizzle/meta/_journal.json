@@ -29,6 +29,13 @@
       "when": 1796667219942,
       "tag": "0003_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796667519926,
+      "tag": "0004_audit_log",
+      "breakpoints": true
     }
   ]
 }

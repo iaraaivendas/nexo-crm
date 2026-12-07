@@ -153,3 +153,13 @@ export async function memberSession(
   });
   return { cookie: await signIn(ctx.app, email), userId: u.id };
 }
+
+/** Superadmin com sessão (cria pelo seed e define a senha de teste). */
+export async function superadminSession(ctx: TestContext): Promise<string> {
+  await signUp(ctx.app, SUPERADMIN_EMAIL, "Matheus");
+  await ctx.db
+    .update(schema.user)
+    .set({ role: "superadmin" })
+    .where(eq(schema.user.email, SUPERADMIN_EMAIL));
+  return signIn(ctx.app, SUPERADMIN_EMAIL);
+}
