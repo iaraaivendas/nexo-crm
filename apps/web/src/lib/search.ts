@@ -4,6 +4,8 @@ import type { ConversationFilter } from "../features/conversations/types.ts";
 import { type DayKey, isDayKey } from "./dates.ts";
 
 const str = (v: unknown): string | undefined => (typeof v === "string" && v.trim() ? v : undefined);
+const flag = (v: unknown): true | undefined =>
+  v === true || v === "1" || v === 1 || v === "true" ? true : undefined;
 const day = (v: unknown): DayKey | undefined => (isDayKey(v) ? v : undefined);
 
 export const CONVERSATION_FILTERS: ConversationFilter[] = [
@@ -29,6 +31,8 @@ export interface ContatosSearch {
   stageId?: string;
   from?: DayKey;
   to?: DayKey;
+  /** abre o formulário de novo contato */
+  novo?: boolean;
 }
 export function validateContatosSearch(s: Record<string, unknown>): ContatosSearch {
   return {
@@ -37,6 +41,7 @@ export function validateContatosSearch(s: Record<string, unknown>): ContatosSear
     stageId: str(s.stageId),
     from: day(s.from),
     to: day(s.to),
+    novo: flag(s.novo),
   };
 }
 
@@ -56,6 +61,10 @@ export interface AgendaSearch {
   status?: AppointmentStatus;
   professionalId?: string;
   locationId?: string;
+  /** abre o formulário de novo agendamento, já com o contato e o card */
+  novo?: boolean;
+  contactId?: string;
+  dealId?: string;
 }
 export function validateAgendaSearch(s: Record<string, unknown>): AgendaSearch {
   const views: AgendaView[] = ["dia", "semana", "mes", "lista"];
@@ -67,6 +76,9 @@ export function validateAgendaSearch(s: Record<string, unknown>): AgendaSearch {
     status: APPOINTMENT_STATUSES.find((st) => st === s.status),
     professionalId: str(s.professionalId),
     locationId: str(s.locationId),
+    novo: flag(s.novo),
+    contactId: str(s.contactId),
+    dealId: str(s.dealId),
   };
 }
 

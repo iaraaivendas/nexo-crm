@@ -24,7 +24,10 @@ function AppLayout() {
   const inConversation = /^\/caixa\/[^/]+/.test(pathname);
   const needsOrg = !session.organization && !pathname.startsWith("/superadmin");
   return (
-    <AppShell hideBottomNav={inConversation}>
+    <AppShell
+      hideBottomNav={inConversation}
+      fullHeight={pathname.startsWith("/caixa") || pathname.startsWith("/funil")}
+    >
       {needsOrg ? (
         <EmptyState
           icon={Building2}

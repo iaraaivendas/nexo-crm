@@ -1,4 +1,10 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  type InfiniteData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { apiFetch, qs } from "../../lib/api.ts";
 import type {
   ConversationCounts,
@@ -88,8 +94,13 @@ export function useSendMessage(id: string) {
         json: { text: input.text },
       });
     },
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ["messages", id] });
+    onSuccess: (m) => {
+      // A bolha entra já com o estado devolvido ("enviando"); o tempo real atualiza depois.
+      qc.setQueryData<InfiniteData<MessagePage, string | null>>(["messages", id], (data) => {
+        const [first, ...rest] = data?.pages ?? [];
+        if (!data || !first || first.items.some((x) => x.id === m.id)) return data;
+        return { ...data, pages: [{ ...first, items: [...first.items, m] }, ...rest] };
+      });
       void qc.invalidateQueries({ queryKey: ["conversations"] });
     },
   });

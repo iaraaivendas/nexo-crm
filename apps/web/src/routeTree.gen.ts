@@ -19,6 +19,7 @@ import { Route as AppConfiguracoesRouteImport } from './routes/_app/configuracoe
 import { Route as AppFunilRouteImport } from './routes/_app/funil'
 import { Route as AppRelatoriosRouteImport } from './routes/_app/relatorios'
 import { Route as ConviteTokenRouteImport } from './routes/convite.$token'
+import { Route as AppCaixaIndexRouteImport } from './routes/_app/caixa.index'
 import { Route as AppCaixaIdRouteImport } from './routes/_app/caixa.$id'
 import { Route as AppConfiguracoesConexoesRouteImport } from './routes/_app/configuracoes/conexoes'
 import { Route as AppConfiguracoesMinhaContaRouteImport } from './routes/_app/configuracoes/minha-conta'
@@ -76,6 +77,11 @@ const ConviteTokenRoute = ConviteTokenRouteImport.update({
   path: '/convite/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppCaixaIndexRoute = AppCaixaIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppCaixaRoute,
+} as any)
 const AppCaixaIdRoute = AppCaixaIdRouteImport.update({
   id: '/$id',
   path: '/$id',
@@ -130,6 +136,7 @@ export interface FileRoutesByFullPath {
   '/configuracoes/minha-conta': typeof AppConfiguracoesMinhaContaRoute
   '/contatos/$id': typeof AppContatosIdRoute
   '/superadmin/saude': typeof AppSuperadminSaudeRoute
+  '/caixa/': typeof AppCaixaIndexRoute
   '/contatos/': typeof AppContatosIndexRoute
   '/superadmin/organizacoes/': typeof AppSuperadminOrganizacoesIndexRoute
 }
@@ -137,7 +144,6 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/recuperar-senha': typeof RecuperarSenhaRoute
   '/agenda': typeof AppAgendaRoute
-  '/caixa': typeof AppCaixaRouteWithChildren
   '/configuracoes': typeof AppConfiguracoesRouteWithChildren
   '/funil': typeof AppFunilRoute
   '/relatorios': typeof AppRelatoriosRoute
@@ -148,6 +154,7 @@ export interface FileRoutesByTo {
   '/configuracoes/minha-conta': typeof AppConfiguracoesMinhaContaRoute
   '/contatos/$id': typeof AppContatosIdRoute
   '/superadmin/saude': typeof AppSuperadminSaudeRoute
+  '/caixa': typeof AppCaixaIndexRoute
   '/contatos': typeof AppContatosIndexRoute
   '/superadmin/organizacoes': typeof AppSuperadminOrganizacoesIndexRoute
 }
@@ -168,6 +175,7 @@ export interface FileRoutesById {
   '/_app/configuracoes/minha-conta': typeof AppConfiguracoesMinhaContaRoute
   '/_app/contatos/$id': typeof AppContatosIdRoute
   '/_app/superadmin/saude': typeof AppSuperadminSaudeRoute
+  '/_app/caixa/': typeof AppCaixaIndexRoute
   '/_app/contatos/': typeof AppContatosIndexRoute
   '/_app/superadmin/organizacoes/': typeof AppSuperadminOrganizacoesIndexRoute
 }
@@ -188,6 +196,7 @@ export interface FileRouteTypes {
     | '/configuracoes/minha-conta'
     | '/contatos/$id'
     | '/superadmin/saude'
+    | '/caixa/'
     | '/contatos/'
     | '/superadmin/organizacoes/'
   fileRoutesByTo: FileRoutesByTo
@@ -195,7 +204,6 @@ export interface FileRouteTypes {
     | '/login'
     | '/recuperar-senha'
     | '/agenda'
-    | '/caixa'
     | '/configuracoes'
     | '/funil'
     | '/relatorios'
@@ -206,6 +214,7 @@ export interface FileRouteTypes {
     | '/configuracoes/minha-conta'
     | '/contatos/$id'
     | '/superadmin/saude'
+    | '/caixa'
     | '/contatos'
     | '/superadmin/organizacoes'
   id:
@@ -225,6 +234,7 @@ export interface FileRouteTypes {
     | '/_app/configuracoes/minha-conta'
     | '/_app/contatos/$id'
     | '/_app/superadmin/saude'
+    | '/_app/caixa/'
     | '/_app/contatos/'
     | '/_app/superadmin/organizacoes/'
   fileRoutesById: FileRoutesById
@@ -308,6 +318,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ConviteTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_app/caixa/': {
+      id: '/_app/caixa/'
+      path: '/'
+      fullPath: '/caixa/'
+      preLoaderRoute: typeof AppCaixaIndexRouteImport
+      parentRoute: typeof AppCaixaRoute
+    }
     '/_app/caixa/$id': {
       id: '/_app/caixa/$id'
       path: '/$id'
@@ -362,10 +379,12 @@ declare module '@tanstack/react-router' {
 
 interface AppCaixaRouteChildren {
   AppCaixaIdRoute: typeof AppCaixaIdRoute
+  AppCaixaIndexRoute: typeof AppCaixaIndexRoute
 }
 
 const AppCaixaRouteChildren: AppCaixaRouteChildren = {
   AppCaixaIdRoute: AppCaixaIdRoute,
+  AppCaixaIndexRoute: AppCaixaIndexRoute,
 }
 
 const AppCaixaRouteWithChildren = AppCaixaRoute._addFileChildren(

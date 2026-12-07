@@ -128,9 +128,12 @@ function ConnectionBanner({ isAdmin }: { isAdmin: boolean }) {
 export function AppShell({
   children,
   hideBottomNav = false,
+  fullHeight = false,
 }: {
   children: ReactNode;
   hideBottomNav?: boolean;
+  /** a tela ocupa exatamente a altura da janela e rola por dentro (caixa, funil) */
+  fullHeight?: boolean;
 }) {
   useRealtimeInvalidation();
   const unread = useUnreadAlerts();
@@ -223,7 +226,13 @@ export function AppShell({
         </DropdownMenu>
       </nav>
 
-      <div className={cn("app-main", hideBottomNav && "no-bottom-nav")}>
+      <div
+        className={cn(
+          "app-main",
+          hideBottomNav && "no-bottom-nav",
+          fullHeight && "app-main--fixed",
+        )}
+      >
         {org ? <ConnectionBanner isAdmin={session.isAdmin} /> : null}
         <div className="app-content">{children}</div>
       </div>

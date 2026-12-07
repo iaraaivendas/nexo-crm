@@ -905,6 +905,11 @@ on("GET", "/api/org/deals", "org", ({ db, org, query, user }) => {
   );
 });
 
+on("GET", "/api/org/deals/:id", "org", ({ db, org, params }) => {
+  const d = db.deals.find((x) => x.id === params.id && x.orgId === org.id);
+  return d ? ok(toDeal(db, d)) : notFound();
+});
+
 function stageEvent(
   db: Db,
   orgId: string,

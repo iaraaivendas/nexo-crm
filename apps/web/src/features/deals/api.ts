@@ -37,3 +37,11 @@ export function useUpdateDeal() {
     },
   });
 }
+
+export function useDeal(id: string | null | undefined) {
+  return useQuery({
+    queryKey: ["deals", "one", id],
+    queryFn: () => apiFetch<Deal>(`/api/org/deals/${id}`),
+    enabled: Boolean(id),
+  });
+}

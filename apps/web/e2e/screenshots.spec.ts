@@ -58,7 +58,7 @@ for (const vp of VIEWPORTS) {
           await page.waitForLoadState("networkidle");
         }
       }
-      await page.waitForTimeout(900);
+      await page.waitForTimeout(Number(process.env.SHOTS_WAIT ?? 2000));
       await page.screenshot({
         path: `e2e/screenshots/${s.name}-${vp.label}.png`,
         fullPage: !!process.env.SHOTS_FULL,
