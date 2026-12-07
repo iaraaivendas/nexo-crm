@@ -8,6 +8,7 @@ import { type AppDeps, buildApp } from "../src/app.ts";
 import type { AppConfig } from "../src/config.ts";
 import type { Mail } from "../src/lib/mail.ts";
 import { createQueues, type Queues } from "../src/queues.ts";
+import { createRealtimeHub, type RealtimeHub } from "../src/realtime/hub.ts";
 
 export const SUPERADMIN_EMAIL = "superadmin@exemplo.com";
 export const PASSWORD = "senha-de-teste-123";
@@ -35,6 +36,7 @@ export const testConfig: AppConfig = {
 
 export interface TestContext {
   queues: Queues | null;
+  realtime: RealtimeHub | null;
   app: FastifyInstance;
   db: Db;
   mails: Mail[];
@@ -42,10 +44,12 @@ export interface TestContext {
 }
 
 export async function createTestApp(
-  overrides: Partial<AppDeps> & { withQueues?: boolean } = {},
+  overrides: Partial<AppDeps> & { withQueues?: boolean; withRealtime?: boolean } = {},
 ): Promise<TestContext> {
-  const { withQueues, ...deps } = overrides;
+  const { withQueues, withRealtime, ...deps } = overrides;
   const queues = withQueues ? createQueues(TEST_REDIS_URL, "nexo-test") : null;
+  const realtime = withRealtime ? createRealtimeHub(TEST_REDIS_URL) : null;
+  await realtime?.ready;
   const db = createDb(TEST_DATABASE_URL, { max: 5 });
   await truncateAll(db);
   const mails: Mail[] = [];
@@ -57,16 +61,19 @@ export async function createTestApp(
     },
     evolution: null,
     queues,
+    realtime,
     ...deps,
   });
   return {
     queues,
+    realtime,
     app,
     db,
     mails,
     close: async () => {
       await app.close();
       await queues?.close();
+      await realtime?.close();
       await db.$client.end();
     },
   };

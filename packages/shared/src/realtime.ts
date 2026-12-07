@@ -8,3 +8,6 @@ export type RealtimeEvent =
   | { type: "contact.updated"; contactId: string };
 
 export type RealtimeEventType = RealtimeEvent["type"];
+
+/** Canal Redis por organização: a API e o worker publicam; o WebSocket repassa ao navegador. */
+export const realtimeChannel = (organizationId: string) => `nexo:org:${organizationId}`;

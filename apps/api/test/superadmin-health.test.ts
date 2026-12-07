@@ -1,0 +1,55 @@
+import * as schema from "@nexo/db";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { createTestApp, seedOrganization, superadminSession, type TestContext } from "./helpers.ts";
+
+let ctx: TestContext;
+beforeEach(async () => {
+  if (ctx) await ctx.close();
+  ctx = await createTestApp({ withQueues: true });
+  await ctx.queues?.evolutionEvents.obliterate({ force: true });
+});
+afterAll(() => ctx.close());
+
+describe("superadmin › saúde", () => {
+  it("lista eventos com erro e reprocessar limpa o erro e reenfileira", async () => {
+    const cookie = await superadminSession(ctx);
+    const org = await seedOrganization(ctx.db, { name: "Clínica A" });
+    const [ev] = await schema.withOrg(ctx.db, org.id, (tx) =>
+      tx
+        .insert(schema.webhookEvents)
+        .values({
+          organizationId: org.id,
+          source: "evolution",
+          event: "messages.upsert",
+          instance: "x",
+          payload: {},
+          error: "boom",
+          attempts: 1,
+        })
+        .returning(),
+    );
+
+    const list = await ctx.app.inject({
+      method: "GET",
+      url: "/api/superadmin/health",
+      headers: { cookie },
+    });
+    expect(list.statusCode).toBe(200);
+    expect(list.json().failedEvents).toEqual([
+      expect.objectContaining({ id: ev?.id, organizationName: "Clínica A", error: "boom" }),
+    ]);
+
+    const re = await ctx.app.inject({
+      method: "POST",
+      url: `/api/superadmin/health/reprocess/${ev?.id}`,
+      headers: { cookie },
+    });
+    expect(re.statusCode).toBe(200);
+    const [after] = await schema.withSuperadmin(ctx.db, (tx) =>
+      tx.select().from(schema.webhookEvents),
+    );
+    expect(after?.error).toBeNull();
+    const jobs = await ctx.queues?.evolutionEvents.getJobs(["waiting"]);
+    expect(jobs?.map((j) => j.data)).toEqual([{ eventId: ev?.id }]);
+  });
+});

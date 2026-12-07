@@ -2,13 +2,16 @@ import { createDb } from "@nexo/db";
 import { buildApp } from "./app.ts";
 import { loadConfig } from "./config.ts";
 import { createQueues } from "./queues.ts";
+import { createRealtimeHub } from "./realtime/hub.ts";
 
 const config = loadConfig();
 const db = createDb(config.databaseUrl);
 const queues = config.redisUrl ? createQueues(config.redisUrl) : null;
-const app = await buildApp({ db, config, queues }, { logger: true, trustProxy: true });
+const realtime = config.redisUrl ? createRealtimeHub(config.redisUrl) : null;
+const app = await buildApp({ db, config, queues, realtime }, { logger: true, trustProxy: true });
 app.addHook("onClose", async () => {
   await queues?.close();
+  await realtime?.close();
   await db.$client.end();
 });
 

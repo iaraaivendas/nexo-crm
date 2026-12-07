@@ -7,6 +7,8 @@ import { registerErrorHandler } from "./lib/errors.ts";
 import { createMailer, type SendMail } from "./lib/mail.ts";
 import { authPlugin } from "./plugins/auth.ts";
 import type { Queues } from "./queues.ts";
+import type { RealtimeHub } from "./realtime/hub.ts";
+import { realtimeRoutes } from "./realtime/ws.ts";
 import { healthRoutes } from "./routes/health.ts";
 import { meRoutes } from "./routes/me.ts";
 import { connectionRoutes } from "./routes/org/connections.ts";
@@ -14,6 +16,7 @@ import { contactRoutes } from "./routes/org/contacts.ts";
 import { memberRoutes } from "./routes/org/members.ts";
 import { organizationRoutes } from "./routes/org/organization.ts";
 import { superadminConnectionRoutes } from "./routes/superadmin/connections.ts";
+import { superadminHealthRoutes } from "./routes/superadmin/health.ts";
 import { superadminOrganizationRoutes } from "./routes/superadmin/organizations.ts";
 import { evolutionWebhookRoutes } from "./routes/webhooks/evolution.ts";
 
@@ -26,6 +29,7 @@ declare module "fastify" {
     evolution: EvolutionClient | null;
     /** null sem REDIS_URL (eventos ficam gravados, sem fila). */
     queues: Queues | null;
+    realtime: RealtimeHub | null;
   }
 }
 
@@ -36,6 +40,7 @@ export interface AppDeps {
   auth?: Auth;
   evolution?: EvolutionClient | null;
   queues?: Queues | null;
+  realtime?: RealtimeHub | null;
 }
 
 export async function buildApp(
@@ -72,6 +77,7 @@ export async function buildApp(
         : null,
   );
   app.decorate("queues", deps.queues ?? null);
+  app.decorate("realtime", deps.realtime ?? null);
   await app.register(authPlugin, { auth, db: deps.db });
   await app.register(healthRoutes);
   await app.register(meRoutes);
@@ -82,5 +88,7 @@ export async function buildApp(
   await app.register(superadminConnectionRoutes);
   await app.register(connectionRoutes);
   await app.register(evolutionWebhookRoutes);
+  await app.register(superadminHealthRoutes);
+  await app.register(realtimeRoutes);
   return app;
 }

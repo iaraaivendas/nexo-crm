@@ -10,6 +10,7 @@
     "seed:superadmin": "tsx --env-file-if-exists=../../.env scripts/seed-superadmin.ts"
   },
   "dependencies": {
+    "@fastify/websocket": "^11.3.8",
     "@nexo/db": "workspace:*",
     "@nexo/shared": "workspace:*",
     "better-auth": "^1.7.29",
