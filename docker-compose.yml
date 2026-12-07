@@ -1,0 +1,26 @@
+# Serviços locais de desenvolvimento. Produção usa docker-compose.prod.yml.
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: nexo
+      POSTGRES_PASSWORD: nexo
+      POSTGRES_DB: nexo
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - nexo_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nexo"]
+      interval: 2s
+      retries: 20
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - nexo_redis:/data
+
+volumes:
+  nexo_pg:
+  nexo_redis:

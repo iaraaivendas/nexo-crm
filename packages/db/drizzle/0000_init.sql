@@ -1,0 +1,1 @@
+-- Migration de controle: marca o início do histórico do Nexo.

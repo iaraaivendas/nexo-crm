@@ -5,15 +5,87 @@
   "launch": { "view": "canvas" },
   "pages": [],
   "boards": {
-    "Main.dc.html": { "x": 0, "y": 0, "w": 1280, "h": 880, "title": "Painel geral (página inicial)", "expand": "fill", "is_interactive": true },
-    "Caixa.dc.html": { "x": 1360, "y": 0, "w": 1280, "h": 880, "title": "Caixa de conversas", "expand": "fill", "is_interactive": true },
-    "Funil.dc.html": { "x": 2720, "y": 0, "w": 1280, "h": 880, "title": "Funil (kanban)", "expand": "fill", "is_interactive": true },
-    "Contato.dc.html": { "x": 0, "y": 1000, "w": 1280, "h": 880, "title": "Ficha do contato", "expand": "fill", "is_interactive": true },
-    "Agenda.dc.html": { "x": 1360, "y": 1000, "w": 1280, "h": 880, "title": "Agenda (semana)", "expand": "fill", "is_interactive": true },
-    "Dashboard.dc.html": { "x": 2720, "y": 1000, "w": 1280, "h": 880, "title": "Relatórios (detalhe)", "expand": "fill", "is_interactive": true },
-    "Configuracoes.dc.html": { "x": 0, "y": 2000, "w": 1280, "h": 880, "title": "Configurações › Funis e plano", "expand": "fill", "is_interactive": true },
-    "CelularConversas.dc.html": { "x": 1360, "y": 2000, "w": 390, "h": 844, "title": "Celular — conversas", "radius": 40, "is_interactive": true },
-    "CelularChat.dc.html": { "x": 1830, "y": 2000, "w": 390, "h": 844, "title": "Celular — Ana está atendendo", "radius": 40, "is_interactive": true }
+    "Main.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1280,
+      "h": 880,
+      "title": "Painel geral (página inicial)",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "Caixa.dc.html": {
+      "x": 1360,
+      "y": 0,
+      "w": 1280,
+      "h": 880,
+      "title": "Caixa de conversas",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "Funil.dc.html": {
+      "x": 2720,
+      "y": 0,
+      "w": 1280,
+      "h": 880,
+      "title": "Funil (kanban)",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "Contato.dc.html": {
+      "x": 0,
+      "y": 1000,
+      "w": 1280,
+      "h": 880,
+      "title": "Ficha do contato",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "Agenda.dc.html": {
+      "x": 1360,
+      "y": 1000,
+      "w": 1280,
+      "h": 880,
+      "title": "Agenda (semana)",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "Dashboard.dc.html": {
+      "x": 2720,
+      "y": 1000,
+      "w": 1280,
+      "h": 880,
+      "title": "Relatórios (detalhe)",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "Configuracoes.dc.html": {
+      "x": 0,
+      "y": 2000,
+      "w": 1280,
+      "h": 880,
+      "title": "Configurações › Funis e plano",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "CelularConversas.dc.html": {
+      "x": 1360,
+      "y": 2000,
+      "w": 390,
+      "h": 844,
+      "title": "Celular — conversas",
+      "radius": 40,
+      "is_interactive": true
+    },
+    "CelularChat.dc.html": {
+      "x": 1830,
+      "y": 2000,
+      "w": 390,
+      "h": 844,
+      "title": "Celular — Ana está atendendo",
+      "radius": 40,
+      "is_interactive": true
+    }
   },
   "order": [
     "Main.dc.html",
@@ -27,9 +99,27 @@
     "CelularChat.dc.html"
   ],
   "notes": {
-    "t-desktop": { "x": 0, "y": -280, "text": "Nexo CRM v1 — desktop (1280 px). Primeira tela: Painel geral", "kind": "title1", "maxW": 4000 },
-    "t-celular": { "x": 1360, "y": 1920, "text": "Celular (390 px) — PWA", "kind": "title1", "maxW": 860 },
-    "s-contexto": { "x": 2320, "y": 2000, "w": 560, "text": "Página inicial = Painel geral (padrão HubSpot/Kommo): cartões com variação vs. período anterior, funil por etapa, novos contatos por dia, IA × equipe, agendamentos por estado, próximos agendamentos, aguardando humano. Widgets marcados v1.1 (origem dos leads, equipe, personalizar) entram depois do dia 10. Relatórios = versão detalhada. Estrutura inspirada no HubSpot; identidade própria (teal, âmbar, Fraunces + IBM Plex). Sem preços em lugar nenhum: o aviso de limite diz só 'Disponível no plano X'. Nomes e números fictícios. Clique na navegação para trocar de tela (Play).", "fill": "teal" }
+    "t-desktop": {
+      "x": 0,
+      "y": -280,
+      "text": "Nexo CRM v1 — desktop (1280 px). Primeira tela: Painel geral",
+      "kind": "title1",
+      "maxW": 4000
+    },
+    "t-celular": {
+      "x": 1360,
+      "y": 1920,
+      "text": "Celular (390 px) — PWA",
+      "kind": "title1",
+      "maxW": 860
+    },
+    "s-contexto": {
+      "x": 2320,
+      "y": 2000,
+      "w": 560,
+      "text": "Página inicial = Painel geral (padrão HubSpot/Kommo): cartões com variação vs. período anterior, funil por etapa, novos contatos por dia, IA × equipe, agendamentos por estado, próximos agendamentos, aguardando humano. Widgets marcados v1.1 (origem dos leads, equipe, personalizar) entram depois do dia 10. Relatórios = versão detalhada. Estrutura inspirada no HubSpot; identidade própria (teal, âmbar, Fraunces + IBM Plex). Sem preços em lugar nenhum: o aviso de limite diz só 'Disponível no plano X'. Nomes e números fictícios. Clique na navegação para trocar de tela (Play).",
+      "fill": "teal"
+    }
   },
   "designSystems": []
 }

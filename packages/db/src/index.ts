@@ -1,1 +1,3 @@
-export const DB_PACKAGE = "@nexo/db";
+export { createDb, type Db, type Schema } from "./client.ts";
+export { MIGRATIONS_FOLDER, runMigrations } from "./migrate.ts";
+export * from "./schema/index.ts";
