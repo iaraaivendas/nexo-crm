@@ -32,17 +32,19 @@ export function Reveal({
     return () => window.clearTimeout(t);
   }, [revealed, skeletonGone]);
 
-  if (skeletonGone && ready) return <div className={className}>{children}</div>;
-
+  // A árvore fica estável (o conteúdo não remonta quando o esqueleto sai).
+  const done = skeletonGone && ready;
   return (
     <div
-      className={cn("t-skel t-skel--flow", revealed && "is-revealed", className)}
+      className={cn(!done && "t-skel t-skel--flow", !done && revealed && "is-revealed", className)}
       aria-busy={!ready}
     >
-      <div className="t-skel-skeleton is-pulsing" aria-hidden="true">
-        {skeleton}
-      </div>
-      <div className="t-skel-content">{ready ? children : null}</div>
+      {done ? null : (
+        <div className="t-skel-skeleton is-pulsing" aria-hidden="true">
+          {skeleton}
+        </div>
+      )}
+      <div className={done ? undefined : "t-skel-content"}>{ready ? children : null}</div>
     </div>
   );
 }

@@ -43,7 +43,10 @@ for (const vp of VIEWPORTS) {
       if (s.path !== "/login") {
         const user = s.user ?? ADMIN;
         await page.goto("/login");
-        await page.evaluate((id) => localStorage.setItem("nexoMockSession", id), user === SUPERADMIN ? "u_matheus" : "u_rafael");
+        await page.evaluate(
+          (id) => localStorage.setItem("nexoMockSession", id),
+          user === SUPERADMIN ? "u_matheus" : "u_rafael",
+        );
       }
       const [path, query] = s.path.split("?");
       await page.goto(path ?? "/");
@@ -56,7 +59,10 @@ for (const vp of VIEWPORTS) {
         }
       }
       await page.waitForTimeout(900);
-      await page.screenshot({ path: `e2e/screenshots/${s.name}-${vp.label}.png`, fullPage: false });
+      await page.screenshot({
+        path: `e2e/screenshots/${s.name}-${vp.label}.png`,
+        fullPage: !!process.env.SHOTS_FULL,
+      });
     });
   }
 }

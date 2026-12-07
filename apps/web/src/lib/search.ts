@@ -1,0 +1,88 @@
+/** Validação dos parâmetros de URL compartilhados entre telas (filtros que o Painel e os links abrem). */
+import type { AppointmentStatus } from "../features/agenda/types.ts";
+import type { ConversationFilter } from "../features/conversations/types.ts";
+import { type DayKey, isDayKey } from "./dates.ts";
+
+const str = (v: unknown): string | undefined => (typeof v === "string" && v.trim() ? v : undefined);
+const day = (v: unknown): DayKey | undefined => (isDayKey(v) ? v : undefined);
+
+export const CONVERSATION_FILTERS: ConversationFilter[] = [
+  "todas",
+  "minhas",
+  "nao_atribuidas",
+  "aguardando",
+  "resolvidas",
+];
+
+export interface CaixaSearch {
+  filter?: ConversationFilter;
+  q?: string;
+}
+export function validateCaixaSearch(s: Record<string, unknown>): CaixaSearch {
+  const filter = CONVERSATION_FILTERS.find((f) => f === s.filter);
+  return { filter: filter && filter !== "todas" ? filter : undefined, q: str(s.q) };
+}
+
+export interface ContatosSearch {
+  q?: string;
+  tag?: string;
+  stageId?: string;
+  from?: DayKey;
+  to?: DayKey;
+}
+export function validateContatosSearch(s: Record<string, unknown>): ContatosSearch {
+  return {
+    q: str(s.q),
+    tag: str(s.tag),
+    stageId: str(s.stageId),
+    from: day(s.from),
+    to: day(s.to),
+  };
+}
+
+export const APPOINTMENT_STATUSES: AppointmentStatus[] = [
+  "pre_reservado",
+  "confirmado",
+  "realizado",
+  "nao_compareceu",
+  "cancelado",
+];
+export type AgendaView = "dia" | "semana" | "mes" | "lista";
+export interface AgendaSearch {
+  view?: AgendaView;
+  date?: DayKey;
+  from?: DayKey;
+  to?: DayKey;
+  status?: AppointmentStatus;
+  professionalId?: string;
+  locationId?: string;
+}
+export function validateAgendaSearch(s: Record<string, unknown>): AgendaSearch {
+  const views: AgendaView[] = ["dia", "semana", "mes", "lista"];
+  return {
+    view: views.find((v) => v === s.view),
+    date: day(s.date),
+    from: day(s.from),
+    to: day(s.to),
+    status: APPOINTMENT_STATUSES.find((st) => st === s.status),
+    professionalId: str(s.professionalId),
+    locationId: str(s.locationId),
+  };
+}
+
+export interface FunilSearch {
+  pipelineId?: string;
+  stageId?: string;
+  assignedTo?: string;
+  tag?: string;
+  q?: string;
+}
+export function validateFunilSearch(s: Record<string, unknown>): FunilSearch {
+  return {
+    pipelineId: str(s.pipelineId),
+    stageId: str(s.stageId),
+    assignedTo: str(s.assignedTo),
+    tag: str(s.tag),
+    q: str(s.q),
+  };
+}

@@ -1499,6 +1499,18 @@ export function createDb(now: number, plan: Plan, connection: "connected" | "dis
           "pedido de agendamento",
           preReserva,
         );
+      if (key === "pre_reservado") {
+        // a equipe costuma responder alguns minutos depois do bastão; parte fica esperando
+        const ackAt = t + between(3, 40) * MIN;
+        if (ackAt < now - MIN && rand() < 0.85) {
+          addMessage(
+            conv,
+            userAuthor(pick([ME_ID, "u_bruna"])),
+            ackAt,
+            `Oi, ${fn}! Já vi o seu pedido. Vou conferir a agenda e te confirmo em seguida.`,
+          );
+        }
+      }
       if (key === "confirmado" && deal.handoff) deal.handoff = { ...deal.handoff, active: false };
     }
     const pro =
@@ -1546,6 +1558,16 @@ export function createDb(now: number, plan: Plan, connection: "connected" | "dis
     setAi(c, deal, t, rand() < 0.3 ? "quente" : rand() < 0.6 ? "morno" : "frio", unit, preReserva);
     if (st.kind !== "open" && now - new Date(conv.lastMessageAt).getTime() > 7 * DAY)
       conv.status = "resolvida";
+    {
+      // quem só agradeceu depois da confirmação teve a conversa encerrada pela equipe
+      const last = db.messages.filter((m) => m.conversationId === conv.id).at(-1);
+      if (
+        last?.direction === "in" &&
+        CONTACT_THANKS.includes(last.text ?? "") &&
+        now - new Date(last.sentAt).getTime() > 6 * HOUR
+      )
+        conv.status = "resolvida";
+    }
     if (deal.handoff?.active && rand() < 0.6) {
       const who = deal.handoff.to === "Rafael" ? ME_ID : pick([ME_ID, "u_bruna", null]);
       conv.assignedTo = who;

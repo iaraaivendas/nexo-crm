@@ -196,3 +196,15 @@ export function formatBytes(n: number | null | undefined): string {
   if (n < 1024 * 1024) return `${Math.round(n / 1024)} KB`;
   return `${(n / 1024 / 1024).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} MB`;
 }
+
+/** "1 passagem" · "3 passagens" · "nenhuma passagem" (com `none`) */
+export function countLabel(
+  n: number | null | undefined,
+  one: string,
+  many: string,
+  none?: string,
+): string {
+  const v = n ?? 0;
+  if (v === 0 && none) return none;
+  return `${formatInt(v)} ${v === 1 ? one : many}`;
+}

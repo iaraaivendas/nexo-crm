@@ -19,9 +19,11 @@ import { Route as AppConfiguracoesRouteImport } from './routes/_app/configuracoe
 import { Route as AppFunilRouteImport } from './routes/_app/funil'
 import { Route as AppRelatoriosRouteImport } from './routes/_app/relatorios'
 import { Route as ConviteTokenRouteImport } from './routes/convite.$token'
+import { Route as AppCaixaIdRouteImport } from './routes/_app/caixa.$id'
 import { Route as AppConfiguracoesConexoesRouteImport } from './routes/_app/configuracoes/conexoes'
 import { Route as AppConfiguracoesMinhaContaRouteImport } from './routes/_app/configuracoes/minha-conta'
 import { Route as AppContatosIndexRouteImport } from './routes/_app/contatos.index'
+import { Route as AppContatosIdRouteImport } from './routes/_app/contatos.$id'
 import { Route as AppSuperadminSaudeRouteImport } from './routes/_app/superadmin/saude'
 import { Route as AppSuperadminOrganizacoesIndexRouteImport } from './routes/_app/superadmin/organizacoes.index'
 
@@ -74,6 +76,11 @@ const ConviteTokenRoute = ConviteTokenRouteImport.update({
   path: '/convite/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppCaixaIdRoute = AppCaixaIdRouteImport.update({
+  id: '/$id',
+  path: '/$id',
+  getParentRoute: () => AppCaixaRoute,
+} as any)
 const AppConfiguracoesConexoesRoute =
   AppConfiguracoesConexoesRouteImport.update({
     id: '/conexoes',
@@ -89,6 +96,11 @@ const AppConfiguracoesMinhaContaRoute =
 const AppContatosIndexRoute = AppContatosIndexRouteImport.update({
   id: '/contatos/',
   path: '/contatos/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppContatosIdRoute = AppContatosIdRouteImport.update({
+  id: '/contatos/$id',
+  path: '/contatos/$id',
   getParentRoute: () => AppRoute,
 } as any)
 const AppSuperadminSaudeRoute = AppSuperadminSaudeRouteImport.update({
@@ -108,13 +120,15 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/recuperar-senha': typeof RecuperarSenhaRoute
   '/agenda': typeof AppAgendaRoute
-  '/caixa': typeof AppCaixaRoute
+  '/caixa': typeof AppCaixaRouteWithChildren
   '/configuracoes': typeof AppConfiguracoesRouteWithChildren
   '/funil': typeof AppFunilRoute
   '/relatorios': typeof AppRelatoriosRoute
   '/convite/$token': typeof ConviteTokenRoute
+  '/caixa/$id': typeof AppCaixaIdRoute
   '/configuracoes/conexoes': typeof AppConfiguracoesConexoesRoute
   '/configuracoes/minha-conta': typeof AppConfiguracoesMinhaContaRoute
+  '/contatos/$id': typeof AppContatosIdRoute
   '/superadmin/saude': typeof AppSuperadminSaudeRoute
   '/contatos/': typeof AppContatosIndexRoute
   '/superadmin/organizacoes/': typeof AppSuperadminOrganizacoesIndexRoute
@@ -123,14 +137,16 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/recuperar-senha': typeof RecuperarSenhaRoute
   '/agenda': typeof AppAgendaRoute
-  '/caixa': typeof AppCaixaRoute
+  '/caixa': typeof AppCaixaRouteWithChildren
   '/configuracoes': typeof AppConfiguracoesRouteWithChildren
   '/funil': typeof AppFunilRoute
   '/relatorios': typeof AppRelatoriosRoute
   '/convite/$token': typeof ConviteTokenRoute
   '/': typeof AppIndexRoute
+  '/caixa/$id': typeof AppCaixaIdRoute
   '/configuracoes/conexoes': typeof AppConfiguracoesConexoesRoute
   '/configuracoes/minha-conta': typeof AppConfiguracoesMinhaContaRoute
+  '/contatos/$id': typeof AppContatosIdRoute
   '/superadmin/saude': typeof AppSuperadminSaudeRoute
   '/contatos': typeof AppContatosIndexRoute
   '/superadmin/organizacoes': typeof AppSuperadminOrganizacoesIndexRoute
@@ -141,14 +157,16 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/recuperar-senha': typeof RecuperarSenhaRoute
   '/_app/agenda': typeof AppAgendaRoute
-  '/_app/caixa': typeof AppCaixaRoute
+  '/_app/caixa': typeof AppCaixaRouteWithChildren
   '/_app/configuracoes': typeof AppConfiguracoesRouteWithChildren
   '/_app/funil': typeof AppFunilRoute
   '/_app/relatorios': typeof AppRelatoriosRoute
   '/convite/$token': typeof ConviteTokenRoute
   '/_app/': typeof AppIndexRoute
+  '/_app/caixa/$id': typeof AppCaixaIdRoute
   '/_app/configuracoes/conexoes': typeof AppConfiguracoesConexoesRoute
   '/_app/configuracoes/minha-conta': typeof AppConfiguracoesMinhaContaRoute
+  '/_app/contatos/$id': typeof AppContatosIdRoute
   '/_app/superadmin/saude': typeof AppSuperadminSaudeRoute
   '/_app/contatos/': typeof AppContatosIndexRoute
   '/_app/superadmin/organizacoes/': typeof AppSuperadminOrganizacoesIndexRoute
@@ -165,8 +183,10 @@ export interface FileRouteTypes {
     | '/funil'
     | '/relatorios'
     | '/convite/$token'
+    | '/caixa/$id'
     | '/configuracoes/conexoes'
     | '/configuracoes/minha-conta'
+    | '/contatos/$id'
     | '/superadmin/saude'
     | '/contatos/'
     | '/superadmin/organizacoes/'
@@ -181,8 +201,10 @@ export interface FileRouteTypes {
     | '/relatorios'
     | '/convite/$token'
     | '/'
+    | '/caixa/$id'
     | '/configuracoes/conexoes'
     | '/configuracoes/minha-conta'
+    | '/contatos/$id'
     | '/superadmin/saude'
     | '/contatos'
     | '/superadmin/organizacoes'
@@ -198,8 +220,10 @@ export interface FileRouteTypes {
     | '/_app/relatorios'
     | '/convite/$token'
     | '/_app/'
+    | '/_app/caixa/$id'
     | '/_app/configuracoes/conexoes'
     | '/_app/configuracoes/minha-conta'
+    | '/_app/contatos/$id'
     | '/_app/superadmin/saude'
     | '/_app/contatos/'
     | '/_app/superadmin/organizacoes/'
@@ -284,6 +308,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ConviteTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_app/caixa/$id': {
+      id: '/_app/caixa/$id'
+      path: '/$id'
+      fullPath: '/caixa/$id'
+      preLoaderRoute: typeof AppCaixaIdRouteImport
+      parentRoute: typeof AppCaixaRoute
+    }
     '/_app/configuracoes/conexoes': {
       id: '/_app/configuracoes/conexoes'
       path: '/conexoes'
@@ -305,6 +336,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppContatosIndexRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/contatos/$id': {
+      id: '/_app/contatos/$id'
+      path: '/contatos/$id'
+      fullPath: '/contatos/$id'
+      preLoaderRoute: typeof AppContatosIdRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/superadmin/saude': {
       id: '/_app/superadmin/saude'
       path: '/superadmin/saude'
@@ -322,6 +360,18 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AppCaixaRouteChildren {
+  AppCaixaIdRoute: typeof AppCaixaIdRoute
+}
+
+const AppCaixaRouteChildren: AppCaixaRouteChildren = {
+  AppCaixaIdRoute: AppCaixaIdRoute,
+}
+
+const AppCaixaRouteWithChildren = AppCaixaRoute._addFileChildren(
+  AppCaixaRouteChildren,
+)
+
 interface AppConfiguracoesRouteChildren {
   AppConfiguracoesConexoesRoute: typeof AppConfiguracoesConexoesRoute
   AppConfiguracoesMinhaContaRoute: typeof AppConfiguracoesMinhaContaRoute
@@ -337,11 +387,12 @@ const AppConfiguracoesRouteWithChildren =
 
 interface AppRouteChildren {
   AppAgendaRoute: typeof AppAgendaRoute
-  AppCaixaRoute: typeof AppCaixaRoute
+  AppCaixaRoute: typeof AppCaixaRouteWithChildren
   AppConfiguracoesRoute: typeof AppConfiguracoesRouteWithChildren
   AppFunilRoute: typeof AppFunilRoute
   AppRelatoriosRoute: typeof AppRelatoriosRoute
   AppIndexRoute: typeof AppIndexRoute
+  AppContatosIdRoute: typeof AppContatosIdRoute
   AppSuperadminSaudeRoute: typeof AppSuperadminSaudeRoute
   AppContatosIndexRoute: typeof AppContatosIndexRoute
   AppSuperadminOrganizacoesIndexRoute: typeof AppSuperadminOrganizacoesIndexRoute
@@ -349,11 +400,12 @@ interface AppRouteChildren {
 
 const AppRouteChildren: AppRouteChildren = {
   AppAgendaRoute: AppAgendaRoute,
-  AppCaixaRoute: AppCaixaRoute,
+  AppCaixaRoute: AppCaixaRouteWithChildren,
   AppConfiguracoesRoute: AppConfiguracoesRouteWithChildren,
   AppFunilRoute: AppFunilRoute,
   AppRelatoriosRoute: AppRelatoriosRoute,
   AppIndexRoute: AppIndexRoute,
+  AppContatosIdRoute: AppContatosIdRoute,
   AppSuperadminSaudeRoute: AppSuperadminSaudeRoute,
   AppContatosIndexRoute: AppContatosIndexRoute,
   AppSuperadminOrganizacoesIndexRoute: AppSuperadminOrganizacoesIndexRoute,
