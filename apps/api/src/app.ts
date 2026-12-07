@@ -25,6 +25,7 @@ import { superadminAgentRoutes } from "./routes/superadmin/agents.ts";
 import { superadminConnectionRoutes } from "./routes/superadmin/connections.ts";
 import { superadminHealthRoutes } from "./routes/superadmin/health.ts";
 import { superadminOrganizationRoutes } from "./routes/superadmin/organizations.ts";
+import { agentLeadRoutes } from "./routes/v1/agent-leads.ts";
 import { evolutionWebhookRoutes } from "./routes/webhooks/evolution.ts";
 
 declare module "fastify" {
@@ -114,5 +115,6 @@ export async function buildApp(
   await app.register(dealRoutes);
   await app.register(orgAgentRoutes);
   await app.register(superadminAgentRoutes);
+  await app.register(agentLeadRoutes);
   return app;
 }
