@@ -203,7 +203,7 @@ export const dealRoutes: FastifyPluginAsync = async (app) => {
     const body = patchBody.parse(request.body);
     await assertAssignee(request, body.assignedTo);
 
-    const { deal, moved } = await orgTx(request, async (tx) => {
+    const { deal, moved, releasedConversation } = await orgTx(request, async (tx) => {
       const [current] = await tx.select().from(schema.deals).where(eq(schema.deals.id, id));
       if (!current) throw NotFound();
       const source = await writablePipeline(request, tx, current.pipelineId).catch((error) => {
@@ -261,7 +261,8 @@ export const dealRoutes: FastifyPluginAsync = async (app) => {
       if (Object.keys(patch).length > 0) {
         await tx.update(schema.deals).set(patch).where(eq(schema.deals.id, current.id));
       }
-      return { deal: await presentDeal(tx, current.id), moved: moving };
+      const releasedConversation = moving && stage.kind !== "open" ? current.conversationId : null;
+      return { deal: await presentDeal(tx, current.id), moved: moving, releasedConversation };
     });
     if (!deal) throw NotFound();
     if (moved) {
@@ -270,6 +271,13 @@ export const dealRoutes: FastifyPluginAsync = async (app) => {
         dealId: deal.id,
         pipelineId: deal.pipelineId,
         stageId: deal.stageId,
+      });
+    }
+    // Card fechado à mão: a caixa libera o compositor nas outras telas abertas.
+    if (releasedConversation) {
+      await publish(request, {
+        type: "conversation.updated",
+        conversationId: releasedConversation,
       });
     }
     return deal;

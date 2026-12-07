@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
+import { request } from "node:http";
 import * as schema from "@nexo/db";
 import { type EvolutionClient, EvolutionError, type MediaToSend } from "@nexo/evolution";
 import { eq } from "drizzle-orm";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestApp, memberSession, seedOrganization, type TestContext } from "./helpers.ts";
 
 type Call = {
@@ -208,6 +209,16 @@ describe("caixa: lista, filtros e contagens", () => {
     );
     expect((await get("/api/org/conversations?filter=aguardando")).json()).toEqual([]);
     expect((await get("/api/org/conversations/counts")).json()).toMatchObject({ aguardando: 0 });
+    // O chip "Aguardando" segue a mesma regra: antes dos 15 min, nada.
+    expect((await get("/api/org/conversations")).json()[0].awaitingSince).toBeNull();
+  });
+
+  it("conversa resolvida não aparece como aguardando", async () => {
+    await schema.withOrg(ctx.db, orgId, (tx) =>
+      tx.update(schema.conversations).set({ status: "resolvida" }),
+    );
+    const [conv] = (await get("/api/org/conversations?filter=resolvidas")).json();
+    expect(conv).toMatchObject({ status: "resolvida", awaitingSince: null });
   });
 
   it("detalhe traz a conexão; conversa de outra organização dá 404", async () => {
@@ -325,7 +336,7 @@ describe("caixa: mensagens", () => {
     expect(second.nextBefore).toBeNull();
   });
 
-  it("envio de texto grava antes de chamar a Evolution e termina enviada", async () => {
+  it("envio de texto responde na hora como enviando e termina enviada em segundo plano", async () => {
     const res = await send({ text: "Olá! Temos horário amanhã." });
     expect(res.statusCode).toBe(201);
     expect(res.json()).toMatchObject({
@@ -334,9 +345,13 @@ describe("caixa: mensagens", () => {
       author: { type: "user", id: me.userId, name: "Pessoa Teste" },
       type: "text",
       text: "Olá! Temos horário amanhã.",
-      status: "enviada",
+      status: "enviando",
       error: null,
       media: null,
+    });
+    await vi.waitFor(async () => {
+      const page = (await get(`/api/org/conversations/${conversationId}/messages`)).json();
+      expect(page.items.at(-1)).toMatchObject({ id: res.json().id, status: "enviada" });
     });
     expect(calls).toEqual([
       {
@@ -358,10 +373,12 @@ describe("caixa: mensagens", () => {
     failNext = true;
     const res = await send({ text: "vai falhar" });
     expect(res.statusCode).toBe(201);
-    expect(res.json()).toMatchObject({ status: "falhou" });
-    expect(res.json().error).toBeTruthy();
-    const page = (await get(`/api/org/conversations/${conversationId}/messages`)).json();
-    expect(page.items.at(-1)).toMatchObject({ text: "vai falhar", status: "falhou" });
+    expect(res.json()).toMatchObject({ status: "enviando" });
+    await vi.waitFor(async () => {
+      const page = (await get(`/api/org/conversations/${conversationId}/messages`)).json();
+      expect(page.items.at(-1)).toMatchObject({ text: "vai falhar", status: "falhou" });
+      expect(page.items.at(-1).error).toBeTruthy();
+    });
 
     const retry = await ctx.app.inject({
       method: "POST",
@@ -395,36 +412,55 @@ describe("caixa: mensagens", () => {
     expect((await send({ text: "   " })).statusCode).toBe(422);
   });
 
-  it("arquivo vai como mídia e volta com URL assinada", async () => {
+  it("arquivo vai como mídia, com a legenda mesmo chegando depois do arquivo", async () => {
     const boundary = "----nexo";
-    const body = [
-      `--${boundary}`,
-      'Content-Disposition: form-data; name="text"',
-      "",
-      "Segue a foto",
+    // O corte da rede cai no meio da parte de texto: o arquivo já terminou, a legenda ainda não chegou.
+    const firstChunk = [
       `--${boundary}`,
       'Content-Disposition: form-data; name="file"; filename="antes.jpg"',
       "Content-Type: image/jpeg",
       "",
       "JPEGDATA",
-      `--${boundary}--`,
+      `--${boundary}`,
+      'Content-Disposition: form-data; name="text"',
+      "",
       "",
     ].join("\r\n");
-    const res = await ctx.app.inject({
-      method: "POST",
-      url: `/api/org/conversations/${conversationId}/messages`,
-      headers: { cookie: me.cookie, "content-type": `multipart/form-data; boundary=${boundary}` },
-      payload: body,
+    const secondChunk = ["Segue a foto", `--${boundary}--`, ""].join("\r\n");
+    // Servidor de verdade: o inject junta o corpo antes de entregar e esconderia o problema.
+    const address = await ctx.app.listen({ port: 0, host: "127.0.0.1" });
+    const res = await new Promise<{ statusCode: number; body: string }>((resolve, reject) => {
+      const req = request(
+        `${address}/api/org/conversations/${conversationId}/messages`,
+        {
+          method: "POST",
+          headers: {
+            cookie: me.cookie,
+            "content-type": `multipart/form-data; boundary=${boundary}`,
+          },
+        },
+        (r) => {
+          let data = "";
+          r.on("data", (chunk) => {
+            data += chunk;
+          });
+          r.on("end", () => resolve({ statusCode: r.statusCode ?? 0, body: data }));
+        },
+      );
+      req.on("error", reject);
+      req.write(firstChunk);
+      setTimeout(() => req.end(secondChunk), 50);
     });
     expect(res.statusCode).toBe(201);
-    const msg = res.json();
+    const msg = JSON.parse(res.body);
     expect(msg).toMatchObject({
       type: "image",
       text: "Segue a foto",
-      status: "enviada",
+      status: "enviando",
       media: { mimetype: "image/jpeg", fileName: "antes.jpg", size: 8 },
     });
     expect(msg.media.url).toMatch(/^http:\/\/localhost:5173\/api\/media\?/);
+    await vi.waitFor(() => expect(calls).toHaveLength(1));
     expect(calls[0]).toMatchObject({
       op: "sendMedia",
       to: "+5551900000001",

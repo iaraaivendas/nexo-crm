@@ -7,7 +7,15 @@ type DealRow = typeof schema.deals.$inferSelect;
 
 /** `Handoff` do contrato a partir do que o agente gravou no card. */
 export function presentHandoff(h: schema.DealHandoff | null | undefined) {
-  return h?.ativo ? { active: true, to: h.destino, reason: h.motivo, since: h.desde } : null;
+  if (!h?.ativo) return null;
+  // O agente manda o horário com o fuso dele (ex.: -03:00); a API fala sempre em UTC.
+  const since = h.desde ? new Date(h.desde) : null;
+  return {
+    active: true,
+    to: h.destino,
+    reason: h.motivo,
+    since: since && !Number.isNaN(since.getTime()) ? since.toISOString() : null,
+  };
 }
 
 /** `Deal` do contrato. */

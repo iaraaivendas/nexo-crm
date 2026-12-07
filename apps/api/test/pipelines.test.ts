@@ -307,6 +307,43 @@ describe("rebaixamento de plano", () => {
 describe("cards", () => {
   beforeEach(() => boot("profissional"));
 
+  it("fechar o card à mão tira a IA da conversa e avisa a conversa em tempo real", async () => {
+    const vendas = await createPipeline("Vendas");
+    const contact = await seedContact("Rita", "+5551977776666");
+    const conversationId = await schema.withOrg(ctx.db, orgId, async (tx) => {
+      const [conn] = await tx
+        .insert(schema.whatsappConnections)
+        .values({ organizationId: orgId, instanceName: "nexo-dev" })
+        .returning();
+      const [cv] = await tx
+        .insert(schema.conversations)
+        .values({
+          organizationId: orgId,
+          contactId: contact.id,
+          connectionId: conn?.id ?? "",
+          aiHandling: true,
+        })
+        .returning();
+      return cv?.id ?? "";
+    });
+    const deal = (
+      await req("POST", "/api/org/deals", { pipelineId: vendas.id, contactId: contact.id })
+    ).json();
+    await schema.withOrg(ctx.db, orgId, (tx) =>
+      tx.update(schema.deals).set({ conversationId }).where(eq(schema.deals.id, deal.id)),
+    );
+    const won = vendas.stages.find((s) => s.key === "ganho");
+    events.length = 0;
+    expect((await req("PATCH", `/api/org/deals/${deal.id}`, { stageId: won?.id })).statusCode).toBe(
+      200,
+    );
+    expect(events).toContainEqual({ type: "conversation.updated", conversationId });
+    const [cv] = await schema.withOrg(ctx.db, orgId, (tx) =>
+      tx.select().from(schema.conversations).where(eq(schema.conversations.id, conversationId)),
+    );
+    expect(cv?.aiHandling).toBe(false);
+  });
+
   it("cria, lista com filtros e move de funil gravando origem e destino", async () => {
     const vendas = await createPipeline("Vendas");
     const pos = await createPipeline("Pós-venda");

@@ -13,7 +13,7 @@ import {
 } from "../../inbox/conversations.ts";
 import { createOutgoingMessage, deliverMessage, type OutgoingFile } from "../../inbox/deliver.ts";
 import { presentMessages } from "../../inbox/present.ts";
-import { Conflict, HttpError, NotFound } from "../../lib/errors.ts";
+import { Conflict, HttpError, Invalid, NotFound } from "../../lib/errors.ts";
 import { orgTx, requireOrg } from "../../plugins/org-context.ts";
 import { perUserRateLimit } from "../../plugins/rate-limit.ts";
 
@@ -43,6 +43,11 @@ export const conversationRoutes: FastifyPluginAsync = async (app) => {
   });
   app.addHook("preHandler", requireOrg);
   const sendLimit = perUserRateLimit({ max: 30, windowMs: 60_000 });
+  // Entregas em andamento: ao desligar, a API espera terminarem antes de fechar o banco.
+  const pending = new Set<Promise<unknown>>();
+  app.addHook("onClose", async () => {
+    await Promise.allSettled(pending);
+  });
 
   const parseId = (request: FastifyRequest) => {
     const parsed = idParams.safeParse(request.params);
@@ -172,31 +177,29 @@ export const conversationRoutes: FastifyPluginAsync = async (app) => {
       let file: OutgoingFile | undefined;
 
       if (request.isMultipart()) {
-        let part: Awaited<ReturnType<typeof request.file>>;
+        // Lê todas as partes, em qualquer ordem: a legenda pode vir antes ou depois do arquivo.
+        let caption = "";
         try {
-          part = await request.file();
-          if (!part)
-            throw new HttpError(422, {
-              error: "validation",
-              issues: [{ path: ["file"], message: "arquivo obrigatório" }],
-            });
-          file = {
-            body: await part.toBuffer(),
-            mimetype: part.mimetype || "application/octet-stream",
-            fileName: part.filename || "arquivo",
-          };
+          for await (const part of request.parts()) {
+            if (part.type === "file") {
+              const body = await part.toBuffer();
+              file ??= {
+                body,
+                mimetype: part.mimetype || "application/octet-stream",
+                fileName: part.filename || "arquivo",
+              };
+            } else if (part.fieldname === "text") {
+              caption = String(part.value);
+            }
+          }
         } catch (error) {
           if (error instanceof app.multipartErrors.RequestFileTooLargeError) {
             throw new HttpError(413, { error: "file_too_large", maxBytes: MAX_FILE });
           }
           throw error;
         }
-        const caption = part.fields.text;
-        const value =
-          caption && !Array.isArray(caption) && caption.type === "field"
-            ? String(caption.value)
-            : "";
-        text = value.trim() ? value.trim().slice(0, 1024) : null;
+        if (!file) throw Invalid(["file"], "arquivo obrigatório");
+        text = caption.trim() ? caption.trim().slice(0, 1024) : null;
       } else {
         text = textBody.parse(request.body).text;
       }
@@ -211,8 +214,14 @@ export const conversationRoutes: FastifyPluginAsync = async (app) => {
         text,
         file,
       });
-      const sent = await deliverMessage(app, request.org.id, created.id);
-      const [view] = await orgTx(request, (tx) => presentMessages(tx, app.storage, [sent]));
+      // Responde já com "enviando"; a entrega à Evolution segue em segundo plano e o resultado
+      // chega à tela pelo tempo real (message.updated), sem travar o compositor.
+      const [view] = await orgTx(request, (tx) => presentMessages(tx, app.storage, [created]));
+      const organizationId = request.org.id;
+      const delivery = deliverMessage(app, organizationId, created.id)
+        .catch((error) => request.log.error({ err: error, messageId: created.id }, "envio falhou"))
+        .finally(() => pending.delete(delivery));
+      pending.add(delivery);
       return reply.code(201).send(view);
     },
   );

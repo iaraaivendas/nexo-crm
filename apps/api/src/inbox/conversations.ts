@@ -14,6 +14,16 @@ export type ConversationFilter =
 const cv = schema.conversations;
 /** "Aguardando": o contato falou por último há mais de 15 min (SPEC F8), na Caixa e no Painel. */
 export const AWAITING_MINUTES = 15;
+
+/** A mesma regra do filtro e da contagem, para o chip "Aguardando" de cada conversa. */
+function isAwaiting(c: { status: string; aiHandling: boolean; awaitingSince: Date | null }) {
+  return (
+    c.status === "aberta" &&
+    !c.aiHandling &&
+    c.awaitingSince !== null &&
+    c.awaitingSince.getTime() <= Date.now() - AWAITING_MINUTES * 60_000
+  );
+}
 const awaitingLongEnough = sql`${cv.awaitingSince} <= now() - make_interval(mins => ${AWAITING_MINUTES})`;
 const LIST_LIMIT = 200;
 
@@ -113,7 +123,7 @@ export async function loadConversations(tx: Tx, where: SQL | undefined) {
         : null,
       aiHandling: c.aiHandling,
       handoff: presentHandoff(agentState.get(contact.id)?.handoff),
-      awaitingSince: c.aiHandling ? null : (c.awaitingSince?.toISOString() ?? null),
+      awaitingSince: isAwaiting(c) ? (c.awaitingSince?.toISOString() ?? null) : null,
       deal: dealBadge(deals.get(contact.id)),
       connection: connection?.id ? { id: connection.id, status: connection.status } : null,
     };
