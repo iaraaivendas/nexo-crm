@@ -3,7 +3,9 @@ import { type Db, withOrg, withSuperadmin } from "@nexo/db";
 import type { MediaJob, RealtimeEvent } from "@nexo/shared";
 import { eq, sql } from "drizzle-orm";
 import { handleConnectionUpdate, handleQrcodeUpdated } from "./handlers/connection.ts";
+import { handleMessagesUpdate } from "./handlers/messages-update.ts";
 import { handleMessagesUpsert } from "./handlers/messages-upsert.ts";
+import { handleSendMessage } from "./handlers/send-message.ts";
 import type { EvolutionPayload, Handler, Publish } from "./types.ts";
 
 /** "CONNECTION_UPDATE" e "connection.update" viram "connection.update". */
@@ -13,6 +15,8 @@ export const DEFAULT_HANDLERS: Record<string, Handler> = {
   "connection.update": handleConnectionUpdate,
   "qrcode.updated": handleQrcodeUpdated,
   "messages.upsert": handleMessagesUpsert,
+  "send.message": handleSendMessage,
+  "messages.update": handleMessagesUpdate,
 };
 
 export interface ProcessDeps {

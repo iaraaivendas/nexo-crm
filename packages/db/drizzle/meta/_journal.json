@@ -64,6 +64,13 @@
       "when": 1796670313813,
       "tag": "0008_messages",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796671675568,
+      "tag": "0009_agents",
+      "breakpoints": true
     }
   ]
 }

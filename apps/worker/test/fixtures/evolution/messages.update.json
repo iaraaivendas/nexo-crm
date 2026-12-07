@@ -1,0 +1,17 @@
+{
+  "event": "messages.update",
+  "instance": "nexo-dev",
+  "data": {
+    "messageId": "cmevolutionid0001",
+    "keyId": "3EB0ANA0001",
+    "remoteJid": "5551900000001@s.whatsapp.net",
+    "fromMe": true,
+    "participant": "5551900000001@s.whatsapp.net",
+    "status": "DELIVERY_ACK",
+    "instanceId": "inst-1"
+  },
+  "date_time": "2026-12-07T15:01:00.000Z",
+  "sender": "5551900000099@s.whatsapp.net",
+  "server_url": "https://evo.exemplo.com",
+  "apikey": "APIKEY-DA-INSTANCIA"
+}
