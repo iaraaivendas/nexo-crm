@@ -1,0 +1,95 @@
+name: Deploy
+
+# Produção só sobe por decisão de alguém: botão "Run workflow" (escolhendo a branch)
+# ou uma tag prod-* (ex.: prod-2026-12-09). O ambiente "production" pode exigir aprovação.
+on:
+  workflow_dispatch:
+  push:
+    tags: ["prod-*"]
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGE: ghcr.io/${{ github.repository }}
+
+jobs:
+  images:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        target: [api, worker, web, backup]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: ${{ matrix.target }}
+          push: true
+          tags: |
+            ${{ env.IMAGE }}/${{ matrix.target }}:${{ github.sha }}
+            ${{ env.IMAGE }}/${{ matrix.target }}:latest
+          cache-from: type=gha,scope=${{ matrix.target }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.target }}
+
+  deploy:
+    needs: images
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      COMPOSE: docker compose -f docker-compose.prod.yml
+      TAG: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Acesso SSH à VPS
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy
+          chmod 600 ~/.ssh/deploy
+          # known_hosts fixo (secret), sem ssh-keyscan: o job só fala com a VPS certa.
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          printf 'Host prod\n  HostName %s\n  Port %s\n  User %s\n  IdentityFile ~/.ssh/deploy\n  IdentitiesOnly yes\n' \
+            "$DEPLOY_HOST" "${DEPLOY_PORT:-22}" "$DEPLOY_USER" > ~/.ssh/config
+      - name: Arquivos de produção
+        run: tar czf - docker-compose.prod.yml infra/postgres-prod | ssh prod "mkdir -p /opt/nexo && tar xzf - -C /opt/nexo"
+      - name: Baixa as imagens
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # O token vale só durante este job e vai pela entrada padrão, nunca na linha de comando.
+          printf '%s' "$GHCR_TOKEN" | ssh prod "docker login ghcr.io -u ${{ github.actor }} --password-stdin"
+          ssh prod "cd /opt/nexo && NEXO_TAG=$TAG $COMPOSE pull; s=\$?; docker logout ghcr.io; exit \$s"
+      - name: Banco, migrações e serviços
+        run: |
+          ssh prod "cd /opt/nexo && export NEXO_TAG=$TAG \
+            && $COMPOSE up -d --wait postgres redis \
+            && $COMPOSE run --rm --no-deps api node --import tsx packages/db/src/migrate.ts \
+            && $COMPOSE up -d --remove-orphans \
+            && echo NEXO_TAG=$TAG > deployed.env"
+      - name: Saúde
+        env:
+          HOST: ${{ vars.NEXO_HOST || 'crm.iaraautomacoes.com.br' }}
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS "https://$HOST/api/health"; then exit 0; fi
+            sleep 5
+          done
+          echo "a API não respondeu em 150 s" >&2
+          exit 1

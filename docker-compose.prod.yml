@@ -1,0 +1,108 @@
+# Produção do Nexo na VPS (/opt/nexo). Desenvolvimento usa docker-compose.yml.
+# Segredos ficam no .env ao lado deste arquivo, na VPS, nunca no repositório (modelo em docs/operacao.md).
+# Imagens: publicadas pelo workflow Deploy no GitHub (ghcr.io); NEXO_TAG escolhe a versão.
+name: nexo
+
+x-logging: &logging
+  driver: local
+  options:
+    max-size: "20m"
+    max-file: "5"
+
+x-node: &node
+  env_file: .env
+  environment:
+    NODE_ENV: production
+    DATABASE_URL: postgres://nexo:${NEXO_DB_PASSWORD:?}@postgres:5432/nexo
+    REDIS_URL: redis://redis:6379
+  restart: unless-stopped
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+  volumes:
+    - nexo_data:/app/.data
+  logging: *logging
+
+services:
+  web:
+    image: ghcr.io/iaraaivendas/nexo-crm/web:${NEXO_TAG:-latest}
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      NEXO_HOST: ${NEXO_HOST:-crm.iaraautomacoes.com.br}
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - api
+    logging: *logging
+
+  api:
+    <<: *node
+    image: ghcr.io/iaraaivendas/nexo-crm/api:${NEXO_TAG:-latest}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  worker:
+    <<: *node
+    image: ghcr.io/iaraaivendas/nexo-crm/worker:${NEXO_TAG:-latest}
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      NEXO_DB_PASSWORD: ${NEXO_DB_PASSWORD:?}
+    volumes:
+      - nexo_pg:/var/lib/postgresql/data
+      - ./infra/postgres-prod:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d nexo"]
+      interval: 5s
+      retries: 30
+    logging: *logging
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    # Filas do BullMQ: persistência em disco e nunca descartar chaves por falta de memória.
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - nexo_redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 30
+    logging: *logging
+
+  backup:
+    image: ghcr.io/iaraaivendas/nexo-crm/backup:${NEXO_TAG:-latest}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      TZ: America/Sao_Paulo
+      PGHOST: postgres
+      PGUSER: postgres
+      PGPASSWORD: ${POSTGRES_PASSWORD:?}
+      PGDATABASE: nexo
+    depends_on:
+      postgres:
+        condition: service_healthy
+    logging: *logging
+
+volumes:
+  nexo_pg:
+  nexo_redis:
+  nexo_data:
+  caddy_data:
+  caddy_config:
