@@ -43,7 +43,7 @@ async function reconcileExisting(
 /**
  * MESSAGES_UPSERT e SEND_MESSAGE. Recebida → autor `contact`. Saiu do número da
  * empresa → casa com envio pendente do CRM, senão `agent:<id>` (SEND_MESSAGE com
- * agente ativo) ou `team_phone`.
+ * agente ativo) ou `team_phone`. Contato que escreve sem ter card ganha o card automático.
  */
 export const handleMessagesUpsert: Handler = async (ctx) => {
   for (const item of messagesOf(ctx.payload)) {
@@ -91,6 +91,22 @@ export const handleMessagesUpsert: Handler = async (ctx) => {
     });
     if (result.hasMedia) {
       ctx.enqueueMedia({ organizationId: ctx.organizationId, messageId: result.messageId });
+    }
+    if (author === "contact") {
+      const deal = await schema.ensureAutoDeal(
+        ctx.tx,
+        ctx.organizationId,
+        result.contactId,
+        result.conversationId,
+      );
+      if (deal) {
+        ctx.emit({
+          type: "deal.moved",
+          dealId: deal.id,
+          pipelineId: deal.pipelineId,
+          stageId: deal.stageId,
+        });
+      }
     }
   }
 };

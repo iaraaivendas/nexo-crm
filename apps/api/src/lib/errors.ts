@@ -38,3 +38,7 @@ export function registerErrorHandler(app: FastifyInstance) {
     return reply.code(status).send({ error: status >= 500 ? "internal" : error.message });
   });
 }
+
+/** `422 validation` com um problema só, no formato do contrato. */
+export const Invalid = (path: string[], message: string) =>
+  new HttpError(422, { error: "validation", issues: [{ path, message }] });

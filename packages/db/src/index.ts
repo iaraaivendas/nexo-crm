@@ -2,5 +2,18 @@ export { createDb, type Db, type Schema } from "./client.ts";
 export { type Cipher, createCipher, DEV_ENCRYPTION_KEY } from "./crypto.ts";
 export { messagePreview, orgTimezone, recordMessageTimeline } from "./messaging.ts";
 export { MIGRATIONS_FOLDER, runMigrations } from "./migrate.ts";
+export {
+  createPipeline,
+  type DealBadge,
+  ensureAutoDeal,
+  initialStage,
+  latestDealsByContact,
+  NEW_PIPELINE_STAGES,
+  readOnlyPipelineIds,
+  recordStageEvent,
+  type StageRef,
+  type StageSeed,
+} from "./pipelines.ts";
 export * from "./schema/index.ts";
+export { RA15_STAGES, seedPipelineRa15 } from "./seeds/pipeline-ra15.ts";
 export { type Tx, withOrg, withSuperadmin } from "./with-org.ts";

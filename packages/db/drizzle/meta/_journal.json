@@ -78,6 +78,13 @@
       "when": 1796672287491,
       "tag": "0010_awaiting_since",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796674520787,
+      "tag": "0011_pipelines",
+      "breakpoints": true
     }
   ]
 }

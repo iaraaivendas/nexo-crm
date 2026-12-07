@@ -87,6 +87,10 @@ export async function loadConversations(tx: Tx, where: SQL | undefined) {
     tx,
     last.map((l) => l.author),
   );
+  const deals = await schema.latestDealsByContact(
+    tx,
+    rows.map((r) => r.contact.id),
+  );
 
   return rows.map(({ conversation: c, contact, assignee, connection }) => {
     const lm = lastBy.get(c.id);
@@ -108,11 +112,16 @@ export async function loadConversations(tx: Tx, where: SQL | undefined) {
       // Preenchido pela API de agentes (Task 25).
       handoff: null,
       awaitingSince: c.aiHandling ? null : (c.awaitingSince?.toISOString() ?? null),
-      // Card do funil (Task 19).
-      deal: null,
+      deal: dealBadge(deals.get(contact.id)),
       connection: connection?.id ? { id: connection.id, status: connection.status } : null,
     };
   });
+}
+
+function dealBadge(deal: schema.DealBadge | undefined) {
+  if (!deal) return null;
+  const { pipelineName: _name, ...badge } = deal;
+  return badge;
 }
 
 export type ConversationView = Awaited<ReturnType<typeof loadConversations>>[number];

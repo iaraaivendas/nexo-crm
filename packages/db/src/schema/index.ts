@@ -5,6 +5,7 @@ export * from "./auth.ts";
 export * from "./contacts.ts";
 export * from "./conversations.ts";
 export * from "./messages.ts";
+export * from "./pipelines.ts";
 export * from "./timeline-events.ts";
 export * from "./webhook-events.ts";
 export * from "./whatsapp-connections.ts";

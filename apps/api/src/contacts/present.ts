@@ -4,7 +4,7 @@ import { desc, eq, sql } from "drizzle-orm";
 
 type ContactRow = typeof schema.contacts.$inferSelect;
 
-/** `ContactDetail` do contrato; card (Task 19), módulo IA (Task 25) e agenda (Task 27) entram depois. */
+/** `ContactDetail` do contrato; módulo IA (Task 25) e agenda (Task 27) entram depois. */
 export async function presentContactDetail(tx: Tx, contact: ContactRow) {
   const cv = schema.conversations;
   const [conv] = await tx
@@ -21,6 +21,7 @@ export async function presentContactDetail(tx: Tx, contact: ContactRow) {
     .where(eq(cv.contactId, contact.id))
     .orderBy(sql`${cv.lastMessageAt} desc nulls last`, desc(cv.createdAt))
     .limit(1);
+  const deals = await schema.latestDealsByContact(tx, [contact.id]);
 
   return {
     id: contact.id,
@@ -32,7 +33,7 @@ export async function presentContactDetail(tx: Tx, contact: ContactRow) {
     avatarUrl: contact.avatarUrl,
     createdAt: contact.createdAt.toISOString(),
     lastMessageAt: conv?.lastMessageAt?.toISOString() ?? null,
-    deal: null,
+    deal: deals.get(contact.id) ?? null,
     notes: contact.notes,
     optIn: contact.optIn,
     fields: contact.fields,

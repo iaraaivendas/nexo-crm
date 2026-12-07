@@ -201,3 +201,36 @@ describe("messages.upsert", () => {
     expect(await all((tx) => tx.select().from(schema.conversations))).toHaveLength(2);
   });
 });
+
+describe("card automático", () => {
+  it("contato novo que escreve ganha card no funil padrão, uma vez só", async () => {
+    const pipeline = await all((tx) => schema.seedPipelineRa15(tx, orgId));
+    await run("messages.upsert.text");
+    const base = fixture("messages.upsert.text") as { data: { key: Record<string, unknown> } };
+    await run("messages.upsert.text", {
+      data: { ...base.data, key: { ...base.data.key, id: "3EB0TEXTO0002" } },
+    });
+
+    const deals = await all((tx) => tx.select().from(schema.deals));
+    const [conversation] = await all((tx) => tx.select().from(schema.conversations));
+    expect(deals).toHaveLength(1);
+    expect(deals[0]).toMatchObject({
+      pipelineId: pipeline.id,
+      conversationId: conversation?.id,
+      title: "Paciente Teste",
+      origin: "auto",
+    });
+    expect(pub.published.map((p) => p.event)).toContainEqual({
+      type: "deal.moved",
+      dealId: deals[0]?.id,
+      pipelineId: pipeline.id,
+      stageId: deals[0]?.stageId,
+    });
+  });
+
+  it("mensagem enviada pelo celular da empresa não cria card", async () => {
+    await all((tx) => schema.seedPipelineRa15(tx, orgId));
+    await run("messages.upsert.fromme");
+    expect(await all((tx) => tx.select().from(schema.deals))).toHaveLength(0);
+  });
+});
