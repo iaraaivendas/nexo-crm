@@ -1,9 +1,9 @@
 import * as schema from "@nexo/db";
+import { WEBHOOK_EVENTS } from "@nexo/evolution";
 import { allows, type Plan, type PlanLimits, requiredPlanFor, resolveLimits } from "@nexo/shared";
 import { count, eq } from "drizzle-orm";
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
-import { WEBHOOK_EVENTS } from "../../evolution/types.ts";
 import { audit } from "../../lib/audit.ts";
 import { Conflict, HttpError, NotFound, PlanLimitError } from "../../lib/errors.ts";
 import { requireSuperadmin } from "../../plugins/superadmin.ts";

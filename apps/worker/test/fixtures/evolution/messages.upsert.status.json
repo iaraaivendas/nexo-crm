@@ -1,0 +1,27 @@
+{
+  "event": "messages.upsert",
+  "instance": "nexo-dev",
+  "data": {
+    "key": {
+      "remoteJid": "status@broadcast",
+      "fromMe": false,
+      "id": "3EB0STATUS0001",
+      "participant": "5551900000001@s.whatsapp.net"
+    },
+    "pushName": "Paciente Teste",
+    "message": {
+      "imageMessage": {
+        "mimetype": "image/jpeg"
+      }
+    },
+    "messageType": "imageMessage",
+    "messageTimestamp": 1796656800,
+    "instanceId": "inst-1",
+    "source": "android"
+  },
+  "destination": "https://exemplo.com/webhooks/evolution/segredo",
+  "date_time": "2026-12-07T15:00:00.000Z",
+  "sender": "5551900000099@s.whatsapp.net",
+  "server_url": "https://evo.exemplo.com",
+  "apikey": "APIKEY-DA-INSTANCIA"
+}

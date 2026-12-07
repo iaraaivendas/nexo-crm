@@ -1,8 +1,9 @@
 import { type Cipher, createCipher, type Db } from "@nexo/db";
+import { createEvolutionClient, type EvolutionClient } from "@nexo/evolution";
+import { createStorage, type Storage } from "@nexo/storage";
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from "fastify";
 import { type Auth, createAuth } from "./auth.ts";
 import type { AppConfig } from "./config.ts";
-import { createEvolutionClient, type EvolutionClient } from "./evolution/client.ts";
 import { registerErrorHandler } from "./lib/errors.ts";
 import { createMailer, type SendMail } from "./lib/mail.ts";
 import { authPlugin } from "./plugins/auth.ts";
@@ -11,6 +12,7 @@ import type { RealtimeHub } from "./realtime/hub.ts";
 import { realtimeRoutes } from "./realtime/ws.ts";
 import { healthRoutes } from "./routes/health.ts";
 import { meRoutes } from "./routes/me.ts";
+import { mediaRoutes } from "./routes/media.ts";
 import { connectionRoutes } from "./routes/org/connections.ts";
 import { contactRoutes } from "./routes/org/contacts.ts";
 import { memberRoutes } from "./routes/org/members.ts";
@@ -30,6 +32,8 @@ declare module "fastify" {
     /** null sem REDIS_URL (eventos ficam gravados, sem fila). */
     queues: Queues | null;
     realtime: RealtimeHub | null;
+    /** Mídia: R2 ou disco local com URL assinada. */
+    storage: Storage;
   }
 }
 
@@ -41,6 +45,7 @@ export interface AppDeps {
   evolution?: EvolutionClient | null;
   queues?: Queues | null;
   realtime?: RealtimeHub | null;
+  storage?: Storage;
 }
 
 export async function buildApp(
@@ -78,6 +83,14 @@ export async function buildApp(
   );
   app.decorate("queues", deps.queues ?? null);
   app.decorate("realtime", deps.realtime ?? null);
+  app.decorate(
+    "storage",
+    deps.storage ??
+      createStorage(deps.config.storage, {
+        encryptionKey: deps.config.encryptionKey,
+        publicBaseUrl: deps.config.baseUrl,
+      }),
+  );
   await app.register(authPlugin, { auth, db: deps.db });
   await app.register(healthRoutes);
   await app.register(meRoutes);
@@ -90,5 +103,6 @@ export async function buildApp(
   await app.register(evolutionWebhookRoutes);
   await app.register(superadminHealthRoutes);
   await app.register(realtimeRoutes);
+  await app.register(mediaRoutes);
   return app;
 }

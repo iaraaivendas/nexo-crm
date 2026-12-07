@@ -1,6 +1,6 @@
 import type * as schema from "@nexo/db";
 import type { Tx } from "@nexo/db";
-import type { RealtimeEvent } from "@nexo/shared";
+import type { MediaJob, RealtimeEvent } from "@nexo/shared";
 
 export type Publish = (organizationId: string, event: RealtimeEvent) => Promise<void>;
 
@@ -21,6 +21,8 @@ export interface HandlerContext {
   payload: EvolutionPayload;
   /** Enfileira um evento de tempo real; sai só depois do commit. */
   emit: (event: RealtimeEvent) => void;
+  /** Enfileira download de mídia; sai só depois do commit. */
+  enqueueMedia: (job: MediaJob) => void;
 }
 
 export type Handler = (ctx: HandlerContext) => Promise<void>;

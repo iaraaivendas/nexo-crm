@@ -61,4 +61,28 @@ describe("RLS por organização", () => {
     );
     expect(rows[0]?.rolsuper).toBe(false);
   });
+
+  it("toda tabela de negócio com organization_id tem RLS forçado e a política", async () => {
+    // Fora do RLS por desenho: auditoria (org opcional) e tabelas do Better Auth.
+    const exempt = ["audit_log", "member", "invitation"];
+    const { rows } = await db.execute<{
+      table: string;
+      rls: boolean;
+      forced: boolean;
+      policy: boolean;
+    }>(
+      sql`select c.relname as table, c.relrowsecurity as rls, c.relforcerowsecurity as forced,
+            exists (select 1 from pg_policy p where p.polrelid = c.oid and p.polname = 'org_isolation') as policy
+          from pg_class c
+          join pg_namespace n on n.oid = c.relnamespace and n.nspname = 'public'
+          join pg_attribute a on a.attrelid = c.oid and a.attname = 'organization_id' and not a.attisdropped
+          where c.relkind = 'r'`,
+    );
+    const missing = rows
+      .filter((r) => !exempt.includes(r.table))
+      .filter((r) => !(r.rls && r.forced && r.policy))
+      .map((r) => r.table);
+    expect(rows.length).toBeGreaterThan(5);
+    expect(missing).toEqual([]);
+  });
 });

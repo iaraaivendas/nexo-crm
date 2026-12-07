@@ -1,4 +1,7 @@
 import { randomUUID } from "node:crypto";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import * as schema from "@nexo/db";
 import { createDb, type Db } from "@nexo/db";
 import { TEST_DATABASE_URL, truncateAll } from "@nexo/db/test";
@@ -32,6 +35,7 @@ export const testConfig: AppConfig = {
     webhookSecret: "segredo-do-webhook-de-teste",
     publicWebhookUrl: null,
   },
+  storage: { r2: null, localDir: mkdtempSync(join(tmpdir(), "nexo-api-storage-")) },
 };
 
 export interface TestContext {

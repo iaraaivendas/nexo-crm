@@ -57,6 +57,13 @@
       "when": 1796668599216,
       "tag": "0007_webhook_events",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796670313813,
+      "tag": "0008_messages",
+      "breakpoints": true
     }
   ]
 }

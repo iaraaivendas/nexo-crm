@@ -1,5 +1,8 @@
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 
+/** Chave só de desenvolvimento (produção exige APP_ENCRYPTION_KEY). */
+export const DEV_ENCRYPTION_KEY = "ZGV2LWtleS1uYW8tdXNlLWVtLXByb2R1Y2FvLTAxMjM=";
+
 /** AES-256-GCM. Formato: v1:<iv>:<tag>:<cifra>, tudo em base64. */
 export function createCipher(keyBase64: string) {
   const key = Buffer.from(keyBase64, "base64");

@@ -1,0 +1,26 @@
+{
+  "event": "messages.upsert",
+  "instance": "nexo-dev",
+  "data": {
+    "key": {
+      "remoteJid": "5551900000001@s.whatsapp.net",
+      "fromMe": true,
+      "id": "3EB0CELULAR0001"
+    },
+    "pushName": "Clínica Be essence",
+    "message": {
+      "extendedTextMessage": {
+        "text": "Olá! Temos horário amanhã."
+      }
+    },
+    "messageType": "extendedTextMessage",
+    "messageTimestamp": 1796656800,
+    "instanceId": "inst-1",
+    "source": "ios"
+  },
+  "destination": "https://exemplo.com/webhooks/evolution/segredo",
+  "date_time": "2026-12-07T15:00:00.000Z",
+  "sender": "5551900000099@s.whatsapp.net",
+  "server_url": "https://evo.exemplo.com",
+  "apikey": "APIKEY-DA-INSTANCIA"
+}

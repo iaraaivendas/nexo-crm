@@ -1,6 +1,6 @@
 import * as schema from "@nexo/db";
+import type { EvolutionClient } from "@nexo/evolution";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import type { EvolutionClient } from "../src/evolution/client.ts";
 import {
   createTestApp,
   memberSession,

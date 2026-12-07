@@ -12,3 +12,8 @@ export type QueueKey = keyof typeof QUEUE_NAMES;
 export interface EventJob {
   eventId: string;
 }
+
+export interface MediaJob {
+  organizationId: string;
+  messageId: string;
+}

@@ -1,3 +1,6 @@
+import { DEV_ENCRYPTION_KEY } from "@nexo/db";
+import { type StorageConfig, storageConfigFromEnv } from "@nexo/storage";
+
 export interface AppConfig {
   databaseUrl: string;
   redisUrl: string | null;
@@ -18,6 +21,8 @@ export interface AppConfig {
     /** URL pública do webhook para instâncias criadas pelo CRM (dev: túnel). */
     publicWebhookUrl: string | null;
   };
+  /** R2 com as variáveis R2_*; sem elas, disco local (STORAGE_LOCAL_DIR). */
+  storage: StorageConfig;
 }
 
 function required(name: string, fallback?: string): string {
@@ -42,15 +47,13 @@ export function loadConfig(): AppConfig {
     mailFrom: process.env.MAIL_FROM ?? "Nexo CRM <nao-responda@iaraautomacoes.com.br>",
     trustedOrigins: [baseUrl],
     isProduction,
-    encryptionKey: required(
-      "APP_ENCRYPTION_KEY",
-      isProduction ? undefined : "ZGV2LWtleS1uYW8tdXNlLWVtLXByb2R1Y2FvLTAxMjM=",
-    ),
+    encryptionKey: required("APP_ENCRYPTION_KEY", isProduction ? undefined : DEV_ENCRYPTION_KEY),
     evolution: {
       baseUrl: process.env.EVOLUTION_BASE_URL || null,
       globalApiKey: process.env.EVOLUTION_GLOBAL_APIKEY || null,
       webhookSecret: process.env.EVOLUTION_WEBHOOK_SECRET || null,
       publicWebhookUrl: process.env.EVOLUTION_PUBLIC_WEBHOOK_URL || null,
     },
+    storage: storageConfigFromEnv(process.env),
   };
 }

@@ -9,7 +9,9 @@
   },
   "dependencies": {
     "@nexo/db": "workspace:*",
+    "@nexo/evolution": "workspace:*",
     "@nexo/shared": "workspace:*",
+    "@nexo/storage": "workspace:*",
     "bullmq": "^6.7.12",
     "drizzle-orm": "^0.45.4",
     "ioredis": "^6.1.1",

@@ -212,9 +212,15 @@ importers:
       '@nexo/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@nexo/evolution':
+        specifier: workspace:*
+        version: link:../../packages/evolution
       '@nexo/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      '@nexo/storage':
+        specifier: workspace:*
+        version: link:../../packages/storage
       better-auth:
         specifier: ^1.7.29
         version: 1.7.29(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@types/pg@8.23.1)(kysely@0.29.9)(pg@8.23.1))(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.1.2(@types/node@26.6.11)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)))
@@ -270,9 +276,15 @@ importers:
       '@nexo/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@nexo/evolution':
+        specifier: workspace:*
+        version: link:../../packages/evolution
       '@nexo/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      '@nexo/storage':
+        specifier: workspace:*
+        version: link:../../packages/storage
       bullmq:
         specifier: ^6.7.12
         version: 6.7.12(ioredis@6.1.1)(pg@8.23.1)
@@ -305,7 +317,15 @@ importers:
         specifier: ^0.31.11
         version: 0.31.11
 
+  packages/evolution: {}
+
   packages/shared: {}
+
+  packages/storage:
+    dependencies:
+      aws4fetch:
+        specifier: ^1.0.20
+        version: 1.0.20
 
 packages:
 
@@ -1324,6 +1344,9 @@ packages:
 
   avvio@9.3.1:
     resolution: {integrity: sha512-QyTKW61/qlba+cUQBm/sT9X8lri4UdomqSDwCnrnj1IvLVDRRiXRkz4CgBRWB+/cmfC7SK5WQc8T1vSdGvaUcQ==}
+
+  aws4fetch@1.0.20:
+    resolution: {integrity: sha512-/djoAN709iY65ETD6LKCtyyEI04XIBP5xVvfmNxsEP0uJB5tyaGBztSryRr4HqMStr9R06PisQE7m9zDTXKu6g==}
 
   better-auth@1.7.29:
     resolution: {integrity: sha512-UuLwvDBfg3dNMNfV8lubu13LNLhLtHMZbUVAn9nkTQ/a2pk+Keto+U7ZXbiP3k98GZ+fYWc/HX8Rv81iA+wGvg==}
@@ -2712,6 +2735,8 @@ snapshots:
     dependencies:
       '@fastify/error': 4.3.0
       fastq: 1.20.3
+
+  aws4fetch@1.0.20: {}
 
   better-auth@1.7.29(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@types/pg@8.23.1)(kysely@0.29.9)(pg@8.23.1))(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.1.2(@types/node@26.6.11)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15))):
     dependencies:

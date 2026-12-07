@@ -1,9 +1,11 @@
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import * as schema from "@nexo/db";
 import { createDb, type Db } from "@nexo/db";
 import { TEST_DATABASE_URL, truncateAll } from "@nexo/db/test";
 import type { RealtimeEvent } from "@nexo/shared";
 import { eq } from "drizzle-orm";
+import type { EvolutionPayload } from "../src/evolution/types.ts";
 
 export function testDb(): Db {
   return createDb(TEST_DATABASE_URL, { max: 5 });
@@ -77,4 +79,11 @@ export async function reloadEvent(db: Db, id: string) {
   const t = schema.webhookEvents;
   const [row] = await schema.withSuperadmin(db, (tx) => tx.select().from(t).where(eq(t.id, id)));
   return row;
+}
+
+/** Payload de exemplo da Evolution em test/fixtures/evolution/<name>.json. */
+export function fixture(name: string): EvolutionPayload {
+  return JSON.parse(
+    readFileSync(new URL(`./fixtures/evolution/${name}.json`, import.meta.url), "utf8"),
+  );
 }

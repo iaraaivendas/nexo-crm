@@ -1,8 +1,9 @@
 import * as schema from "@nexo/db";
 import { type Db, withOrg, withSuperadmin } from "@nexo/db";
-import type { RealtimeEvent } from "@nexo/shared";
+import type { MediaJob, RealtimeEvent } from "@nexo/shared";
 import { eq, sql } from "drizzle-orm";
 import { handleConnectionUpdate, handleQrcodeUpdated } from "./handlers/connection.ts";
+import { handleMessagesUpsert } from "./handlers/messages-upsert.ts";
 import type { EvolutionPayload, Handler, Publish } from "./types.ts";
 
 /** "CONNECTION_UPDATE" e "connection.update" viram "connection.update". */
@@ -11,11 +12,14 @@ export const normalizeEventName = (event: string) => event.toLowerCase().replace
 export const DEFAULT_HANDLERS: Record<string, Handler> = {
   "connection.update": handleConnectionUpdate,
   "qrcode.updated": handleQrcodeUpdated,
+  "messages.upsert": handleMessagesUpsert,
 };
 
 export interface ProcessDeps {
   db: Db;
   publish: Publish;
+  /** Enfileira o download de mídia (fila media-download). */
+  enqueueMedia?: (job: MediaJob) => Promise<void>;
   /** Somam-se aos handlers padrão (e os substituem pelo mesmo nome). */
   handlers?: Record<string, Handler>;
 }
@@ -33,6 +37,7 @@ export async function processEvolutionEvent(deps: ProcessDeps, eventId: string):
   const name = normalizeEventName(event.event);
   const handler = { ...DEFAULT_HANDLERS, ...deps.handlers }[name];
   const outbox: RealtimeEvent[] = [];
+  const mediaJobs: MediaJob[] = [];
 
   try {
     await withOrg(deps.db, orgId, async (tx) => {
@@ -55,6 +60,7 @@ export async function processEvolutionEvent(deps: ProcessDeps, eventId: string):
             event,
             payload: event.payload as EvolutionPayload,
             emit: (e) => outbox.push(e),
+            enqueueMedia: (job) => mediaJobs.push(job),
           });
         }
       }
@@ -85,5 +91,11 @@ export async function processEvolutionEvent(deps: ProcessDeps, eventId: string):
     return;
   }
 
-  for (const e of outbox) await deps.publish(orgId, e);
+  // Depois do commit: falha aqui não desfaz o evento (fica no log; a mídia pode ser pedida de novo).
+  try {
+    for (const job of mediaJobs) await deps.enqueueMedia?.(job);
+    for (const e of outbox) await deps.publish(orgId, e);
+  } catch (error) {
+    console.error(`[worker] evento ${event.id} gravado, mas falhou ao avisar/enfileirar`, error);
+  }
 }
