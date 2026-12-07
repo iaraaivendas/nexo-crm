@@ -8,6 +8,15 @@ export interface AppConfig {
   mailFrom: string;
   trustedOrigins: string[];
   isProduction: boolean;
+  /** 32 bytes em base64 (AES-256-GCM). */
+  encryptionKey: string;
+  evolution: {
+    baseUrl: string | null;
+    globalApiKey: string | null;
+    webhookSecret: string | null;
+    /** URL pública do webhook para instâncias criadas pelo CRM (dev: túnel). */
+    publicWebhookUrl: string | null;
+  };
 }
 
 function required(name: string, fallback?: string): string {
@@ -31,5 +40,15 @@ export function loadConfig(): AppConfig {
     mailFrom: process.env.MAIL_FROM ?? "Nexo CRM <nao-responda@iaraautomacoes.com.br>",
     trustedOrigins: [baseUrl],
     isProduction,
+    encryptionKey: required(
+      "APP_ENCRYPTION_KEY",
+      isProduction ? undefined : "ZGV2LWtleS1uYW8tdXNlLWVtLXByb2R1Y2FvLTAxMjM=",
+    ),
+    evolution: {
+      baseUrl: process.env.EVOLUTION_BASE_URL || null,
+      globalApiKey: process.env.EVOLUTION_GLOBAL_APIKEY || null,
+      webhookSecret: process.env.EVOLUTION_WEBHOOK_SECRET || null,
+      publicWebhookUrl: process.env.EVOLUTION_PUBLIC_WEBHOOK_URL || null,
+    },
   };
 }

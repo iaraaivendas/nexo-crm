@@ -43,6 +43,13 @@
       "when": 1796667670924,
       "tag": "0005_member_active",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796668352043,
+      "tag": "0006_whatsapp_connections",
+      "breakpoints": true
     }
   ]
 }

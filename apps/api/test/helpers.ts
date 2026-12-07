@@ -4,7 +4,7 @@ import { createDb, type Db } from "@nexo/db";
 import { TEST_DATABASE_URL, truncateAll } from "@nexo/db/test";
 import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { buildApp } from "../src/app.ts";
+import { type AppDeps, buildApp } from "../src/app.ts";
 import type { AppConfig } from "../src/config.ts";
 import type { Mail } from "../src/lib/mail.ts";
 
@@ -20,6 +20,13 @@ export const testConfig: AppConfig = {
   mailFrom: "teste@exemplo.com",
   trustedOrigins: ["http://localhost:5173"],
   isProduction: false,
+  encryptionKey: Buffer.alloc(32, 7).toString("base64"),
+  evolution: {
+    baseUrl: null,
+    globalApiKey: null,
+    webhookSecret: "segredo-do-webhook-de-teste",
+    publicWebhookUrl: null,
+  },
 };
 
 export interface TestContext {
@@ -29,7 +36,7 @@ export interface TestContext {
   close: () => Promise<void>;
 }
 
-export async function createTestApp(): Promise<TestContext> {
+export async function createTestApp(overrides: Partial<AppDeps> = {}): Promise<TestContext> {
   const db = createDb(TEST_DATABASE_URL, { max: 5 });
   await truncateAll(db);
   const mails: Mail[] = [];
@@ -39,6 +46,8 @@ export async function createTestApp(): Promise<TestContext> {
     sendMail: async (mail) => {
       mails.push(mail);
     },
+    evolution: null,
+    ...overrides,
   });
   return {
     app,

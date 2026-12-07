@@ -57,6 +57,29 @@ export function createEvolutionClient(opts: EvolutionClientOptions) {
       return state === "open" || state === "connecting" ? state : "close";
     },
 
+    /** Dados de uma instância existente: apikey (token), número e nome do perfil. */
+    async fetchInstance(
+      name: string,
+    ): Promise<{ apikey: string | null; phone: string | null; profileName: string | null }> {
+      const r = await call<
+        Array<{
+          name?: string;
+          token?: string;
+          ownerJid?: string;
+          profileName?: string;
+          instance?: { instanceName?: string; owner?: string; profileName?: string };
+        }>
+      >("GET", `/instance/fetchInstances?instanceName=${enc(name)}`);
+      const item = Array.isArray(r) ? r[0] : undefined;
+      if (!item) throw new EvolutionError(404, { error: "instance_not_found" });
+      const jid = item.ownerJid ?? item.instance?.owner ?? null;
+      return {
+        apikey: item.token ?? null,
+        phone: jid ? `+${jid.split("@")[0]}` : null,
+        profileName: item.profileName ?? item.instance?.profileName ?? null,
+      };
+    },
+
     async getQrCode(instance: string): Promise<{ base64: string }> {
       const r = await call<{ base64?: string; qrcode?: { base64?: string } }>(
         "GET",

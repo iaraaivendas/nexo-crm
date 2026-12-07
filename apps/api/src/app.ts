@@ -1,21 +1,27 @@
-import type { Db } from "@nexo/db";
+import { type Cipher, createCipher, type Db } from "@nexo/db";
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from "fastify";
 import { type Auth, createAuth } from "./auth.ts";
 import type { AppConfig } from "./config.ts";
+import { createEvolutionClient, type EvolutionClient } from "./evolution/client.ts";
 import { registerErrorHandler } from "./lib/errors.ts";
 import { createMailer, type SendMail } from "./lib/mail.ts";
 import { authPlugin } from "./plugins/auth.ts";
 import { healthRoutes } from "./routes/health.ts";
 import { meRoutes } from "./routes/me.ts";
+import { connectionRoutes } from "./routes/org/connections.ts";
 import { contactRoutes } from "./routes/org/contacts.ts";
 import { memberRoutes } from "./routes/org/members.ts";
 import { organizationRoutes } from "./routes/org/organization.ts";
+import { superadminConnectionRoutes } from "./routes/superadmin/connections.ts";
 import { superadminOrganizationRoutes } from "./routes/superadmin/organizations.ts";
 
 declare module "fastify" {
   interface FastifyInstance {
     config: AppConfig;
     sendMail: SendMail;
+    cipher: Cipher;
+    /** null quando EVOLUTION_BASE_URL/EVOLUTION_GLOBAL_APIKEY não estão definidos. */
+    evolution: EvolutionClient | null;
   }
 }
 
@@ -24,6 +30,7 @@ export interface AppDeps {
   config: AppConfig;
   sendMail?: SendMail;
   auth?: Auth;
+  evolution?: EvolutionClient | null;
 }
 
 export async function buildApp(
@@ -49,6 +56,16 @@ export async function buildApp(
   const auth = deps.auth ?? createAuth({ db: deps.db, config: deps.config, sendMail });
   app.decorate("config", deps.config);
   app.decorate("sendMail", sendMail);
+  app.decorate("cipher", createCipher(deps.config.encryptionKey));
+  const evo = deps.config.evolution;
+  app.decorate(
+    "evolution",
+    deps.evolution !== undefined
+      ? deps.evolution
+      : evo.baseUrl && evo.globalApiKey
+        ? createEvolutionClient({ baseUrl: evo.baseUrl, apiKey: evo.globalApiKey })
+        : null,
+  );
   await app.register(authPlugin, { auth, db: deps.db });
   await app.register(healthRoutes);
   await app.register(meRoutes);
@@ -56,5 +73,7 @@ export async function buildApp(
   await app.register(memberRoutes);
   await app.register(organizationRoutes);
   await app.register(superadminOrganizationRoutes);
+  await app.register(superadminConnectionRoutes);
+  await app.register(connectionRoutes);
   return app;
 }
