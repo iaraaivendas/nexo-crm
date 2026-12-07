@@ -106,14 +106,16 @@ describe("card automático", () => {
 
 describe("funis só leitura", () => {
   it("além do limite: padrão e mais antigos editáveis, os mais novos só leitura", async () => {
+    // Uma transação por funil, como na API: created_at vem do início da transação.
+    const create = (name: string, isDefault = false) =>
+      withOrg(db, orgId, (tx) => createPipeline(tx, orgId, { name, isDefault }));
+    await create("A");
+    const b = await create("B");
+    const c = await create("C");
+    await create("D", true);
     await withOrg(db, orgId, async (tx) => {
-      const a = await createPipeline(tx, orgId, { name: "A" });
-      const b = await createPipeline(tx, orgId, { name: "B" });
-      const c = await createPipeline(tx, orgId, { name: "C" });
-      const d = await createPipeline(tx, orgId, { name: "D", isDefault: true });
       expect(await readOnlyPipelineIds(tx, orgId, 2)).toEqual(new Set([b.id, c.id]));
       expect(await readOnlyPipelineIds(tx, orgId, null)).toEqual(new Set());
-      expect([a.id, d.id].some((id) => id === undefined)).toBe(false);
     });
   });
 });
