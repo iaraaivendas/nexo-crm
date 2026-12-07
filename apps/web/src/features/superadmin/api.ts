@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "../../lib/api.ts";
 import type { Agent, AgentCreate, CreatedApiKey } from "../agents/types.ts";
+import { meQuery } from "../auth/api.ts";
 import type { Connection } from "../connections/types.ts";
 import type {
   ConnectionLink,
@@ -57,7 +58,9 @@ export function useEnterOrganization() {
       const me = qc.getQueryData(["me"]);
       qc.removeQueries();
       if (me) qc.setQueryData(["me"], me);
-      await qc.invalidateQueries({ queryKey: ["me"] });
+      // busca o /api/me com a organização nova antes de navegar (invalidate não refaz
+      // uma consulta que acabou de ser recriada sem observadores)
+      await qc.fetchQuery({ ...meQuery, staleTime: 0 });
     },
   });
 }

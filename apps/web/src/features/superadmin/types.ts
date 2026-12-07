@@ -27,6 +27,14 @@ export interface OrgDetail extends OrgSummary {
   connections: Connection[];
   members: Member[];
   agents: Agent[];
+  /** funis ativos com as etapas (chave e nome), para montar o mapa do agente */
+  pipelines: OrgPipeline[];
+}
+
+export interface OrgPipeline {
+  id: string;
+  name: string;
+  stages: { key: string; name: string }[];
 }
 
 /** `POST /api/superadmin/organizations` */

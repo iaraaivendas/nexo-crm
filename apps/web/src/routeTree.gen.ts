@@ -33,6 +33,7 @@ import { Route as AppContatosIndexRouteImport } from './routes/_app/contatos.ind
 import { Route as AppContatosIdRouteImport } from './routes/_app/contatos.$id'
 import { Route as AppSuperadminSaudeRouteImport } from './routes/_app/superadmin/saude'
 import { Route as AppSuperadminOrganizacoesIndexRouteImport } from './routes/_app/superadmin/organizacoes.index'
+import { Route as AppSuperadminOrganizacoesIdRouteImport } from './routes/_app/superadmin/organizacoes.$id'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -157,6 +158,12 @@ const AppSuperadminOrganizacoesIndexRoute =
     path: '/superadmin/organizacoes/',
     getParentRoute: () => AppRoute,
   } as any)
+const AppSuperadminOrganizacoesIdRoute =
+  AppSuperadminOrganizacoesIdRouteImport.update({
+    id: '/superadmin/organizacoes/$id',
+    path: '/superadmin/organizacoes/$id',
+    getParentRoute: () => AppRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
@@ -181,6 +188,7 @@ export interface FileRoutesByFullPath {
   '/caixa/': typeof AppCaixaIndexRoute
   '/configuracoes/': typeof AppConfiguracoesIndexRoute
   '/contatos/': typeof AppContatosIndexRoute
+  '/superadmin/organizacoes/$id': typeof AppSuperadminOrganizacoesIdRoute
   '/superadmin/organizacoes/': typeof AppSuperadminOrganizacoesIndexRoute
 }
 export interface FileRoutesByTo {
@@ -204,6 +212,7 @@ export interface FileRoutesByTo {
   '/caixa': typeof AppCaixaIndexRoute
   '/configuracoes': typeof AppConfiguracoesIndexRoute
   '/contatos': typeof AppContatosIndexRoute
+  '/superadmin/organizacoes/$id': typeof AppSuperadminOrganizacoesIdRoute
   '/superadmin/organizacoes': typeof AppSuperadminOrganizacoesIndexRoute
 }
 export interface FileRoutesById {
@@ -231,6 +240,7 @@ export interface FileRoutesById {
   '/_app/caixa/': typeof AppCaixaIndexRoute
   '/_app/configuracoes/': typeof AppConfiguracoesIndexRoute
   '/_app/contatos/': typeof AppContatosIndexRoute
+  '/_app/superadmin/organizacoes/$id': typeof AppSuperadminOrganizacoesIdRoute
   '/_app/superadmin/organizacoes/': typeof AppSuperadminOrganizacoesIndexRoute
 }
 export interface FileRouteTypes {
@@ -258,6 +268,7 @@ export interface FileRouteTypes {
     | '/caixa/'
     | '/configuracoes/'
     | '/contatos/'
+    | '/superadmin/organizacoes/$id'
     | '/superadmin/organizacoes/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -281,6 +292,7 @@ export interface FileRouteTypes {
     | '/caixa'
     | '/configuracoes'
     | '/contatos'
+    | '/superadmin/organizacoes/$id'
     | '/superadmin/organizacoes'
   id:
     | '__root__'
@@ -307,6 +319,7 @@ export interface FileRouteTypes {
     | '/_app/caixa/'
     | '/_app/configuracoes/'
     | '/_app/contatos/'
+    | '/_app/superadmin/organizacoes/$id'
     | '/_app/superadmin/organizacoes/'
   fileRoutesById: FileRoutesById
 }
@@ -487,6 +500,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSuperadminOrganizacoesIndexRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/superadmin/organizacoes/$id': {
+      id: '/_app/superadmin/organizacoes/$id'
+      path: '/superadmin/organizacoes/$id'
+      fullPath: '/superadmin/organizacoes/$id'
+      preLoaderRoute: typeof AppSuperadminOrganizacoesIdRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
@@ -539,6 +559,7 @@ interface AppRouteChildren {
   AppContatosIdRoute: typeof AppContatosIdRoute
   AppSuperadminSaudeRoute: typeof AppSuperadminSaudeRoute
   AppContatosIndexRoute: typeof AppContatosIndexRoute
+  AppSuperadminOrganizacoesIdRoute: typeof AppSuperadminOrganizacoesIdRoute
   AppSuperadminOrganizacoesIndexRoute: typeof AppSuperadminOrganizacoesIndexRoute
 }
 
@@ -552,6 +573,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppContatosIdRoute: AppContatosIdRoute,
   AppSuperadminSaudeRoute: AppSuperadminSaudeRoute,
   AppContatosIndexRoute: AppContatosIndexRoute,
+  AppSuperadminOrganizacoesIdRoute: AppSuperadminOrganizacoesIdRoute,
   AppSuperadminOrganizacoesIndexRoute: AppSuperadminOrganizacoesIndexRoute,
 }
 

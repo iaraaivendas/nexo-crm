@@ -5777,3 +5777,234 @@ button.mev {
     display: inline-flex;
   }
 }
+
+/* ── Superadmin ────────────────────────────────────────────────── */
+.sa-nav {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--line-2);
+}
+.sa-nav-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 0 12px;
+  border-radius: var(--r-sm);
+  color: var(--ink-2);
+  font-weight: 500;
+  font-size: 13px;
+  text-decoration: none;
+  transition: background-color var(--m-out) var(--m-ease);
+}
+.sa-nav-link:hover {
+  color: var(--ink);
+}
+.sa-nav-link[aria-current="page"] {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 1px 2px rgb(27 42 46 / 0.08);
+}
+@media (max-width: 639.98px) {
+  .sa-nav {
+    order: 3;
+    width: 100%;
+  }
+  .sa-nav-link {
+    flex: 1;
+    justify-content: center;
+    min-height: 40px;
+  }
+}
+.sa-card {
+  overflow: hidden;
+}
+.sa-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.sa-row {
+  display: grid;
+  grid-template-columns: minmax(180px, 1.6fr) 104px 72px minmax(150px, 1.3fr) 120px 84px 132px;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--line-2);
+}
+.sa-head {
+  border-top: 0;
+  padding-top: 10px;
+  padding-bottom: 10px;
+  background: var(--paper-2);
+}
+.sa-row.is-alert {
+  box-shadow: inset 3px 0 0 var(--danger);
+}
+.sa-org {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.sa-org-name {
+  align-self: flex-start;
+}
+.sa-org .mono {
+  font-size: 12px;
+}
+.sa-conn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  min-width: 0;
+}
+.sa-conn .mono {
+  font-size: 12px;
+}
+.sa-err {
+  text-decoration: none;
+}
+.sa-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+.sa-cell-label {
+  display: none;
+}
+@media (max-width: 1099.98px) {
+  .sa-head {
+    display: none;
+  }
+  .sa-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 12px;
+  }
+  .sa-row > :nth-child(1) {
+    grid-column: 1 / -1;
+  }
+  .sa-row > :nth-child(n + 2):nth-child(-n + 6) {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+  }
+  .sa-cell-label {
+    display: inline;
+    color: var(--muted-ink);
+    font-size: 12px;
+  }
+  .sa-conn {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+  .sa-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+}
+.sa-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(460px, 100%), 1fr));
+}
+.sa-overrides {
+  margin: 0 -16px;
+  border-top: 1px solid var(--line-2);
+  border-bottom: 1px solid var(--line-2);
+}
+.sa-limits {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+  gap: 12px;
+  padding-top: 10px;
+}
+@media (max-width: 639.98px) {
+  .sa-overrides {
+    margin: 0 -14px;
+  }
+}
+
+/* Mapas do agente e chave */
+.map-set {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: grid;
+  gap: 6px;
+}
+.map-set legend {
+  padding: 0;
+  margin-bottom: 6px;
+}
+.map-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 16px minmax(0, 1fr) 36px;
+  align-items: center;
+  gap: 8px;
+}
+.map-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  justify-self: start;
+  min-height: 32px;
+}
+.map-add svg {
+  width: 14px;
+  height: 14px;
+}
+.key-box {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--paper-2);
+}
+.key-plain {
+  flex: 1 1 220px;
+  min-width: 0;
+  word-break: break-all;
+  font-size: 13px;
+  user-select: all;
+}
+
+/* Saúde */
+.evrow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+}
+.evrow-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.evrow-error {
+  color: var(--danger-ink);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.evrow-time {
+  font-size: 12px;
+}
+@media (max-width: 639.98px) {
+  .evrow {
+    flex-wrap: wrap;
+    padding: 12px 14px;
+  }
+}
+@media (max-width: 639.98px) {
+  .sa-row {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 12px 14px;
+  }
+}

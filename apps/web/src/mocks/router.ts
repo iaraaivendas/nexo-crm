@@ -1326,6 +1326,15 @@ const orgDetail = (db: Db, org: DbOrg) => ({
     .map((c) => toConnection(db, org, c)),
   members: db.members.filter((m) => m.orgId === org.id).map((m) => toMember(db, m)),
   agents: db.agents.filter((a) => a.orgId === org.id).map((a) => toAgent(db, a)),
+  pipelines: db.pipelines
+    .filter((p) => p.orgId === org.id && !p.archivedAt)
+    .map((p) => ({
+      id: p.id,
+      name: p.name,
+      stages: [...p.stages]
+        .sort((a, b) => a.order - b.order)
+        .map((st) => ({ key: st.key, name: st.name })),
+    })),
 });
 
 on("GET", "/api/superadmin/organizations", "superadmin", ({ db }) =>

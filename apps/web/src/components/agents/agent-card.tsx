@@ -1,7 +1,6 @@
 import { Bot, KeyRound, TriangleAlert } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Agent, ApiKey } from "../../features/agents/types.ts";
-import type { Stage } from "../../features/pipelines/types.ts";
 import { formatAgo, formatDate } from "../../lib/format.ts";
 import { cn } from "../../lib/utils.ts";
 
@@ -14,7 +13,7 @@ export function AgentCard({
 }: {
   agent: Agent;
   /** etapas do pipeline do agente, para mostrar o nome no mapa */
-  stages?: Stage[];
+  stages?: { key: string; name: string }[];
   actions?: ReactNode;
   keyAction?: (key: ApiKey) => ReactNode;
 }) {
