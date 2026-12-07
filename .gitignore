@@ -8,3 +8,7 @@ test-results
 *.tsbuildinfo
 .superpowers
 coverage
+!.env.development.example
+apps/web/e2e/screenshots/
+apps/web/test-results/
+apps/web/playwright-report/

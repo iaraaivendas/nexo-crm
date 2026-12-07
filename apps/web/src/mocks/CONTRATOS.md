@@ -1,0 +1,369 @@
+# Contratos da API usados pela interface (Nexo CRM v1)
+
+Fonte: `docs/SPEC.md` (vence em conflito) e blocos *Interfaces* do `docs/PLANO.md`. O modo mock
+(`VITE_MOCKS=1`, `src/mocks/router.ts`) implementa exatamente estas rotas; os tipos completos estão em
+`src/features/<domínio>/types.ts` e são os mesmos citados abaixo.
+
+## Convenções
+
+- Todas as chamadas usam o cookie de sessão do Better Auth (`credentials: "include"`). JSON em `content-type: application/json`; uploads em `multipart/form-data`.
+- Datas em ISO 8601 UTC (`"2026-12-07T13:05:00.000Z"`). A tela converte para o `organization.timezone`.
+- Telefones em E.164 (`"+5551900000001"`). Valores em reais como `number` (`1500` = R$ 1.500,00).
+- Listas simples voltam como **array** (como `GET /api/org/connections` no PLANO). Só três rotas têm envelope: contatos (`{ items, total }`), mensagens (`{ items, nextBefore }`) e agendamentos (`{ items, googleBlocks }`).
+- Rotas `/api/org/*` resolvem a organização pela sessão (organização ativa). Nunca recebem `organizationId` do cliente.
+- Respostas sem corpo: `204`.
+
+### Erros
+
+| Status | Corpo | Quando |
+| --- | --- | --- |
+| 401 | `{ error: "unauthorized" }` | sem sessão (a tela volta para `/login?redirect=…`) |
+| 403 | `{ error: "forbidden" }` | papel sem permissão (ex.: `usuario` em rota de admin) |
+| 403 | `{ error: "no_organization" }` | usuário sem organização ativa chamando `/api/org/*` |
+| 403 | `{ error: "plan_limit", limit: LimitKey, requiredPlan: Plan }` | o plano não comporta a ação (abre o aviso "Disponível no plano …") |
+| 403 | `{ error: "read_only" }` | item que passou do limite do plano (funil ou conexão) |
+| 404 | `{ error: "not_found" }` | id inexistente ou de outra organização |
+| 409 | `{ error: "ai_handling" }` | envio numa conversa que a Ana está conduzindo |
+| 409 | `{ error: "stage_in_use", stageId }` | remover etapa usada pelo mapa de um agente |
+| 409 | `{ error: "stage_has_deals", stageId, count }` | remover etapa que ainda tem cards |
+| 409 | `{ error: "fora_do_horario", openingHours: TimeRange[] }` | agendamento fora do funcionamento da unidade sem `confirmOutsideHours: true` |
+| 409 | `{ error: "duplicate", existingId }` | contato com telefone já cadastrado |
+| 409 | `{ error: "<código>" }` | outros conflitos listados em cada rota |
+| 422 | `{ error: "validation", issues: { path: string[]; message: string }[] }` | corpo inválido |
+| 4xx | `{ code: string, message: string }` | erros do Better Auth (`/api/auth/*`) |
+
+```ts
+type LimitKey = "pipelines" | "stagesPerPipeline" | "users" | "whatsappConnections" | "agentApi" | "iaModule";
+type Plan = "essencial" | "profissional" | "premium";
+```
+
+## Sessão e conta (Better Auth + `/api/me`)
+
+| Método | Caminho | Corpo | Resposta |
+| --- | --- | --- | --- |
+| POST | `/api/auth/sign-in/email` | `{ email, password }` | `200 { redirect: false, token, user }` + cookie · `401 { code: "INVALID_EMAIL_OR_PASSWORD" }` |
+| POST | `/api/auth/sign-up/email` | `{ name, email, password }` | `200 { token, user }` + cookie · `422 { code: "USER_ALREADY_EXISTS" }` (só no fluxo de convite) |
+| POST | `/api/auth/sign-out` | `{}` | `200 { success: true }` |
+| POST | `/api/auth/request-password-reset` | `{ email, redirectTo }` | `200 { status: true }` (sempre, para não revelar e-mails) |
+| POST | `/api/auth/reset-password` | `{ token, newPassword }` | `200 { status: true }` · `400 { code: "INVALID_TOKEN" }` |
+| GET | `/api/invitations/:id` | — (pública) | `InvitationPreview` · `404` |
+| POST | `/api/auth/organization/accept-invitation` | `{ invitationId }` | `200 { invitation, member }` · `400 INVITATION_NOT_FOUND` · `403 YOU_ARE_NOT_THE_RECIPIENT_OF_THE_INVITATION` |
+| GET | `/api/me` | — | `Me` · `401` |
+
+O link do e-mail de recuperação aponta para `/recuperar-senha?token=…`; o do convite, para `/convite/:invitationId`.
+
+```ts
+interface Me {
+  user: { id: string; name: string; email: string; role: "superadmin" | "user" };
+  organization: {
+    id: string; name: string; slug: string; plan: Plan; limits: PlanLimits;
+    timezone: string; logoUrl: string | null;
+  } | null;
+  membership: { role: "admin" | "usuario" } | null;
+}
+interface InvitationPreview {
+  id: string; email: string; organizationName: string; role: "admin" | "usuario";
+  status: "pending" | "accepted" | "rejected" | "canceled"; expiresAt: string;
+}
+```
+
+## Organização e time
+
+| Método | Caminho | Corpo / query | Resposta | Papel |
+| --- | --- | --- | --- | --- |
+| GET | `/api/org` | — | `Organization` | todos |
+| PATCH | `/api/org` | `{ name?, timezone? }` | `Organization` | admin |
+| POST | `/api/org/logo` | multipart `file` (imagem ≤ 1 MB) | `{ logoUrl }` | admin |
+| DELETE | `/api/org/logo` | — | `204` | admin |
+| GET | `/api/org/members` | — | `Member[]` (ativos primeiro) | todos |
+| PATCH | `/api/org/members/:id` | `{ active?: boolean, role?: "admin" \| "usuario" }` | `Member` · `409 { error: "self" }` · `403 plan_limit users` ao reativar | admin |
+| GET | `/api/org/invitations` | — | `Invitation[]` (só pendentes) | admin |
+| POST | `/api/org/invitations` | `{ email, role }` | `201 Invitation` · `403 plan_limit users` · `409 already_member \| already_invited` | admin |
+| DELETE | `/api/org/invitations/:id` | — | `204` | admin |
+
+```ts
+interface Organization { id: string; name: string; slug: string; logoUrl: string | null; timezone: string; plan: Plan; limits: PlanLimits }
+interface Member { id: string /* vínculo */; userId: string; name: string; email: string; role: "admin" | "usuario"; active: boolean; createdAt: string }
+interface Invitation { id: string; email: string; role: "admin" | "usuario"; status: "pending"; expiresAt: string; createdAt: string }
+```
+
+Limite `users` = membros ativos + convites pendentes.
+
+## Conexões de WhatsApp
+
+| Método | Caminho | Resposta | Papel |
+| --- | --- | --- | --- |
+| GET | `/api/org/connections` | `Connection[]` | todos |
+| POST | `/api/org/connections/:id/connect` | `ConnectionQr` · `403 read_only` | admin |
+| GET | `/api/org/connections/:id/qr` | `ConnectionQr` (a tela renova a cada 5 s até `status: "connected"`) | admin |
+
+```ts
+type ConnectionStatus = "connected" | "disconnected" | "connecting";
+interface Connection { id: string; instanceName: string; phone: string | null; profileName: string | null; status: ConnectionStatus; lastEventAt: string | null; readOnly: boolean }
+interface ConnectionQr { status: ConnectionStatus; qrBase64: string | null /* data URL */ }
+```
+
+## Caixa
+
+| Método | Caminho | Corpo / query | Resposta |
+| --- | --- | --- | --- |
+| GET | `/api/org/conversations` | `?filter=todas\|minhas\|nao_atribuidas\|aguardando\|resolvidas&q=` | `ConversationSummary[]` (ordem `lastMessageAt desc`) |
+| GET | `/api/org/conversations/counts` | — | `ConversationCounts` |
+| GET | `/api/org/conversations/:id` | — | `ConversationDetail` |
+| PATCH | `/api/org/conversations/:id` | `{ assignedTo?: string \| null, status?: "aberta" \| "resolvida" }` | `ConversationDetail` (grava timeline `atribuicao`) |
+| POST | `/api/org/conversations/:id/read` | — | `204` (zera `unread`) |
+| GET | `/api/org/conversations/:id/messages` | `?before=<ISO>` | `MessagePage` (50 por página, ordem crescente) |
+| POST | `/api/org/conversations/:id/messages` | JSON `{ text }` ou multipart `file` (+ `text` opcional, ≤ 16 MB) | `201 Message` (`status: "enviando"`) · `409 ai_handling` |
+| POST | `/api/org/messages/:id/retry` | — | `Message` (`status: "enviando"`) · `409 { error: "not_failed" }` |
+
+Filtros: `todas` = abertas; `minhas` = abertas atribuídas a quem pede; `nao_atribuidas` = abertas sem responsável; `aguardando` = abertas com `awaitingSince` (definição do PLANO, Task 30); `resolvidas` = `status: "resolvida"`. `q` busca nome ou dígitos do telefone (≥ 3).
+
+```ts
+type MessageAuthor = { type: "contact" } | { type: "user"; id: string; name: string } | { type: "agent"; id: string; name: string } | { type: "team_phone" };
+type MessageStatus = "enviando" | "enviada" | "entregue" | "lida" | "falhou";
+interface Message {
+  id: string; conversationId: string; direction: "in" | "out"; author: MessageAuthor;
+  type: "text" | "image" | "audio" | "video" | "document" | "sticker" | "location" | "contact" | "other";
+  text: string | null;
+  media: { url: string | null /* URL assinada, 15 min */; mimetype: string; fileName: string | null; size: number | null; durationSec: number | null } | null;
+  status: MessageStatus | null /* null nas recebidas */; error: string | null; sentAt: string;
+}
+interface Handoff { active: boolean; to: string | null; reason: string | null; since: string | null }
+interface ConversationSummary {
+  id: string;
+  contact: { id: string; name: string; phone: string; avatarUrl: string | null };
+  status: "aberta" | "resolvida";
+  assignedTo: { id: string; name: string } | null;
+  unread: number; lastMessageAt: string;
+  lastMessage: { text: string; type: Message["type"]; author: MessageAuthor } | null;
+  aiHandling: boolean;        // card no pipeline do agente, etapa aberta, sem handoff e sem humano
+  handoff: Handoff | null;
+  awaitingSince: string | null;
+  deal: { id: string; pipelineId: string; stageId: string; stageName: string; stageColor: string } | null;
+}
+interface ConversationDetail extends ConversationSummary { connection: { id: string; status: ConnectionStatus } }
+interface ConversationCounts { todas: number; minhas: number; nao_atribuidas: number; resolvidas: number; aguardando: number; unread: number /* abertas com não lida: selo da navegação */ }
+interface MessagePage { items: Message[]; nextBefore: string | null }
+```
+
+## Contatos
+
+| Método | Caminho | Corpo / query | Resposta |
+| --- | --- | --- | --- |
+| GET | `/api/org/contacts` | `?q&tag&stageId&origin&from&to&limit=50&offset=0` | `{ items: ContactSummary[]; total: number }` |
+| POST | `/api/org/contacts` | `ContactCreate` | `201 ContactDetail` · `409 duplicate` · `422` |
+| GET | `/api/org/contacts/:id` | — | `ContactDetail` |
+| PATCH | `/api/org/contacts/:id` | `ContactPatch` | `ContactDetail` (timeline `edicao`) |
+| GET | `/api/org/contacts/:id/timeline` | `?type=mensagem,etapa,handoff,agendamento,atribuicao,edicao,sistema` | `TimelineEvent[]` (mais novos primeiro) |
+| POST | `/api/org/contacts/:id/conversations` | — | `ConversationDetail` (abre ou cria na conexão padrão) |
+
+```ts
+interface ContactSummary {
+  id: string; name: string; phone: string; email: string | null; origin: string | null; tags: string[];
+  avatarUrl: string | null; createdAt: string; lastMessageAt: string | null;
+  deal: { id: string; pipelineId: string; pipelineName: string; stageId: string; stageName: string; stageColor: string } | null;
+}
+interface ContactDetail extends ContactSummary {
+  notes: string | null; optIn: boolean | null; fields: Record<string, unknown>;
+  ai: { procedimento: string | null; unidade: string | null; temperatura: "frio" | "morno" | "quente" | null; statusFunil: string | null;
+        handoff: Handoff | null; preReserva: string | null; optInFollowup: boolean | null; updatedAt: string } | null;
+  conversation: { id: string; status: "aberta" | "resolvida"; assignedTo: { id: string; name: string } | null; lastMessageAt: string | null; lastMessageText: string | null } | null;
+  appointments: Appointment[];
+}
+interface ContactCreate { name: string; phone: string; email?: string | null; origin?: string | null; tags?: string[]; notes?: string | null }
+type ContactPatch = Partial<Omit<ContactCreate, "phone">>;
+type TimelineAuthor = { type: "user"; id: string; name: string } | { type: "agent"; id: string; name: string } | { type: "contact" } | { type: "system" };
+type TimelineEvent = { id: string; occurredAt: string; author: TimelineAuthor } & (
+  | { type: "mensagem"; data: { conversationId: string; count: number; firstAt: string; lastAt: string; byAuthor: { name: string; count: number }[]; lastText: string | null } }
+  | { type: "etapa"; data: { pipelineName: string; from: { name: string; color: string } | null; to: { name: string; color: string }; fromPipelineName: string | null; note: string | null } }
+  | { type: "handoff"; data: { active: boolean; to: string | null; reason: string | null; preReserva: string | null } }
+  | { type: "agendamento"; data: { appointmentId: string; action: "criado" | "alterado" | "cancelado"; startsAt: string; status: string; subject: string; locationName: string } }
+  | { type: "atribuicao"; data: { to: { id: string; name: string } | null } }
+  | { type: "edicao"; data: { fields: string[] } }
+  | { type: "sistema"; data: { text: string } }
+);
+```
+
+`mensagem` é um resumo por dia (não uma linha por mensagem), para a linha do tempo não virar a conversa inteira.
+
+## Funis e cards
+
+| Método | Caminho | Corpo / query | Resposta | Papel |
+| --- | --- | --- | --- | --- |
+| GET | `/api/org/pipelines` | — | `Pipeline[]` (inclui arquivados) | todos |
+| POST | `/api/org/pipelines` | `{ name }` | `201 Pipeline` · `403 plan_limit pipelines` | admin |
+| PATCH | `/api/org/pipelines/:id` | `PipelinePatch` | `Pipeline` · `409 default_pipeline` (arquivar o padrão) · `403 plan_limit` (desarquivar além do limite) · `403 read_only` | admin |
+| PUT | `/api/org/pipelines/:id/stages` | `StageInput[]` (lista completa, na ordem) | `Pipeline` · `403 plan_limit stagesPerPipeline` · `409 stage_in_use \| stage_has_deals` | admin |
+| GET | `/api/org/deals` | `?pipelineId&assignedTo=<id>\|me\|none&tag&stageId&from&to&q` | `Deal[]` | todos |
+| POST | `/api/org/deals` | `DealCreate` | `201 Deal` · `403 read_only` | todos |
+| PATCH | `/api/org/deals/:id` | `DealPatch` | `Deal` (timeline `etapa`, evento `deal.moved`) · `403 read_only` | todos |
+
+```ts
+interface Stage { id: string; name: string; key: string; color: string; order: number; kind: "open" | "won" | "lost"; isInitial: boolean; usedByAgent: boolean }
+interface Pipeline { id: string; name: string; isDefault: boolean; autoCreateDeals: boolean; archivedAt: string | null; readOnly: boolean; usedByAgent: boolean; dealCount: number; stages: Stage[] }
+interface PipelinePatch { name?: string; isDefault?: boolean; autoCreateDeals?: boolean; archivedAt?: string | null }
+interface StageInput { id?: string /* sem id = nova; ausente da lista = removida */; name: string; key: string; color: string; order: number; kind: "open" | "won" | "lost"; isInitial: boolean }
+interface Deal {
+  id: string; pipelineId: string; stageId: string; title: string; value: number | null;
+  contact: { id: string; name: string; phone: string; origin: string | null };
+  conversationId: string | null; assignedTo: { id: string; name: string } | null; tags: string[];
+  fields: { procedimento?: string; unidade?: string; temperatura?: "frio" | "morno" | "quente"; pre_reserva?: string; [k: string]: unknown };
+  origin: "manual" | "auto" | "agent"; aiHandling: boolean; handoff: Handoff | null;
+  enteredStageAt: string; lastInteractionAt: string | null;
+  nextAppointment: { id: string; startsAt: string; status: AppointmentStatus } | null;
+  unread: number; createdAt: string;
+}
+interface DealCreate { pipelineId: string; stageId?: string; contactId: string; title?: string; value?: number | null; assignedTo?: string | null; tags?: string[] }
+interface DealPatch { stageId?: string; pipelineId?: string; title?: string; value?: number | null; assignedTo?: string | null; tags?: string[]; fields?: Deal["fields"] }
+```
+
+## Agenda
+
+| Método | Caminho | Corpo / query | Resposta | Papel |
+| --- | --- | --- | --- | --- |
+| GET | `/api/org/locations` | — | `Location[]` | todos |
+| POST | `/api/org/locations` | `LocationInput` | `201 Location` | admin |
+| PATCH | `/api/org/locations/:id` | `Partial<LocationInput>` | `Location` | admin |
+| DELETE | `/api/org/locations/:id` | — | `204` · `409 { error: "location_in_use" }` (tem agendamento futuro) | admin |
+| GET | `/api/org/appointments` | `?from&to&professionalId&locationId&status=confirmado,pre_reservado` | `AppointmentList` | todos |
+| POST | `/api/org/appointments` | `AppointmentInput` | `201 Appointment` · `409 fora_do_horario` | todos |
+| PATCH | `/api/org/appointments/:id` | `Partial<AppointmentInput>` | `Appointment` · `409 fora_do_horario` | todos |
+
+```ts
+type AppointmentStatus = "pre_reservado" | "confirmado" | "realizado" | "nao_compareceu" | "cancelado";
+interface Appointment {
+  id: string; contact: { id: string; name: string; phone: string }; dealId: string | null;
+  professional: { id: string; name: string }; location: { id: string; name: string };
+  startsAt: string; endsAt: string; durationMin: number; subject: string; notes: string | null;
+  status: AppointmentStatus; sync: { status: "ok" | "pendente" | "erro"; error: string | null } | null /* null = profissional sem Google */;
+}
+interface GoogleBlock { id: string; professionalId: string; start: string; end: string; title: string }
+interface AppointmentList { items: Appointment[]; googleBlocks: GoogleBlock[] }
+interface AppointmentInput {
+  contactId: string; dealId?: string | null; professionalId: string; locationId: string;
+  startsAt: string; durationMin: number; subject: string; notes?: string | null; status: AppointmentStatus;
+  confirmOutsideHours?: boolean;
+}
+interface TimeRange { start: string /* "09:00" */; end: string }
+interface Location { id: string; name: string; address: string | null; openingHours: Partial<Record<"0" | "1" | "2" | "3" | "4" | "5" | "6", TimeRange[]>> }
+type LocationInput = Omit<Location, "id">;
+```
+
+## Google Calendar (conta de quem está logado)
+
+| Método | Caminho | Corpo | Resposta |
+| --- | --- | --- | --- |
+| GET | `/api/org/google` | — | `GoogleLink` |
+| GET | `/api/org/google/connect` | — | `{ url }` (a tela faz `location.assign(url)`; o callback volta para `/configuracoes/minha-conta?google=conectado`) |
+| GET | `/api/org/google/calendars` | — | `GoogleCalendar[]` · `409 { error: "google_not_connected" }` |
+| PATCH | `/api/org/google` | `{ calendarId }` | `GoogleLink` |
+| DELETE | `/api/org/google` | — | `204` |
+
+```ts
+interface GoogleLink { connected: boolean; email: string | null; calendarId: string | null; calendarName: string | null; lastSyncAt: string | null; lastError: string | null }
+interface GoogleCalendar { id: string; summary: string; primary: boolean }
+```
+
+## Painel e relatórios
+
+`GET /api/org/dashboard?from&to&pipelineId?&locationId?` → `Dashboard`. `from` inclusivo, `to` exclusivo; o período anterior tem a mesma duração e termina em `from`.
+
+```ts
+interface Metric { value: number | null; previous: number | null; delta: number | null /* (value - previous) / previous */ }
+interface FunnelStage {
+  stageId: string; stageKey: string; name: string; color: string; kind: "open" | "won" | "lost";
+  entered: number; exited: number; now: number;
+  conversionFromPrevious: number | null; avgTimeInStageSec: number | null;
+}
+interface Dashboard {
+  period: { from: string; to: string }; previous: { from: string; to: string };
+  pipeline: { id: string; name: string } | null;
+  cards: {
+    newContacts: Metric;
+    openConversations: Metric & { unassigned: number };   // retrato de agora: previous = null
+    awaitingHuman: Metric;                                // retrato de agora: previous = null
+    firstResponseMedianSec: Metric;
+    humanAfterHandoffMedianSec: Metric & { handoffs: number };
+    appointments: Metric & { confirmed: number };         // confirmed = confirmado + realizado
+    attendanceRate: Metric & { noShow: number };          // 0–1
+    wonValue: Metric & { count: number };                 // R$
+  };
+  funnel: FunnelStage[];
+  leadsPerDay: { date: string /* YYYY-MM-DD no fuso da org */; count: number }[];
+  messagesByAuthorWeekly: { week: string /* segunda-feira */; agent: number; humans: number }[];
+  appointmentsByStatus: { status: AppointmentStatus; count: number }[];
+  appointmentsByLocation: { locationId: string; name: string; count: number }[];
+  upcomingAppointments: Appointment[];                    // hoje e amanhã, ainda por acontecer
+  awaitingHumanList: { conversationId: string; contact: { id: string; name: string }; lastMessageText: string | null; waitingSince: string }[];
+}
+```
+
+## Agentes (leitura do admin)
+
+`GET /api/org/agents` → `Agent[]` (admin).
+
+```ts
+interface ApiKey { id: string; prefix: string /* 12 primeiros caracteres */; createdAt: string; lastUsedAt: string | null; revokedAt: string | null }
+interface Agent { id: string; name: string; pipeline: { id: string; name: string }; stageMap: Record<string, string>; fieldMap: Record<string, string>; active: boolean; lastEventAt: string | null; lastError: string | null; keys: ApiKey[] }
+```
+
+## Superadmin
+
+| Método | Caminho | Corpo | Resposta |
+| --- | --- | --- | --- |
+| GET | `/api/superadmin/organizations` | — | `OrgSummary[]` |
+| POST | `/api/superadmin/organizations` | `{ name, slug, timezone, plan, adminEmail }` | `201 OrgSummary` (cria convite `admin`) · `409 { error: "slug_taken" }` |
+| GET | `/api/superadmin/organizations/:id` | — | `OrgDetail` |
+| PATCH | `/api/superadmin/organizations/:id` | `{ plan?, limitOverrides? }` | `OrgDetail` |
+| POST | `/api/superadmin/organizations/:id/enter` | — | `200 { organizationId }` (define a organização ativa; grava `audit_log`) |
+| POST | `/api/superadmin/organizations/:id/connections` | `{ instanceName, mode: "link" \| "create" }` | `201 Connection` · `403 plan_limit whatsappConnections` |
+| POST | `/api/superadmin/organizations/:id/agents` | `{ name, pipelineId, stageMap, fieldMap }` | `201 Agent` · `403 plan_limit agentApi` |
+| POST | `/api/superadmin/organizations/:id/agents/:agentId/keys` | — | `201 { id, prefix, plain }` (`plain` só aqui) |
+| DELETE | `/api/superadmin/organizations/:id/agents/:agentId/keys/:keyId` | — | `204` (revoga) |
+| GET | `/api/superadmin/health` | — | `Health` |
+| POST | `/api/superadmin/health/reprocess/:eventId` | — | `200 { id, processedAt, error }` |
+
+```ts
+interface OrgSummary {
+  id: string; name: string; slug: string; plan: Plan; timezone: string; createdAt: string; membersCount: number;
+  connectionStatus: ConnectionStatus | null /* pior estado entre as conexões */; connectionPhone: string | null;
+  lastEventAt: string | null; errorsLast24h: number;
+}
+interface OrgDetail extends OrgSummary { limits: PlanLimits; limitOverrides: Partial<PlanLimits>; connections: Connection[]; members: Member[]; agents: Agent[] }
+interface Health {
+  events: { id: string; source: "evolution" | "agent_api"; organization: { id: string; name: string } | null; event: string; origin: string; receivedAt: string; processedAt: string | null; error: string | null }[];
+  connections: { organization: { id: string; name: string }; instanceName: string; status: ConnectionStatus; lastEventAt: string | null }[];
+  googleLinks: { organization: { id: string; name: string }; userName: string; lastSyncAt: string | null; lastError: string | null }[];
+}
+```
+
+## Tempo real
+
+WebSocket em `GET /ws` (cookie de sessão), mensagens JSON no formato `RealtimeEvent` de `@nexo/shared`:
+`message.created`, `message.updated`, `conversation.updated`, `deal.moved`, `connection.updated`, `appointment.updated`, `contact.updated`.
+A tela só invalida as consultas afetadas; o selo da Caixa vem de `GET /api/org/conversations/counts` (`unread`).
+
+---
+
+## Decisões da interface
+
+Quando o PLANO não fecha com a SPEC, a SPEC venceu. O que a tela precisou e o PLANO não definia ficou assim:
+
+1. **Envelope das listas.** O PLANO mostra `GET /api/org/connections → [ … ]`; todas as listas simples seguem o mesmo padrão (array). Só contatos, mensagens e agendamentos têm envelope porque carregam paginação ou dados irmãos.
+2. **Prévia pública do convite** `GET /api/invitations/:id`: a tela de convite precisa mostrar organização, e-mail e papel antes de existir sessão. O aceite usa o fluxo do Better Auth: `sign-up/email` (ou `sign-in/email`, em "Já tenho conta") e depois `organization/accept-invitation`.
+3. **Contagens da Caixa** `GET /api/org/conversations/counts`: alimentam as abas e o selo da navegação sem baixar as listas.
+4. **Filtro `aguardando`** na Caixa, com a mesma definição do card "Aguardando humano" do painel (SPEC, Painel: cada número abre a lista correspondente).
+5. **Detalhe da conversa** `GET /api/org/conversations/:id` com o estado da conexão, e **marcar como lida** `POST /api/org/conversations/:id/read`.
+6. **Envio com WhatsApp desconectado**: a API aceita e a mensagem termina em `status: "falhou"` com `error` (o mesmo caminho de falha do PLANO); a tela mostra o aviso fixo "WhatsApp desconectado" e "Tentar de novo".
+7. **Time**: `GET` e `DELETE /api/org/invitations` para listar e cancelar convites pendentes; `PATCH /api/org/members/:id` aceita também `role` (SPEC: "Time (convites, papéis)"); ninguém desativa nem rebaixa a si mesmo (`409 self`).
+8. **Logo** por `POST/DELETE /api/org/logo` em multipart, separado do `PATCH /api/org` em JSON.
+9. **Google**: `GET /api/org/google` devolve o estado do vínculo de quem está logado; `GET /api/org/google/connect` devolve `{ url }` em JSON (a tela redireciona).
+10. **Agentes e chaves**: a SPEC põe a criação de agentes e chaves no Superadmin. Configurações › Agentes é leitura para o admin (`GET /api/org/agents`); no plano Essencial o botão "Conectar agente" abre o aviso "Disponível no plano Profissional", como pede a SPEC F6.
+11. **Novo funil** nasce com três etapas: Novo (inicial), Ganho (ganho) e Perdido (perda). Etapa com cards não pode ser removida (`409 stage_has_deals`): a tela pede para mover os cards antes.
+12. **Agendamento fora do horário**: o PLANO fala em `warning: "fora_do_horario"` e confirmação com `confirmOutsideHours: true`; a forma escolhida foi `409 { error: "fora_do_horario", openingHours }`, para nada ser gravado antes de a pessoa confirmar.
+13. **Agenda dia/semana/mês**: a SPEC pede "calendário dia/semana/mês" (o pedido citava semana e dia no celular). As três vistas existem; no celular a vista inicial é o dia.
+14. **Painel**: `Metric` traz `value`, `previous` e `delta`; os cartões de retrato do momento (conversas abertas, aguardando humano) vêm com `previous: null` e não mostram variação. O funil traz também `exited` e `avgTimeInStageSec` para a tabela de Relatórios, e `appointmentsByLocation` para a quebra por unidade. Widgets marcados como v1.1 no layout (origem dos leads, equipe, personalizar) ficaram de fora.
+15. **Superadmin dentro de uma organização** ("Entrar como") recebe `membership: { role: "admin" }` em `/api/me`, para ver a organização como o admin vê.
+16. **Valores** em reais como número (`value: 1500`), não em centavos.
+17. **Som de mensagem nova** sintetizado com Web Audio (um "plim" curto), sem arquivo de áudio; o título da aba mostra `(n) Nexo CRM`.
+18. **"Adicionar observação"** que aparece no layout do contato não tem rota no PLANO; as observações ficam no campo `notes` do contato (`PATCH /api/org/contacts/:id`).

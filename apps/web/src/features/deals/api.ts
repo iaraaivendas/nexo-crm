@@ -1,0 +1,39 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { apiFetch, qs } from "../../lib/api.ts";
+import type { Deal, DealCreate, DealFilters, DealPatch } from "./types.ts";
+
+export function useDeals(filters: DealFilters | null) {
+  return useQuery({
+    queryKey: ["deals", filters],
+    queryFn: () => apiFetch<Deal[]>(`/api/org/deals${qs({ ...filters })}`),
+    enabled: Boolean(filters?.pipelineId),
+    placeholderData: (prev) => prev,
+  });
+}
+
+export function useCreateDeal() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: DealCreate) =>
+      apiFetch<Deal>("/api/org/deals", { method: "POST", json: input }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["deals"] });
+      void qc.invalidateQueries({ queryKey: ["contacts"] });
+    },
+  });
+}
+
+export function useUpdateDeal() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...patch }: DealPatch & { id: string }) =>
+      apiFetch<Deal>(`/api/org/deals/${id}`, { method: "PATCH", json: patch }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["deals"] });
+      void qc.invalidateQueries({ queryKey: ["conversation"] });
+      void qc.invalidateQueries({ queryKey: ["conversations"] });
+      void qc.invalidateQueries({ queryKey: ["contact"] });
+      void qc.invalidateQueries({ queryKey: ["timeline"] });
+    },
+  });
+}
