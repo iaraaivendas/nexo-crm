@@ -127,3 +127,208 @@ describe("ficha do contato", () => {
     expect((await patch(contactId, { email: "não-é-email" })).statusCode).toBe(422);
   });
 });
+
+const get = (url: string) => ctx.app.inject({ method: "GET", url, headers: { cookie: me.cookie } });
+const post = (url: string, payload?: unknown) =>
+  ctx.app.inject({
+    method: "POST",
+    url,
+    headers: { cookie: me.cookie },
+    ...(payload === undefined ? {} : { payload: payload as Record<string, unknown> }),
+  });
+
+async function seedConnection(status: schema.ConnectionStatus = "connected") {
+  const [conn] = await schema.withOrg(ctx.db, orgId, (tx) =>
+    tx
+      .insert(schema.whatsappConnections)
+      .values({ organizationId: orgId, instanceName: `nexo-${status}`, status })
+      .returning(),
+  );
+  if (!conn) throw new Error("sem conexão");
+  return conn;
+}
+
+describe("lista de contatos", () => {
+  it("busca por parte do telefone, nome e e-mail; filtra por tag e origem; pagina", async () => {
+    await seedContact(orgId, "Joana Lima", "+5551996233390");
+    await seedContact(orgId, "Carla Dias", "+5551911112222");
+    const ids = async (q: string) =>
+      ((await get(`/api/org/contacts?${q}`)).json() as { items: { name: string }[] }).items.map(
+        (c) => c.name,
+      );
+    expect(await ids("q=9623")).toEqual(["Joana Lima"]);
+    expect(await ids("q=carla")).toEqual(["Carla Dias"]);
+    expect((await ids("tag=botox")).sort()).toEqual(["Carla Dias", "Joana Lima", "Paciente Teste"]);
+    expect(await ids("origin=instagram")).toEqual([]);
+
+    const page = (await get("/api/org/contacts?limit=2&offset=0")).json();
+    expect(page.total).toBe(3);
+    expect(page.items).toHaveLength(2);
+    expect(page.items[0]).toMatchObject({
+      email: null,
+      origin: "whatsapp",
+      tags: ["botox"],
+      lastMessageAt: null,
+      deal: null,
+    });
+    const rest = (await get("/api/org/contacts?limit=2&offset=2")).json();
+    expect(rest.items).toHaveLength(1);
+  });
+});
+
+describe("cadastro de contato", () => {
+  it("normaliza o telefone, devolve a ficha e recusa duplicado com o id existente", async () => {
+    const res = await post("/api/org/contacts", {
+      name: "Joana Lima",
+      phone: "(51) 99623-3390",
+      email: "joana@exemplo.com",
+      tags: ["lead"],
+    });
+    expect(res.statusCode).toBe(201);
+    const created = res.json();
+    expect(created).toMatchObject({
+      name: "Joana Lima",
+      phone: "+5551996233390",
+      email: "joana@exemplo.com",
+      tags: ["lead"],
+      conversation: null,
+      deal: null,
+    });
+    const dup = await post("/api/org/contacts", { name: "Outra", phone: "+55 51 99623-3390" });
+    expect(dup.statusCode).toBe(409);
+    expect(dup.json()).toEqual({ error: "duplicate", existingId: created.id });
+    const bad = await post("/api/org/contacts", { name: "X", phone: "123" });
+    expect(bad.statusCode).toBe(422);
+    expect(bad.json().error).toBe("validation");
+  });
+});
+
+describe("linha do tempo", () => {
+  it("mensagens resumidas por conversa e dia, etapa, atribuição e edição; mais novos primeiro", async () => {
+    const conn = await seedConnection();
+    const [conv] = await schema.withOrg(ctx.db, orgId, (tx) =>
+      tx
+        .insert(schema.conversations)
+        .values({ organizationId: orgId, connectionId: conn.id, contactId })
+        .returning(),
+    );
+    const base = {
+      organizationId: orgId,
+      contactId,
+      conversationId: conv?.id ?? "",
+      timeZone: "America/Sao_Paulo",
+    };
+    await schema.withOrg(ctx.db, orgId, async (tx) => {
+      await schema.recordMessageTimeline(tx, {
+        ...base,
+        direction: "in",
+        author: "contact",
+        sentAt: new Date("2026-12-07T13:00:00Z"),
+        preview: "Oi",
+      });
+      await schema.recordMessageTimeline(tx, {
+        ...base,
+        direction: "out",
+        author: `user:${me.userId}`,
+        sentAt: new Date("2026-12-07T13:05:00Z"),
+        preview: "Olá! Como posso ajudar?",
+      });
+      const p = await schema.createPipeline(tx, orgId, { name: "Vendas" });
+      const [deal] = await tx
+        .insert(schema.deals)
+        .values({
+          organizationId: orgId,
+          pipelineId: p.id,
+          stageId: (await schema.initialStage(tx, p.id))?.id ?? "",
+          contactId,
+          title: "Paciente Teste",
+        })
+        .returning();
+      await tx.insert(schema.timelineEvents).values({
+        organizationId: orgId,
+        contactId,
+        dealId: deal?.id,
+        type: "etapa",
+        author: `user:${me.userId}`,
+        occurredAt: new Date("2026-12-07T13:10:00Z"),
+        data: {
+          pipelineName: "Vendas",
+          from: null,
+          to: { name: "Novo", color: "#9FB1B1" },
+          fromPipelineName: null,
+          note: null,
+        },
+      });
+      await tx.insert(schema.timelineEvents).values({
+        organizationId: orgId,
+        contactId,
+        type: "atribuicao",
+        author: `user:${me.userId}`,
+        occurredAt: new Date("2026-12-07T13:20:00Z"),
+        data: { conversationId: conv?.id, from: null, to: me.userId },
+      });
+    });
+    await patch(contactId, { notes: "Prefere manhã" });
+
+    const timeline = (await get(`/api/org/contacts/${contactId}/timeline`)).json() as {
+      type: string;
+      author: unknown;
+      data: unknown;
+    }[];
+    expect(timeline.map((e) => e.type)).toEqual(["edicao", "atribuicao", "etapa", "mensagem"]);
+    expect(timeline[0]).toMatchObject({
+      author: { type: "user", id: me.userId, name: "Pessoa Teste" },
+      data: { fields: ["notes"] },
+    });
+    expect(timeline[1]?.data).toEqual({ to: { id: me.userId, name: "Pessoa Teste" } });
+    expect(timeline[3]).toMatchObject({
+      occurredAt: "2026-12-07T13:05:00.000Z",
+      author: { type: "system" },
+      data: {
+        conversationId: conv?.id,
+        count: 2,
+        firstAt: "2026-12-07T13:00:00.000Z",
+        lastAt: "2026-12-07T13:05:00.000Z",
+        byAuthor: [
+          { name: "Paciente", count: 1 },
+          { name: "Pessoa Teste", count: 1 },
+        ],
+        lastText: "Olá! Como posso ajudar?",
+      },
+    });
+
+    const filtered = (
+      await get(`/api/org/contacts/${contactId}/timeline?type=etapa,mensagem`)
+    ).json();
+    expect(filtered.map((e: { type: string }) => e.type)).toEqual(["etapa", "mensagem"]);
+    expect((await get(`/api/org/contacts/${contactId}/timeline?type=xyz`)).statusCode).toBe(422);
+  });
+});
+
+describe("nova conversa pelo contato", () => {
+  it("sem conexão → 409; com conexão cria na conectada e reabre a existente", async () => {
+    const none = await post(`/api/org/contacts/${contactId}/conversations`);
+    expect(none.statusCode).toBe(409);
+    expect(none.json()).toEqual({ error: "no_connection" });
+
+    await seedConnection("disconnected");
+    const connected = await seedConnection("connected");
+    const res = await post(`/api/org/contacts/${contactId}/conversations`);
+    expect(res.statusCode).toBe(200);
+    const conv = res.json();
+    expect(conv).toMatchObject({
+      contact: { id: contactId, name: "Paciente Teste" },
+      status: "aberta",
+      connection: { id: connected.id, status: "connected" },
+    });
+
+    await schema.withOrg(ctx.db, orgId, (tx) =>
+      tx
+        .update(schema.conversations)
+        .set({ status: "resolvida" })
+        .where(eq(schema.conversations.id, conv.id)),
+    );
+    const again = (await post(`/api/org/contacts/${contactId}/conversations`)).json();
+    expect(again).toMatchObject({ id: conv.id, status: "aberta" });
+  });
+});

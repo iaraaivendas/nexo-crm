@@ -3,7 +3,15 @@ import { orgColumns } from "./common.ts";
 import { contacts } from "./contacts.ts";
 import { deals } from "./pipelines.ts";
 
-export type TimelineType = "mensagem" | "etapa" | "agendamento" | "atribuicao" | "edicao" | "sync";
+export type TimelineType =
+  | "mensagem"
+  | "etapa"
+  | "handoff"
+  | "agendamento"
+  | "atribuicao"
+  | "edicao"
+  | "sistema"
+  | "sync";
 
 /** Linha do tempo do contato; alimenta a ficha e os painéis. */
 export const timelineEvents = pgTable(

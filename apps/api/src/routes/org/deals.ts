@@ -15,6 +15,7 @@ import {
 } from "drizzle-orm";
 import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 import { z } from "zod";
+import { likeEscape } from "../../contacts/list.ts";
 import { presentDeal, presentDeals } from "../../deals/present.ts";
 import { Forbidden, HttpError, Invalid, NotFound } from "../../lib/errors.ts";
 import { orgTx, requireOrg } from "../../plugins/org-context.ts";
@@ -108,7 +109,7 @@ export const dealRoutes: FastifyPluginAsync = async (app) => {
     if (query.from) where.push(gte(d.createdAt, new Date(query.from)));
     if (query.to) where.push(lt(d.createdAt, new Date(query.to)));
     if (query.q) {
-      const like = `%${query.q.replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`;
+      const like = `%${likeEscape(query.q)}%`;
       const digits = query.q.replace(/\D/g, "");
       where.push(
         or(

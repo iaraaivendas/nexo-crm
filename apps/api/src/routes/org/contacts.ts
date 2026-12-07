@@ -1,9 +1,13 @@
 import * as schema from "@nexo/db";
-import { eq } from "drizzle-orm";
+import { normalizePhone } from "@nexo/shared";
+import { asc, desc, eq, sql } from "drizzle-orm";
 import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 import { z } from "zod";
+import { loadContactList } from "../../contacts/list.ts";
 import { presentContactDetail } from "../../contacts/present.ts";
-import { NotFound } from "../../lib/errors.ts";
+import { loadTimeline } from "../../contacts/timeline.ts";
+import { loadConversations } from "../../inbox/conversations.ts";
+import { Conflict, Invalid, NotFound } from "../../lib/errors.ts";
 import { orgTx, requireOrg } from "../../plugins/org-context.ts";
 
 const idParams = z.object({ id: z.string() });
@@ -22,6 +26,41 @@ const patchBody = z.object({
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
+const listQuery = z.object({
+  q: z.string().trim().max(100).optional(),
+  tag: z.string().trim().max(50).optional(),
+  stageId: z.uuid().optional(),
+  origin: z.string().trim().max(100).optional(),
+  from: z.iso.datetime({ offset: true }).optional(),
+  to: z.iso.datetime({ offset: true }).optional(),
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+  offset: z.coerce.number().int().min(0).default(0),
+});
+const createBody = z.object({
+  name: z.string().trim().min(1).max(200),
+  phone: z.string().trim().min(1).max(40),
+  email: z.email().max(200).nullable().optional(),
+  origin: z.string().trim().max(100).nullable().optional(),
+  tags: z.array(z.string().trim().min(1).max(50)).max(50).optional(),
+  notes: z.string().max(5000).nullable().optional(),
+});
+const TIMELINE_TYPES = [
+  "mensagem",
+  "etapa",
+  "handoff",
+  "agendamento",
+  "atribuicao",
+  "edicao",
+  "sistema",
+] as const;
+const timelineQuery = z.object({
+  type: z
+    .string()
+    .optional()
+    .transform((s) => (s ? s.split(",").filter(Boolean) : null))
+    .pipe(z.array(z.enum(TIMELINE_TYPES)).nullable()),
+});
+
 export const contactRoutes: FastifyPluginAsync = async (app) => {
   app.addHook("preHandler", requireOrg);
 
@@ -34,6 +73,94 @@ export const contactRoutes: FastifyPluginAsync = async (app) => {
     if (!contact) throw NotFound();
     return contact;
   }
+
+  app.get("/api/org/contacts", async (request) => {
+    const { limit, offset, ...filters } = listQuery.parse(request.query);
+    return orgTx(request, (tx) => loadContactList(tx, filters, { limit, offset }));
+  });
+
+  app.post("/api/org/contacts", async (request, reply) => {
+    const body = createBody.parse(request.body);
+    const phone = normalizePhone(body.phone);
+    if (!phone) throw Invalid(["phone"], "Telefone inválido");
+    const detail = await orgTx(request, async (tx) => {
+      const [existing] = await tx
+        .select({ id: schema.contacts.id })
+        .from(schema.contacts)
+        .where(eq(schema.contacts.phone, phone));
+      if (existing) throw Conflict("duplicate", { existingId: existing.id });
+      const [contact] = await tx
+        .insert(schema.contacts)
+        .values({
+          organizationId: request.org.id,
+          name: body.name,
+          phone,
+          email: body.email ?? null,
+          origin: body.origin ?? null,
+          tags: body.tags ?? [],
+          notes: body.notes ?? null,
+        })
+        .returning();
+      if (!contact) throw new Error("falha ao criar o contato");
+      return presentContactDetail(tx, contact);
+    });
+    return reply.code(201).send(detail);
+  });
+
+  app.get("/api/org/contacts/:id/timeline", async (request) => {
+    const { type } = timelineQuery.parse(request.query);
+    const contact = await load(request);
+    const types = type?.flatMap((t) => (t === "sistema" ? (["sistema", "sync"] as const) : [t]));
+    return orgTx(request, (tx) => loadTimeline(tx, contact, types ?? null));
+  });
+
+  app.post("/api/org/contacts/:id/conversations", async (request) => {
+    const contact = await load(request);
+    const id = await orgTx(request, async (tx) => {
+      const cv = schema.conversations;
+      const [current] = await tx
+        .select()
+        .from(cv)
+        .where(eq(cv.contactId, contact.id))
+        .orderBy(sql`${cv.lastMessageAt} desc nulls last`, desc(cv.createdAt))
+        .limit(1);
+      if (current) {
+        if (current.status === "resolvida") {
+          await tx
+            .update(cv)
+            .set({ status: "aberta", resolvedAt: null })
+            .where(eq(cv.id, current.id));
+        }
+        return current.id;
+      }
+      const wc = schema.whatsappConnections;
+      const [connection] = await tx
+        .select({ id: wc.id })
+        .from(wc)
+        .orderBy(sql`${wc.status} = 'connected' desc`, asc(wc.createdAt))
+        .limit(1);
+      if (!connection) throw Conflict("no_connection");
+      const [created] = await tx
+        .insert(cv)
+        .values({
+          organizationId: request.org.id,
+          contactId: contact.id,
+          connectionId: connection.id,
+        })
+        .returning({ id: cv.id });
+      if (!created) throw new Error("falha ao abrir a conversa");
+      await schema.ensureAutoDeal(tx, request.org.id, contact.id, created.id);
+      return created.id;
+    });
+    await app.realtime
+      ?.publish(request.org.id, { type: "conversation.updated", conversationId: id })
+      .catch((error) => request.log.warn({ error }, "falha ao publicar"));
+    const [view] = await orgTx(request, (tx) =>
+      loadConversations(tx, eq(schema.conversations.id, id)),
+    );
+    if (!view) throw NotFound();
+    return view;
+  });
 
   app.get("/api/org/contacts/:id", async (request) => {
     const contact = await load(request);
