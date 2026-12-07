@@ -15,6 +15,20 @@
       "when": 1796666986950,
       "tag": "0001_auth",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796667217635,
+      "tag": "0002_contacts",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796667219942,
+      "tag": "0003_rls",
+      "breakpoints": true
     }
   ]
 }

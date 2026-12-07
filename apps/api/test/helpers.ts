@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import * as schema from "@nexo/db";
 import { createDb, type Db } from "@nexo/db";
 import { TEST_DATABASE_URL, truncateAll } from "@nexo/db/test";
+import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { buildApp } from "../src/app.ts";
 import type { AppConfig } from "../src/config.ts";
@@ -129,4 +130,26 @@ export async function signIn(app: FastifyInstance, email: string): Promise<strin
   });
   if (res.statusCode !== 200) throw new Error(`sign-in falhou: ${res.statusCode} ${res.body}`);
   return cookieFrom(res);
+}
+
+/** Cria usuário já membro da organização e devolve o cookie de sessão. */
+export async function memberSession(
+  ctx: TestContext,
+  organizationId: string,
+  email: string,
+  role: "admin" | "usuario" = "admin",
+): Promise<{ cookie: string; userId: string }> {
+  await seedInvitation(ctx.db, organizationId, email, role);
+  const up = await signUp(ctx.app, email);
+  if (up.statusCode !== 200) throw new Error(`sign-up falhou: ${up.body}`);
+  const [u] = await ctx.db.select().from(schema.user).where(eq(schema.user.email, email));
+  if (!u) throw new Error("usuário não criado");
+  await ctx.db.insert(schema.member).values({
+    id: randomUUID(),
+    organizationId,
+    userId: u.id,
+    role,
+    createdAt: new Date(),
+  });
+  return { cookie: await signIn(ctx.app, email), userId: u.id };
 }

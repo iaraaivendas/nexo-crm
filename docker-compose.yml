@@ -3,17 +3,18 @@ services:
   postgres:
     image: postgres:16-alpine
     environment:
-      POSTGRES_USER: nexo
-      POSTGRES_PASSWORD: nexo
-      POSTGRES_DB: nexo
+      # Superusuário só para administração local; o app usa o papel "nexo" (sem superusuário, RLS vale).
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
     ports:
       - "127.0.0.1:5432:5432"
     volumes:
       - nexo_pg:/var/lib/postgresql/data
+      - ./infra/postgres:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U nexo"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d nexo"]
       interval: 2s
-      retries: 20
+      retries: 30
   redis:
     image: redis:7-alpine
     ports:

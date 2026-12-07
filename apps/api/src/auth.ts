@@ -7,7 +7,7 @@ import { admin, organization } from "better-auth/plugins";
 import { createAccessControl } from "better-auth/plugins/access";
 import * as adminAccess from "better-auth/plugins/admin/access";
 import * as orgAccess from "better-auth/plugins/organization/access";
-import { and, eq, gt } from "drizzle-orm";
+import { and, desc, eq, gt } from "drizzle-orm";
 import type { AppConfig } from "./config.ts";
 import type { SendMail } from "./lib/mail.ts";
 
@@ -53,6 +53,20 @@ export function createAuth({ db, config, sendMail }: AuthDeps) {
     session: { expiresIn: 60 * 60 * 24 * 30, updateAge: 60 * 60 * 24 },
     advanced: { useSecureCookies: config.isProduction },
     databaseHooks: {
+      session: {
+        create: {
+          // Ao entrar, ativa a organização do membro (a mais recente).
+          async before(session) {
+            const [m] = await db
+              .select({ organizationId: schema.member.organizationId })
+              .from(schema.member)
+              .where(eq(schema.member.userId, session.userId))
+              .orderBy(desc(schema.member.createdAt))
+              .limit(1);
+            return { data: { ...session, activeOrganizationId: m?.organizationId ?? null } };
+          },
+        },
+      },
       user: {
         create: {
           // Sem cadastro público: só entra quem tem convite pendente ou é o superadmin.

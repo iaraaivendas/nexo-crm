@@ -2,10 +2,12 @@ import type { Db } from "@nexo/db";
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from "fastify";
 import { type Auth, createAuth } from "./auth.ts";
 import type { AppConfig } from "./config.ts";
+import { registerErrorHandler } from "./lib/errors.ts";
 import { createMailer, type SendMail } from "./lib/mail.ts";
 import { authPlugin } from "./plugins/auth.ts";
 import { healthRoutes } from "./routes/health.ts";
 import { meRoutes } from "./routes/me.ts";
+import { contactRoutes } from "./routes/org/contacts.ts";
 
 export interface AppDeps {
   db: Db;
@@ -19,6 +21,7 @@ export async function buildApp(
   opts: FastifyServerOptions = {},
 ): Promise<FastifyInstance> {
   const app = Fastify(opts);
+  registerErrorHandler(app);
   // Corpo vazio com content-type JSON (ex.: sign-out) não é erro.
   app.addContentTypeParser("application/json", { parseAs: "string" }, (_req, body, done) => {
     const text = typeof body === "string" ? body : body.toString("utf8");
@@ -37,5 +40,6 @@ export async function buildApp(
   await app.register(authPlugin, { auth, db: deps.db });
   await app.register(healthRoutes);
   await app.register(meRoutes);
+  await app.register(contactRoutes);
   return app;
 }
