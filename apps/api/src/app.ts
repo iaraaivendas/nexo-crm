@@ -6,6 +6,7 @@ import { createEvolutionClient, type EvolutionClient } from "./evolution/client.
 import { registerErrorHandler } from "./lib/errors.ts";
 import { createMailer, type SendMail } from "./lib/mail.ts";
 import { authPlugin } from "./plugins/auth.ts";
+import type { Queues } from "./queues.ts";
 import { healthRoutes } from "./routes/health.ts";
 import { meRoutes } from "./routes/me.ts";
 import { connectionRoutes } from "./routes/org/connections.ts";
@@ -14,6 +15,7 @@ import { memberRoutes } from "./routes/org/members.ts";
 import { organizationRoutes } from "./routes/org/organization.ts";
 import { superadminConnectionRoutes } from "./routes/superadmin/connections.ts";
 import { superadminOrganizationRoutes } from "./routes/superadmin/organizations.ts";
+import { evolutionWebhookRoutes } from "./routes/webhooks/evolution.ts";
 
 declare module "fastify" {
   interface FastifyInstance {
@@ -22,6 +24,8 @@ declare module "fastify" {
     cipher: Cipher;
     /** null quando EVOLUTION_BASE_URL/EVOLUTION_GLOBAL_APIKEY não estão definidos. */
     evolution: EvolutionClient | null;
+    /** null sem REDIS_URL (eventos ficam gravados, sem fila). */
+    queues: Queues | null;
   }
 }
 
@@ -31,6 +35,7 @@ export interface AppDeps {
   sendMail?: SendMail;
   auth?: Auth;
   evolution?: EvolutionClient | null;
+  queues?: Queues | null;
 }
 
 export async function buildApp(
@@ -66,6 +71,7 @@ export async function buildApp(
         ? createEvolutionClient({ baseUrl: evo.baseUrl, apiKey: evo.globalApiKey })
         : null,
   );
+  app.decorate("queues", deps.queues ?? null);
   await app.register(authPlugin, { auth, db: deps.db });
   await app.register(healthRoutes);
   await app.register(meRoutes);
@@ -75,5 +81,6 @@ export async function buildApp(
   await app.register(superadminOrganizationRoutes);
   await app.register(superadminConnectionRoutes);
   await app.register(connectionRoutes);
+  await app.register(evolutionWebhookRoutes);
   return app;
 }

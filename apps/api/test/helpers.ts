@@ -7,12 +7,16 @@ import type { FastifyInstance } from "fastify";
 import { type AppDeps, buildApp } from "../src/app.ts";
 import type { AppConfig } from "../src/config.ts";
 import type { Mail } from "../src/lib/mail.ts";
+import { createQueues, type Queues } from "../src/queues.ts";
 
 export const SUPERADMIN_EMAIL = "superadmin@exemplo.com";
 export const PASSWORD = "senha-de-teste-123";
 
+export const TEST_REDIS_URL = process.env.REDIS_URL_TEST ?? "redis://localhost:6379/1";
+
 export const testConfig: AppConfig = {
   databaseUrl: TEST_DATABASE_URL,
+  redisUrl: TEST_REDIS_URL,
   baseUrl: "http://localhost:5173",
   authSecret: "segredo-de-teste-com-mais-de-32-caracteres!!",
   superadminEmail: SUPERADMIN_EMAIL,
@@ -30,13 +34,18 @@ export const testConfig: AppConfig = {
 };
 
 export interface TestContext {
+  queues: Queues | null;
   app: FastifyInstance;
   db: Db;
   mails: Mail[];
   close: () => Promise<void>;
 }
 
-export async function createTestApp(overrides: Partial<AppDeps> = {}): Promise<TestContext> {
+export async function createTestApp(
+  overrides: Partial<AppDeps> & { withQueues?: boolean } = {},
+): Promise<TestContext> {
+  const { withQueues, ...deps } = overrides;
+  const queues = withQueues ? createQueues(TEST_REDIS_URL, "nexo-test") : null;
   const db = createDb(TEST_DATABASE_URL, { max: 5 });
   await truncateAll(db);
   const mails: Mail[] = [];
@@ -47,14 +56,17 @@ export async function createTestApp(overrides: Partial<AppDeps> = {}): Promise<T
       mails.push(mail);
     },
     evolution: null,
-    ...overrides,
+    queues,
+    ...deps,
   });
   return {
+    queues,
     app,
     db,
     mails,
     close: async () => {
       await app.close();
+      await queues?.close();
       await db.$client.end();
     },
   };

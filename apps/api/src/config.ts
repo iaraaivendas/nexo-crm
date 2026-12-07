@@ -1,5 +1,6 @@
 export interface AppConfig {
   databaseUrl: string;
+  redisUrl: string | null;
   /** URL pública onde o navegador acessa o app (o web faz proxy de /api). */
   baseUrl: string;
   authSecret: string;
@@ -30,6 +31,7 @@ export function loadConfig(): AppConfig {
   const baseUrl = required("BETTER_AUTH_URL", isProduction ? undefined : "http://localhost:5173");
   return {
     databaseUrl: required("DATABASE_URL"),
+    redisUrl: process.env.REDIS_URL || null,
     baseUrl,
     authSecret: required(
       "BETTER_AUTH_SECRET",

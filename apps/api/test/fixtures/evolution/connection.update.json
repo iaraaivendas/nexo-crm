@@ -1,0 +1,10 @@
+{
+  "event": "connection.update",
+  "instance": "nexo-dev",
+  "data": { "instance": "nexo-dev", "state": "open", "statusReason": 200 },
+  "destination": "https://exemplo.com/webhooks/evolution/segredo",
+  "date_time": "2026-12-07T15:00:00.000Z",
+  "sender": "5551900000099@s.whatsapp.net",
+  "server_url": "https://evo.exemplo.com",
+  "apikey": "APIKEY-DA-INSTANCIA"
+}
