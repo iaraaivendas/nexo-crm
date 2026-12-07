@@ -60,7 +60,9 @@ beforeEach(async () => {
     redirectUri: REDIRECT,
     fetch: fakeGoogleFetch,
   });
-  ctx = await createTestApp({ google });
+  ctx = await createTestApp({ google, withQueues: true });
+  await ctx.queues?.googleSync.obliterate({ force: true });
+  await ctx.queues?.googlePoll.obliterate({ force: true });
   orgId = (await seedOrganization(ctx.db)).id;
   admin = await memberSession(ctx, orgId, "dra@exemplo.com", "usuario");
 });
@@ -235,5 +237,66 @@ describe("conta Google", () => {
     );
     expect(cache).toEqual([]);
     expect((await req("GET", "/api/org/google")).json()).toMatchObject({ connected: false });
+  });
+
+  it("conectar enfileira a leitura e leva os agendamentos futuros; desconectar zera o sync", async () => {
+    const appointments = await schema.withOrg(ctx.db, orgId, async (tx) => {
+      const [c] = await tx
+        .insert(schema.contacts)
+        .values({ organizationId: orgId, name: "Maria", phone: "+5551900000001" })
+        .returning();
+      const [l] = await tx
+        .insert(schema.locations)
+        .values({ organizationId: orgId, name: "Centro" })
+        .returning();
+      const base = {
+        organizationId: orgId,
+        contactId: c?.id ?? "",
+        locationId: l?.id ?? "",
+        professionalId: admin.userId,
+        durationMin: 60,
+        subject: "Avaliação",
+      };
+      return tx
+        .insert(schema.appointments)
+        .values([
+          { ...base, startsAt: new Date("2031-03-03T13:00:00Z"), status: "confirmado" },
+          { ...base, startsAt: new Date("2020-03-03T13:00:00Z"), status: "realizado" },
+          { ...base, startsAt: new Date("2031-03-04T13:00:00Z"), status: "cancelado" },
+        ])
+        .returning();
+    });
+    const future = appointments[0];
+    await connect();
+    const link = await linkRow();
+    const polls = (await ctx.queues?.googlePoll.getJobs(["waiting"])) ?? [];
+    expect(polls.map((j) => j.data)).toEqual([{ linkId: link?.id }]);
+    const syncs = (await ctx.queues?.googleSync.getJobs(["waiting"])) ?? [];
+    expect(syncs.map((j) => j.data)).toEqual([
+      { organizationId: orgId, appointmentId: future?.id },
+    ]);
+    const reload = async () => {
+      const [a] = await schema.withOrg(ctx.db, orgId, (tx) =>
+        tx
+          .select()
+          .from(schema.appointments)
+          .where(eq(schema.appointments.id, future?.id ?? "")),
+      );
+      return a;
+    };
+    expect((await reload())?.syncStatus).toBe("pendente");
+
+    await schema.withOrg(ctx.db, orgId, (tx) =>
+      tx
+        .update(schema.appointments)
+        .set({ googleEventId: "evt-1", googleUserId: admin.userId, syncStatus: "ok" })
+        .where(eq(schema.appointments.id, future?.id ?? "")),
+    );
+    expect((await req("DELETE", "/api/org/google")).statusCode).toBe(204);
+    expect(await reload()).toMatchObject({
+      googleEventId: null,
+      googleUserId: null,
+      syncStatus: null,
+    });
   });
 });

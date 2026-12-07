@@ -285,6 +285,9 @@ importers:
       '@nexo/evolution':
         specifier: workspace:*
         version: link:../../packages/evolution
+      '@nexo/google':
+        specifier: workspace:*
+        version: link:../../packages/google
       '@nexo/shared':
         specifier: workspace:*
         version: link:../../packages/shared

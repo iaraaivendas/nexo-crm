@@ -1,11 +1,20 @@
-import { createDb, DEV_ENCRYPTION_KEY } from "@nexo/db";
+import { createCipher, createDb, DEV_ENCRYPTION_KEY } from "@nexo/db";
 import { createEvolutionClient } from "@nexo/evolution";
-import { type EventJob, type MediaJob, QUEUE_NAMES } from "@nexo/shared";
+import { createGoogleClient } from "@nexo/google";
+import {
+  type EventJob,
+  type GooglePollJob,
+  type GoogleSyncJob,
+  type MediaJob,
+  QUEUE_NAMES,
+} from "@nexo/shared";
 import { createStorage, storageConfigFromEnv } from "@nexo/storage";
 import { Queue, Worker } from "bullmq";
 import { Redis } from "ioredis";
 import { applyAgentLeadEvent } from "./agent/apply-lead-event.ts";
 import { processEvolutionEvent } from "./evolution/process-event.ts";
+import { pollGoogleEvents } from "./google/poll-events.ts";
+import { syncAppointment } from "./google/sync-appointment.ts";
 import { downloadMedia, markMediaFailed } from "./media/download.ts";
 import { createPublisher } from "./publish.ts";
 
@@ -30,6 +39,18 @@ const evolution =
     ? createEvolutionClient({
         baseUrl: env.EVOLUTION_BASE_URL,
         apiKey: env.EVOLUTION_GLOBAL_APIKEY,
+      })
+    : null;
+
+const cipher = createCipher(encryptionKey);
+const google =
+  env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
+    ? createGoogleClient({
+        clientId: env.GOOGLE_CLIENT_ID,
+        clientSecret: env.GOOGLE_CLIENT_SECRET,
+        redirectUri:
+          env.GOOGLE_REDIRECT_URI ||
+          `${env.BETTER_AUTH_URL || "http://localhost:5173"}/api/org/google/callback`,
       })
     : null;
 
@@ -78,6 +99,33 @@ const mediaWorker = new Worker<MediaJob>(
   { connection, prefix: "nexo", concurrency: 3 },
 );
 
+// Concorrência 1: dois jobs do mesmo agendamento nunca criam dois eventos no Google.
+// Retentativa (5×, exponencial) vem das opções da fila na API.
+const googleSyncWorker = new Worker<GoogleSyncJob>(
+  QUEUE_NAMES.googleSync,
+  (job) => syncAppointment({ db, google, cipher, publish }, job.data),
+  { connection, prefix: "nexo", concurrency: 1 },
+);
+const googlePollWorker = new Worker<GooglePollJob>(
+  QUEUE_NAMES.googlePoll,
+  (job) => pollGoogleEvents({ db, google, cipher }, job.data.linkId),
+  { connection, prefix: "nexo", concurrency: 1 },
+);
+const googlePollQueue = new Queue<GooglePollJob>(QUEUE_NAMES.googlePoll, {
+  connection,
+  prefix: "nexo",
+});
+if (google) {
+  // Blocos "Google" da agenda: todos os vínculos a cada 5 minutos.
+  googlePollQueue
+    .upsertJobScheduler(
+      "google-poll-all",
+      { every: 5 * 60_000 },
+      { name: "poll", data: {}, opts: { removeOnComplete: 100, removeOnFail: 500 } },
+    )
+    .catch((error) => console.error("[worker] não agendou a leitura do Google", error));
+}
+
 evolutionWorker.on("failed", (job, error) => {
   console.error(`[worker] evento ${job?.id} falhou`, error);
 });
@@ -93,11 +141,26 @@ mediaWorker.on("failed", (job, error) => {
   }
 });
 
-console.log(`Nexo worker iniciado (armazenamento: ${storage.driver})`);
+googleSyncWorker.on("failed", (job, error) => {
+  console.error(`[worker] Google: agendamento ${job?.data.appointmentId} falhou`, error.message);
+});
+googlePollWorker.on("failed", (_job, error) => {
+  console.error("[worker] leitura do Google falhou", error);
+});
+
+console.log(
+  `Nexo worker iniciado (armazenamento: ${storage.driver}; Google: ${google ? "ligado" : "desligado"})`,
+);
 
 async function shutdown() {
-  await Promise.all([evolutionWorker.close(), agentWorker.close(), mediaWorker.close()]);
-  await mediaQueue.close();
+  await Promise.all([
+    evolutionWorker.close(),
+    agentWorker.close(),
+    mediaWorker.close(),
+    googleSyncWorker.close(),
+    googlePollWorker.close(),
+  ]);
+  await Promise.all([mediaQueue.close(), googlePollQueue.close()]);
   publisher.disconnect();
   connection.disconnect();
   await db.$client.end();

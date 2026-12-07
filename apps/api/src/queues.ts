@@ -1,13 +1,20 @@
-import { type EventJob, QUEUE_NAMES, type QueueKey } from "@nexo/shared";
+import { type EventJob, type GooglePollJob, type GoogleSyncJob, QUEUE_NAMES } from "@nexo/shared";
 import { Queue } from "bullmq";
 import { Redis } from "ioredis";
 
-export type Queues = Record<QueueKey, Queue<EventJob>> & { close(): Promise<void> };
+export interface Queues {
+  evolutionEvents: Queue<EventJob>;
+  agentEvents: Queue<EventJob>;
+  mediaDownload: Queue<EventJob>;
+  googleSync: Queue<GoogleSyncJob>;
+  googlePoll: Queue<GooglePollJob>;
+  close(): Promise<void>;
+}
 
 export function createQueues(redisUrl: string, prefix = "nexo"): Queues {
   const connection = new Redis(redisUrl, { maxRetriesPerRequest: null });
-  const make = (name: string) =>
-    new Queue<EventJob>(name, {
+  const make = <T>(name: string) =>
+    new Queue<T>(name, {
       connection,
       prefix,
       defaultJobOptions: {
@@ -18,11 +25,11 @@ export function createQueues(redisUrl: string, prefix = "nexo"): Queues {
       },
     });
   const queues = {
-    evolutionEvents: make(QUEUE_NAMES.evolutionEvents),
-    agentEvents: make(QUEUE_NAMES.agentEvents),
-    mediaDownload: make(QUEUE_NAMES.mediaDownload),
-    googleSync: make(QUEUE_NAMES.googleSync),
-    googlePoll: make(QUEUE_NAMES.googlePoll),
+    evolutionEvents: make<EventJob>(QUEUE_NAMES.evolutionEvents),
+    agentEvents: make<EventJob>(QUEUE_NAMES.agentEvents),
+    mediaDownload: make<EventJob>(QUEUE_NAMES.mediaDownload),
+    googleSync: make<GoogleSyncJob>(QUEUE_NAMES.googleSync),
+    googlePoll: make<GooglePollJob>(QUEUE_NAMES.googlePoll),
   };
   return {
     ...queues,

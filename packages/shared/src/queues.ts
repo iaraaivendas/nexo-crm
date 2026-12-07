@@ -13,6 +13,17 @@ export interface EventJob {
   eventId: string;
 }
 
+/** Levar um agendamento para o Google do profissional. */
+export interface GoogleSyncJob {
+  organizationId: string;
+  appointmentId: string;
+}
+
+/** Ler os eventos do Google: de um vínculo ou, sem `linkId`, de todos. */
+export interface GooglePollJob {
+  linkId?: string;
+}
+
 export interface MediaJob {
   organizationId: string;
   messageId: string;

@@ -18,7 +18,8 @@ function fakeFetch(responses: { status?: number; body: unknown }[]) {
       body: init?.body ? String(init.body) : "",
     });
     const next = responses.shift() ?? { body: {} };
-    return new Response(JSON.stringify(next.body), {
+    // 204 do DELETE do Google vem sem corpo.
+    return new Response(next.status === 204 ? null : JSON.stringify(next.body), {
       status: next.status ?? 200,
       headers: { "content-type": "application/json" },
     });
@@ -137,5 +138,65 @@ describe("cliente do Google", () => {
     const missing = (await google.getCalendar("t", "x").catch((e: unknown) => e)) as GoogleError;
     expect(missing.status).toBe(404);
     expect(missing.reason).toBe("notFound");
+  });
+
+  it("cria, altera e apaga eventos no calendário", async () => {
+    const f = fakeFetch([
+      { body: { id: "evt-1" } },
+      { body: { id: "evt-1" } },
+      { status: 204, body: "" },
+    ]);
+    const google = createGoogleClient({ ...opts, fetch: f.fn });
+    const event = {
+      summary: "Avaliação",
+      start: { dateTime: "2031-03-03T10:00:00-03:00", timeZone: "America/Sao_Paulo" },
+      end: { dateTime: "2031-03-03T11:00:00-03:00", timeZone: "America/Sao_Paulo" },
+    };
+    expect((await google.insertEvent("tok", "dra@gmail.com", event)).id).toBe("evt-1");
+    expect(f.calls[0]).toMatchObject({
+      method: "POST",
+      url: "https://www.googleapis.com/calendar/v3/calendars/dra%40gmail.com/events",
+      headers: { authorization: "Bearer tok", "content-type": "application/json" },
+    });
+    expect(JSON.parse(f.calls[0]?.body ?? "")).toEqual(event);
+    await google.patchEvent("tok", "dra@gmail.com", "evt-1", event);
+    expect(f.calls[1]).toMatchObject({
+      method: "PATCH",
+      url: "https://www.googleapis.com/calendar/v3/calendars/dra%40gmail.com/events/evt-1",
+    });
+    await google.deleteEvent("tok", "dra@gmail.com", "evt-1");
+    expect(f.calls[2]?.method).toBe("DELETE");
+  });
+
+  it("lista eventos pela janela na primeira vez e pelo syncToken depois", async () => {
+    const f = fakeFetch([
+      { body: { items: [{ id: "a" }], nextPageToken: "p2" } },
+      { body: { items: [{ id: "b" }], nextSyncToken: "s1" } },
+      { status: 410, body: { error: { code: 410, errors: [{ reason: "fullSyncRequired" }] } } },
+    ]);
+    const google = createGoogleClient({ ...opts, fetch: f.fn });
+    const timeMin = new Date("2031-02-22T12:00:00.000Z");
+    expect(await google.listEvents("tok", "primary", { timeMin })).toEqual({
+      items: [{ id: "a" }],
+      nextPageToken: "p2",
+      nextSyncToken: null,
+    });
+    const first = new URL(f.calls[0]?.url ?? "");
+    expect(Object.fromEntries(first.searchParams)).toEqual({
+      singleEvents: "true",
+      maxResults: "250",
+      timeMin: "2031-02-22T12:00:00.000Z",
+    });
+    expect(await google.listEvents("tok", "primary", { timeMin, pageToken: "p2" })).toMatchObject({
+      nextSyncToken: "s1",
+    });
+    const gone = (await google
+      .listEvents("tok", "primary", { syncToken: "s1", timeMin })
+      .catch((e: unknown) => e)) as GoogleError;
+    const third = new URL(f.calls[2]?.url ?? "");
+    expect(third.searchParams.get("syncToken")).toBe("s1");
+    expect(third.searchParams.get("timeMin")).toBeNull();
+    expect(gone.status).toBe(410);
+    expect(gone.reason).toBe("fullSyncRequired");
   });
 });

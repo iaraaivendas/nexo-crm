@@ -50,6 +50,40 @@ export interface GoogleCalendar {
   primary: boolean;
 }
 
+export interface GoogleEventTime {
+  dateTime?: string;
+  /** Evento de dia inteiro: "AAAA-MM-DD" (o fim é exclusivo). */
+  date?: string;
+  timeZone?: string;
+}
+
+export interface GoogleEventInput {
+  summary: string;
+  description?: string;
+  location?: string;
+  start: { dateTime: string; timeZone: string };
+  end: { dateTime: string; timeZone: string };
+  status?: "confirmed" | "tentative";
+  extendedProperties?: { private: Record<string, string> };
+}
+
+export interface GoogleEvent {
+  id: string;
+  status?: "confirmed" | "tentative" | "cancelled";
+  summary?: string;
+  visibility?: "default" | "public" | "private" | "confidential";
+  transparency?: "opaque" | "transparent";
+  start?: GoogleEventTime;
+  end?: GoogleEventTime;
+  extendedProperties?: { private?: Record<string, string> };
+}
+
+export interface GoogleEventPage {
+  items: GoogleEvent[];
+  nextPageToken: string | null;
+  nextSyncToken: string | null;
+}
+
 interface TokenResponse {
   access_token: string;
   expires_in: number;
@@ -106,6 +140,12 @@ export function createGoogleClient(opts: GoogleClientOptions) {
       ...init,
       headers: { ...init.headers, authorization: `Bearer ${accessToken}` },
     });
+
+  const json = (method: "POST" | "PATCH", body: unknown): RequestInit => ({
+    method,
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
 
   const enc = encodeURIComponent;
 
@@ -181,6 +221,62 @@ export function createGoogleClient(opts: GoogleClientOptions) {
       return toCalendar(
         await api<CalendarListEntry>(accessToken, `/users/me/calendarList/${enc(calendarId)}`),
       );
+    },
+    /** Cria um evento; devolve o evento com o `id` do Google. */
+    async insertEvent(
+      accessToken: string,
+      calendarId: string,
+      event: GoogleEventInput,
+    ): Promise<GoogleEvent> {
+      return api<GoogleEvent>(
+        accessToken,
+        `/calendars/${enc(calendarId)}/events`,
+        json("POST", event),
+      );
+    },
+
+    async patchEvent(
+      accessToken: string,
+      calendarId: string,
+      eventId: string,
+      event: GoogleEventInput,
+    ): Promise<GoogleEvent> {
+      return api<GoogleEvent>(
+        accessToken,
+        `/calendars/${enc(calendarId)}/events/${enc(eventId)}`,
+        json("PATCH", event),
+      );
+    },
+
+    async deleteEvent(accessToken: string, calendarId: string, eventId: string): Promise<void> {
+      await api(accessToken, `/calendars/${enc(calendarId)}/events/${enc(eventId)}`, {
+        method: "DELETE",
+      });
+    },
+
+    /**
+     * Uma página de eventos (instâncias de recorrentes já expandidas). Com `syncToken` vêm só as
+     * mudanças, inclusive os apagados (`status: "cancelled"`); token vencido responde 410.
+     */
+    async listEvents(
+      accessToken: string,
+      calendarId: string,
+      opts: { syncToken?: string | null; timeMin?: Date; pageToken?: string },
+    ): Promise<GoogleEventPage> {
+      const params = new URLSearchParams({ singleEvents: "true", maxResults: "250" });
+      if (opts.syncToken) params.set("syncToken", opts.syncToken);
+      else if (opts.timeMin) params.set("timeMin", opts.timeMin.toISOString());
+      if (opts.pageToken) params.set("pageToken", opts.pageToken);
+      const page = await api<{
+        items?: GoogleEvent[];
+        nextPageToken?: string;
+        nextSyncToken?: string;
+      }>(accessToken, `/calendars/${enc(calendarId)}/events?${params}`);
+      return {
+        items: page.items ?? [],
+        nextPageToken: page.nextPageToken ?? null,
+        nextSyncToken: page.nextSyncToken ?? null,
+      };
     },
   };
 }

@@ -1,6 +1,6 @@
 import * as schema from "@nexo/db";
 import { type GoogleClient, GoogleError } from "@nexo/google";
-import { eq } from "drizzle-orm";
+import { and, eq, gte, ne, or } from "drizzle-orm";
 import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { signState, verifyState } from "../../google/oauth.ts";
@@ -73,6 +73,33 @@ export const googleRoutes: FastifyPluginAsync = async (app) => {
     }
   }
 
+  /** Depois de conectar ou trocar o calendário: lê o Google e leva a agenda futura para lá. */
+  async function resync(request: FastifyRequest, linkId: string) {
+    const a = schema.appointments;
+    const ids = await orgTx(request, async (tx) => {
+      const rows = await tx
+        .update(a)
+        .set({ syncStatus: "pendente", syncError: null })
+        .where(
+          and(
+            eq(a.professionalId, request.user?.id ?? ""),
+            gte(a.startsAt, new Date()),
+            ne(a.status, "cancelado"),
+          ),
+        )
+        .returning({ id: a.id });
+      return rows.map((r) => r.id);
+    });
+    const queues = app.queues;
+    if (!queues) return;
+    await Promise.all([
+      queues.googlePoll.add("poll", { linkId }),
+      ...ids.map((appointmentId) =>
+        queues.googleSync.add("sync", { organizationId: request.org.id, appointmentId }),
+      ),
+    ]).catch((error) => request.log.warn({ error }, "falha ao enfileirar o Google"));
+  }
+
   app.get("/api/org/google", async (request) => presentLink(await findLink(request)));
 
   app.get("/api/org/google/connect", async (request) => {
@@ -113,21 +140,22 @@ export const googleRoutes: FastifyPluginAsync = async (app) => {
         lastSyncAt: null,
         lastError: null,
       };
-      await orgTx(request, async (tx) => {
+      const linkId = await orgTx(request, async (tx) => {
         // Reconectar (talvez com outra conta) recomeça do calendário principal.
         if (existing) {
           await tx
             .delete(schema.googleEventsCache)
             .where(eq(schema.googleEventsCache.linkId, existing.id));
           await tx.update(l).set(values).where(eq(l.id, existing.id));
-        } else {
-          await tx.insert(l).values({
-            ...values,
-            organizationId: request.org.id,
-            userId: request.user?.id ?? "",
-          });
+          return existing.id;
         }
+        const [created] = await tx
+          .insert(l)
+          .values({ ...values, organizationId: request.org.id, userId: request.user?.id ?? "" })
+          .returning({ id: l.id });
+        return created?.id ?? "";
       });
+      await resync(request, linkId);
     } catch (error) {
       if (!(error instanceof GoogleError)) throw error;
       request.log.warn({ status: error.status, reason: error.reason }, "google recusou o vínculo");
@@ -174,6 +202,7 @@ export const googleRoutes: FastifyPluginAsync = async (app) => {
         .returning();
       return row;
     });
+    if (calendar.id !== link.calendarId) await resync(request, link.id);
     return presentLink(updated);
   });
 
@@ -186,7 +215,21 @@ export const googleRoutes: FastifyPluginAsync = async (app) => {
           .revoke(app.cipher.decrypt(link.refreshTokenEncrypted))
           .catch((error) => request.log.warn({ error }, "falha ao revogar no Google"));
       }
-      await orgTx(request, (tx) => tx.delete(l).where(eq(l.id, link.id)));
+      const a = schema.appointments;
+      await orgTx(request, async (tx) => {
+        // Sem a conta, não há mais como mexer nesses eventos: a agenda volta a "sem Google".
+        await tx
+          .update(a)
+          .set({
+            googleEventId: null,
+            googleCalendarId: null,
+            googleUserId: null,
+            syncStatus: null,
+            syncError: null,
+          })
+          .where(or(eq(a.professionalId, link.userId), eq(a.googleUserId, link.userId)));
+        await tx.delete(l).where(eq(l.id, link.id));
+      });
     }
     return reply.code(204).send();
   });

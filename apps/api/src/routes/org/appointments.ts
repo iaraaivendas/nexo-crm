@@ -1,6 +1,6 @@
 import * as schema from "@nexo/db";
 import type { RealtimeEvent } from "@nexo/shared";
-import { and, asc, eq, inArray, lt, type SQL, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, lt, type SQL, sql } from "drizzle-orm";
 import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { hoursOn, insideHours } from "../../agenda/hours.ts";
@@ -53,13 +53,16 @@ async function isActiveMember(request: FastifyRequest, userId: string) {
   return Boolean(member);
 }
 
-/** Valida e grava (cria ou altera), com a linha do tempo. Devolve o id. */
+/**
+ * Valida e grava (cria ou altera), com a linha do tempo. Devolve o id e se o Google precisa
+ * saber (profissional com Google, ou evento antigo a apagar).
+ */
 async function save(
   request: FastifyRequest,
   tx: schema.Tx,
   input: Input,
   existing?: AppointmentRow,
-): Promise<string> {
+): Promise<{ id: string; sync: boolean }> {
   const contactId = input.contactId ?? existing?.contactId ?? "";
   const professionalId = input.professionalId ?? existing?.professionalId ?? "";
   const locationId = input.locationId ?? existing?.locationId ?? "";
@@ -124,6 +127,12 @@ async function save(
     });
   }
 
+  const [googleLink] = await tx
+    .select({ id: schema.googleCalendarLinks.id })
+    .from(schema.googleCalendarLinks)
+    .where(eq(schema.googleCalendarLinks.userId, professionalId));
+  const sync = Boolean(googleLink || existing?.googleEventId);
+
   const values = {
     contactId: contact.id,
     dealId,
@@ -134,6 +143,8 @@ async function save(
     subject,
     notes,
     status: nextStatus,
+    syncStatus: sync ? ("pendente" as const) : null,
+    syncError: null,
   };
   const [row] = existing
     ? await tx
@@ -167,7 +178,7 @@ async function save(
       locationName: location.name,
     },
   });
-  return row.id;
+  return { id: row.id, sync };
 }
 
 export const appointmentRoutes: FastifyPluginAsync = async (app) => {
@@ -205,16 +216,46 @@ export const appointmentRoutes: FastifyPluginAsync = async (app) => {
         .where(and(...where))
         .orderBy(asc(a.startsAt), asc(a.id))
         .limit(LIST_LIMIT);
-      return { items: await presentAppointments(tx, rows), googleBlocks: [] };
+      const g = schema.googleEventsCache;
+      const blocks = await tx
+        .select()
+        .from(g)
+        .where(
+          and(
+            query.from ? gt(g.endsAt, new Date(query.from)) : undefined,
+            query.to ? lt(g.startsAt, new Date(query.to)) : undefined,
+            query.professionalId ? eq(g.userId, query.professionalId) : undefined,
+          ),
+        )
+        .orderBy(asc(g.startsAt), asc(g.id))
+        .limit(LIST_LIMIT);
+      return {
+        items: await presentAppointments(tx, rows),
+        googleBlocks: blocks.map((b) => ({
+          id: b.id,
+          professionalId: b.userId,
+          start: b.startsAt.toISOString(),
+          end: b.endsAt.toISOString(),
+          title: b.title,
+        })),
+      };
     });
   });
 
+  /** Depois do commit: o worker leva o agendamento para o Google. */
+  const enqueueSync = (request: FastifyRequest, appointmentId: string) =>
+    app.queues?.googleSync
+      .add("sync", { organizationId: request.org.id, appointmentId })
+      .catch((error) => request.log.warn({ error }, "falha ao enfileirar o Google"));
+
   app.post("/api/org/appointments", async (request, reply) => {
     const body = createBody.parse(request.body);
-    const appointment = await orgTx(request, async (tx) =>
-      presentAppointment(tx, await save(request, tx, body)),
-    );
+    const { appointment, sync } = await orgTx(request, async (tx) => {
+      const saved = await save(request, tx, body);
+      return { appointment: await presentAppointment(tx, saved.id), sync: saved.sync };
+    });
     if (!appointment) throw new Error("agendamento sumiu");
+    if (sync) await enqueueSync(request, appointment.id);
     await publish(request, { type: "appointment.updated", appointmentId: appointment.id });
     return reply.code(201).send(appointment);
   });
@@ -223,15 +264,17 @@ export const appointmentRoutes: FastifyPluginAsync = async (app) => {
     const { id } = idParams.parse(request.params);
     if (!isUuid(id)) throw NotFound();
     const body = patchBody.parse(request.body);
-    const appointment = await orgTx(request, async (tx) => {
+    const { appointment, sync } = await orgTx(request, async (tx) => {
       const [existing] = await tx
         .select()
         .from(schema.appointments)
         .where(eq(schema.appointments.id, id));
       if (!existing) throw NotFound();
-      return presentAppointment(tx, await save(request, tx, body, existing));
+      const saved = await save(request, tx, body, existing);
+      return { appointment: await presentAppointment(tx, saved.id), sync: saved.sync };
     });
     if (!appointment) throw NotFound();
+    if (sync) await enqueueSync(request, appointment.id);
     await publish(request, { type: "appointment.updated", appointmentId: appointment.id });
     return appointment;
   });

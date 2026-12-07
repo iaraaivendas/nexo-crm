@@ -13,6 +13,8 @@ export const APPOINTMENT_STATUSES = [
   "cancelado",
 ] as const;
 export type AppointmentStatus = (typeof APPOINTMENT_STATUSES)[number];
+/** Estado do envio ao Google; null = profissional sem Google. */
+export type AppointmentSyncStatus = "ok" | "pendente" | "erro";
 
 /** Agendamento da agenda própria (unidade, profissional, contato e, quando há, o card). */
 export const appointments = pgTable(
@@ -37,6 +39,12 @@ export const appointments = pgTable(
     notes: text("notes"),
     status: text("status").$type<AppointmentStatus>().notNull().default("confirmado"),
     createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+    /** Evento no Google: id, calendário e dono (para apagar se o profissional mudar). */
+    googleEventId: text("google_event_id"),
+    googleCalendarId: text("google_calendar_id"),
+    googleUserId: text("google_user_id"),
+    syncStatus: text("sync_status").$type<AppointmentSyncStatus>(),
+    syncError: text("sync_error"),
   },
   (t) => [
     index("appointments_organization_starts_idx").on(t.organizationId, t.startsAt),
@@ -44,5 +52,6 @@ export const appointments = pgTable(
     index("appointments_deal_id_idx").on(t.dealId),
     index("appointments_professional_id_idx").on(t.professionalId),
     index("appointments_location_id_idx").on(t.locationId),
+    index("appointments_google_event_id_idx").on(t.googleEventId),
   ],
 );

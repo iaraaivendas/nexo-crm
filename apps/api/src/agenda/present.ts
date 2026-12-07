@@ -13,7 +13,7 @@ export function presentLocation(l: LocationRow) {
   return { id: l.id, name: l.name, address: l.address, openingHours: l.openingHours };
 }
 
-/** `Appointment[]` do contrato. `sync` fica `null` até o Google entrar (Task 29). */
+/** `Appointment[]` do contrato; `sync` é null quando o profissional não tem Google. */
 export async function presentAppointments(tx: Tx, rows: AppointmentRow[]) {
   if (rows.length === 0) return [];
   const ids = <K extends keyof AppointmentRow>(key: K) => [
@@ -55,7 +55,7 @@ export async function presentAppointments(tx: Tx, rows: AppointmentRow[]) {
       subject: a.subject,
       notes: a.notes,
       status: a.status,
-      sync: null,
+      sync: a.syncStatus ? { status: a.syncStatus, error: a.syncError } : null,
     };
   });
 }
