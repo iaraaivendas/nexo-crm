@@ -98,8 +98,10 @@ function content(message: Obj): Pick<NormalizedMessage, "type" | "text" | "media
     if (!m) continue;
     const fileName = str(m.fileName);
     const caption = str(m.caption);
+    const seconds = typeof m.seconds === "number" && m.seconds > 0 ? m.seconds : undefined;
     return {
       type: spec.type,
+      ...(seconds ? { meta: { durationSec: seconds } } : {}),
       text: caption ?? (spec.type === "document" ? (fileName ?? null) : null),
       media: {
         mimetype: str(m.mimetype) ?? spec.mime,
@@ -178,24 +180,4 @@ export function normalizeMessage(payload: EvolutionPayload): NormalizedMessage |
     sentAt: toDate(data.messageTimestamp, payload.date_time),
     source: isApi ? "api" : fromMe ? "phone" : "unknown",
   };
-}
-
-/** Rótulo curto para a lista de conversas. */
-export function messagePreview(msg: Pick<NormalizedMessage, "type" | "text">): string {
-  const labels: Record<MessageType, string> = {
-    text: "Mensagem",
-    image: "Foto",
-    audio: "Áudio",
-    video: "Vídeo",
-    document: "Documento",
-    sticker: "Figurinha",
-    location: "Localização",
-    contact: "Contato",
-    other: "Mensagem",
-  };
-  const text = msg.text?.trim();
-  if (msg.type === "text" || msg.type === "location" || msg.type === "contact") {
-    return (text || labels[msg.type]).slice(0, 140);
-  }
-  return (text ? `${labels[msg.type]}: ${text}` : labels[msg.type]).slice(0, 140);
 }

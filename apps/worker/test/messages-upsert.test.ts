@@ -56,6 +56,9 @@ describe("messages.upsert", () => {
       unread: 1,
       lastMessagePreview: "Oi, quero saber do procedimento",
     });
+    expect(conversations[0]?.awaitingSince?.toISOString()).toBe(
+      new Date(1796656800 * 1000).toISOString(),
+    );
 
     const messages = await all((tx) => tx.select().from(schema.messages));
     expect(messages).toHaveLength(1);
@@ -77,6 +80,7 @@ describe("messages.upsert", () => {
       count: 1,
       in: 1,
       out: 0,
+      authors: { contact: 1 },
     });
 
     expect(pub.published).toEqual([
@@ -150,7 +154,7 @@ describe("messages.upsert", () => {
     expect(conv).toMatchObject({ status: "aberta", unread: 1, resolvedAt: null });
     expect(await all((tx) => tx.select().from(schema.conversations))).toHaveLength(1);
     const [tl] = await all((tx) => tx.select().from(schema.timelineEvents));
-    expect(tl?.data).toMatchObject({ count: 2, in: 2 });
+    expect(tl?.data).toMatchObject({ count: 2, in: 2, authors: { contact: 2 } });
   });
 
   it("enviada pelo celular: autor team_phone, zera não lidas e não troca o nome do contato", async () => {
@@ -160,7 +164,11 @@ describe("messages.upsert", () => {
     const out = msgs.find((m) => m.direction === "out");
     expect(out).toMatchObject({ author: "team_phone", status: "enviada", type: "text" });
     const [conv] = await all((tx) => tx.select().from(schema.conversations));
-    expect(conv).toMatchObject({ unread: 0, lastMessagePreview: "Olá! Temos horário amanhã." });
+    expect(conv).toMatchObject({
+      unread: 0,
+      awaitingSince: null,
+      lastMessagePreview: "Olá! Temos horário amanhã.",
+    });
     const [contact] = await all((tx) => tx.select().from(schema.contacts));
     expect(contact?.name).toBe("Paciente Teste");
   });

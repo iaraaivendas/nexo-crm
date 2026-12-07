@@ -16,6 +16,9 @@ function memoryStorage() {
     async putObject(key, body, contentType) {
       objects.set(key, { body, contentType });
     },
+    async getObject(key) {
+      return objects.get(key) ?? null;
+    },
     async getSignedUrl(key) {
       return `memory://${key}`;
     },

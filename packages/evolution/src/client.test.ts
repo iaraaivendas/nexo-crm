@@ -76,6 +76,19 @@ describe("cliente da Evolution", () => {
     });
   });
 
+  it("sendText para contato @lid manda o JID inteiro", async () => {
+    const f = fakeFetch({ key: { id: "MSG3" } }, 201);
+    const evo = createEvolutionClient({ baseUrl: base, apiKey: "k", fetch: f.fn });
+    await evo.sendText("nexo-dev", "112233445566778@lid", "Oi");
+    expect(f.calls[0]?.body).toMatchObject({ number: "112233445566778@lid" });
+  });
+
+  it("sendText sem id na resposta lança", async () => {
+    const f = fakeFetch({}, 201);
+    const evo = createEvolutionClient({ baseUrl: base, apiKey: "k", fetch: f.fn });
+    await expect(evo.sendText("nexo-dev", "+5551996233390", "Oi")).rejects.toThrow(/id/);
+  });
+
   it("sendMedia", async () => {
     const f = fakeFetch({ key: { id: "MSG2" } }, 201);
     const evo = createEvolutionClient({ baseUrl: base, apiKey: "k", fetch: f.fn });

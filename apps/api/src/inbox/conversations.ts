@@ -1,0 +1,135 @@
+import type { Tx } from "@nexo/db";
+import * as schema from "@nexo/db";
+import { and, desc, eq, inArray, isNotNull, isNull, type SQL, sql } from "drizzle-orm";
+import { authorNames, presentAuthor } from "./present.ts";
+
+export type ConversationFilter =
+  | "todas"
+  | "minhas"
+  | "nao_atribuidas"
+  | "aguardando"
+  | "resolvidas";
+
+const cv = schema.conversations;
+const LIST_LIMIT = 200;
+
+/** Condição de cada aba da caixa. `todas` = abertas. */
+export function filterCondition(filter: ConversationFilter, userId: string): SQL | undefined {
+  const open = eq(cv.status, "aberta");
+  switch (filter) {
+    case "minhas":
+      return and(open, eq(cv.assignedTo, userId));
+    case "nao_atribuidas":
+      return and(open, isNull(cv.assignedTo));
+    case "aguardando":
+      return and(open, isNotNull(cv.awaitingSince), eq(cv.aiHandling, false));
+    case "resolvidas":
+      return eq(cv.status, "resolvida");
+    default:
+      return open;
+  }
+}
+
+/** Busca por nome ou por dígitos do telefone (a partir de 3). */
+export function searchCondition(q: string | undefined): SQL | undefined {
+  const term = q?.trim();
+  if (!term) return undefined;
+  const digits = term.replace(/\D/g, "");
+  const byName = sql`${schema.contacts.name} ilike ${`%${term.replace(/[%_\\]/g, "\\$&")}%`}`;
+  return digits.length >= 3
+    ? sql`(${byName} or ${schema.contacts.phone} like ${`%${digits}%`})`
+    : byName;
+}
+
+/** Lista no formato `ConversationSummary` (ordem: última mensagem primeiro). */
+export async function loadConversations(tx: Tx, where: SQL | undefined) {
+  const rows = await tx
+    .select({
+      conversation: cv,
+      contact: {
+        id: schema.contacts.id,
+        name: schema.contacts.name,
+        phone: schema.contacts.phone,
+        avatarUrl: schema.contacts.avatarUrl,
+      },
+      assignee: { id: schema.user.id, name: schema.user.name },
+      connection: {
+        id: schema.whatsappConnections.id,
+        status: schema.whatsappConnections.status,
+      },
+    })
+    .from(cv)
+    .innerJoin(schema.contacts, eq(schema.contacts.id, cv.contactId))
+    .leftJoin(schema.user, eq(schema.user.id, cv.assignedTo))
+    .leftJoin(schema.whatsappConnections, eq(schema.whatsappConnections.id, cv.connectionId))
+    .where(where)
+    .orderBy(sql`${cv.lastMessageAt} desc nulls last`, desc(cv.createdAt))
+    .limit(LIST_LIMIT);
+  if (rows.length === 0) return [];
+
+  const m = schema.messages;
+  const last = await tx
+    .selectDistinctOn([m.conversationId], {
+      conversationId: m.conversationId,
+      type: m.type,
+      author: m.author,
+    })
+    .from(m)
+    .where(
+      inArray(
+        m.conversationId,
+        rows.map((r) => r.conversation.id),
+      ),
+    )
+    .orderBy(m.conversationId, desc(m.sentAt));
+  const lastBy = new Map(last.map((l) => [l.conversationId, l]));
+  const names = await authorNames(
+    tx,
+    last.map((l) => l.author),
+  );
+
+  return rows.map(({ conversation: c, contact, assignee, connection }) => {
+    const lm = lastBy.get(c.id);
+    return {
+      id: c.id,
+      contact: { ...contact, phone: contact.phone ?? "" },
+      status: c.status,
+      assignedTo: assignee?.id ? { id: assignee.id, name: assignee.name } : null,
+      unread: c.unread,
+      lastMessageAt: (c.lastMessageAt ?? c.createdAt).toISOString(),
+      lastMessage: lm
+        ? {
+            text: c.lastMessagePreview ?? "",
+            type: lm.type,
+            author: presentAuthor(lm.author, names),
+          }
+        : null,
+      aiHandling: c.aiHandling,
+      // Preenchido pela API de agentes (Task 25).
+      handoff: null,
+      awaitingSince: c.aiHandling ? null : (c.awaitingSince?.toISOString() ?? null),
+      // Card do funil (Task 19).
+      deal: null,
+      connection: connection?.id ? { id: connection.id, status: connection.status } : null,
+    };
+  });
+}
+
+export type ConversationView = Awaited<ReturnType<typeof loadConversations>>[number];
+
+/** Resumo sem o campo `connection` (só o detalhe leva). */
+export const toSummary = ({ connection: _c, ...summary }: ConversationView) => summary;
+
+export async function conversationCounts(tx: Tx, userId: string) {
+  const [row] = await tx
+    .select({
+      todas: sql<number>`count(*) filter (where ${cv.status} = 'aberta')::int`,
+      minhas: sql<number>`count(*) filter (where ${cv.status} = 'aberta' and ${cv.assignedTo} = ${userId})::int`,
+      nao_atribuidas: sql<number>`count(*) filter (where ${cv.status} = 'aberta' and ${cv.assignedTo} is null)::int`,
+      resolvidas: sql<number>`count(*) filter (where ${cv.status} = 'resolvida')::int`,
+      aguardando: sql<number>`count(*) filter (where ${cv.status} = 'aberta' and ${cv.awaitingSince} is not null and not ${cv.aiHandling})::int`,
+      unread: sql<number>`count(*) filter (where ${cv.status} = 'aberta' and ${cv.unread} > 0)::int`,
+    })
+    .from(cv);
+  return row ?? { todas: 0, minhas: 0, nao_atribuidas: 0, resolvidas: 0, aguardando: 0, unread: 0 };
+}

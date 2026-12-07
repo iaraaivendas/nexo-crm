@@ -15,6 +15,7 @@ import { meRoutes } from "./routes/me.ts";
 import { mediaRoutes } from "./routes/media.ts";
 import { connectionRoutes } from "./routes/org/connections.ts";
 import { contactRoutes } from "./routes/org/contacts.ts";
+import { conversationRoutes } from "./routes/org/conversations.ts";
 import { memberRoutes } from "./routes/org/members.ts";
 import { organizationRoutes } from "./routes/org/organization.ts";
 import { superadminConnectionRoutes } from "./routes/superadmin/connections.ts";
@@ -104,5 +105,6 @@ export async function buildApp(
   await app.register(superadminHealthRoutes);
   await app.register(realtimeRoutes);
   await app.register(mediaRoutes);
+  await app.register(conversationRoutes);
   return app;
 }

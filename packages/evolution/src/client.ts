@@ -17,6 +17,12 @@ export interface EvolutionClientOptions {
 }
 
 const digits = (phone: string) => phone.replace(/\D/g, "");
+/** Telefone vira só dígitos; JID (ex.: @lid) vai inteiro. */
+const recipient = (to: string) => (to.includes("@") ? to : digits(to));
+const requireId = (id: string | undefined) => {
+  if (!id) throw new Error("A Evolution não devolveu o id da mensagem enviada");
+  return id;
+};
 
 export function createEvolutionClient(opts: EvolutionClientOptions) {
   const base = opts.baseUrl.replace(/\/+$/, "");
@@ -106,11 +112,11 @@ export function createEvolutionClient(opts: EvolutionClientOptions) {
         "POST",
         `/message/sendText/${enc(instance)}`,
         {
-          number: digits(to),
+          number: recipient(to),
           text,
         },
       );
-      return { waMessageId: r.key?.id ?? "" };
+      return { waMessageId: requireId(r.key?.id) };
     },
 
     async sendMedia(
@@ -122,7 +128,7 @@ export function createEvolutionClient(opts: EvolutionClientOptions) {
         "POST",
         `/message/sendMedia/${enc(instance)}`,
         {
-          number: digits(to),
+          number: recipient(to),
           mediatype: media.mediatype,
           mimetype: media.mimetype,
           caption: media.caption ?? "",
@@ -130,7 +136,7 @@ export function createEvolutionClient(opts: EvolutionClientOptions) {
           media: media.mediaBase64,
         },
       );
-      return { waMessageId: r.key?.id ?? "" };
+      return { waMessageId: requireId(r.key?.id) };
     },
 
     async getBase64FromMediaMessage(

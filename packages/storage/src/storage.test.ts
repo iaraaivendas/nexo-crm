@@ -67,6 +67,15 @@ describe("armazenamento local", () => {
     expect(await s.read(key, exp, sig)).toBeNull();
   });
 
+  it("getObject devolve o conteúdo ou null", async () => {
+    const s = local();
+    await s.putObject("org/o1/media/m1", new TextEncoder().encode("doc"), "application/pdf");
+    const file = await s.getObject("org/o1/media/m1");
+    expect(file?.contentType).toBe("application/pdf");
+    expect(new TextDecoder().decode(file?.body)).toBe("doc");
+    expect(await s.getObject("org/o1/media/nao-existe")).toBeNull();
+  });
+
   it("recusa chave que sai da pasta", async () => {
     const s = local();
     await expect(s.putObject("../fora", new Uint8Array([1]), "text/plain")).rejects.toThrow();
@@ -106,6 +115,26 @@ describe("R2", () => {
     expect(req?.url).toBe("https://conta123.r2.cloudflarestorage.com/nexo-media/org/o1/media/m1");
     expect(req?.headers.get("content-type")).toBe("audio/ogg");
     expect(req?.headers.get("authorization")).toMatch(/^AWS4-HMAC-SHA256 /);
+  });
+
+  it("getObject faz GET assinado; 404 vira null", async () => {
+    const calls: Request[] = [];
+    const s = createR2Storage({
+      ...config,
+      fetch: async (input, init) => {
+        const req = new Request(input, init);
+        calls.push(req);
+        return req.url.endsWith("/m1")
+          ? new Response("abc", { status: 200, headers: { "content-type": "audio/ogg" } })
+          : new Response("", { status: 404 });
+      },
+    });
+    const file = await s.getObject("org/o1/media/m1");
+    expect(calls[0]?.method).toBe("GET");
+    expect(calls[0]?.headers.get("authorization")).toMatch(/^AWS4-HMAC-SHA256 /);
+    expect(file?.contentType).toBe("audio/ogg");
+    expect(new TextDecoder().decode(file?.body)).toBe("abc");
+    expect(await s.getObject("org/o1/media/m2")).toBeNull();
   });
 
   it("putObject com resposta de erro lança", async () => {

@@ -94,12 +94,13 @@ describe("normalizeMessage", () => {
 
   it("áudio, vídeo e figurinha têm mídia", () => {
     const audio = normalizeMessage(
-      withMessage({ audioMessage: { mimetype: "audio/ogg; codecs=opus", ptt: true } }),
+      withMessage({ audioMessage: { mimetype: "audio/ogg; codecs=opus", ptt: true, seconds: 7 } }),
     );
     expect(audio).toMatchObject({
       type: "audio",
       text: null,
       media: { mimetype: "audio/ogg; codecs=opus" },
+      meta: { durationSec: 7 },
     });
     const video = normalizeMessage(withMessage({ videoMessage: { mimetype: "video/mp4" } }));
     expect(video?.type).toBe("video");

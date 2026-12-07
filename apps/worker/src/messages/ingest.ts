@@ -1,7 +1,14 @@
-import type { MessageAuthor, MessageStatus, Tx } from "@nexo/db";
 import * as schema from "@nexo/db";
+import {
+  type MessageAuthor,
+  type MessageStatus,
+  messagePreview,
+  orgTimezone,
+  recordMessageTimeline,
+  type Tx,
+} from "@nexo/db";
 import { and, eq, isNull, sql } from "drizzle-orm";
-import { messagePreview, type NormalizedMessage } from "../evolution/normalize-message.ts";
+import type { NormalizedMessage } from "../evolution/normalize-message.ts";
 
 type Contact = typeof schema.contacts.$inferSelect;
 type Conversation = typeof schema.conversations.$inferSelect;
@@ -81,6 +88,7 @@ export async function upsertConversation(
         contactId: input.contactId,
         status: "aberta",
         unread: inbound ? 1 : 0,
+        awaitingSince: inbound ? input.msg.sentAt : null,
         lastMessageAt: input.msg.sentAt,
         lastMessagePreview: preview,
       })
@@ -94,6 +102,7 @@ export async function upsertConversation(
     .update(cv)
     .set({
       ...(inbound ? { status: "aberta" as const, resolvedAt: null } : {}),
+      awaitingSince: inbound ? sql`coalesce(${cv.awaitingSince}, ${input.msg.sentAt})` : null,
       unread: inbound ? sql`${cv.unread} + 1` : input.markRead ? 0 : existing.unread,
       ...(isLatest ? { lastMessageAt: input.msg.sentAt, lastMessagePreview: preview } : {}),
     })
@@ -101,64 +110,6 @@ export async function upsertConversation(
     .returning();
   if (!updated) throw new Error("falha ao atualizar conversa");
   return updated;
-}
-
-/** Data local (AAAA-MM-DD) no fuso da organização. */
-const localDay = (date: Date, timeZone: string) =>
-  new Intl.DateTimeFormat("en-CA", {
-    timeZone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(date);
-
-/** Linha do tempo: um resumo de mensagens por conversa e dia (não uma linha por mensagem). */
-export async function recordMessageTimeline(
-  tx: Tx,
-  input: {
-    organizationId: string;
-    contactId: string;
-    conversationId: string;
-    msg: NormalizedMessage;
-    timeZone: string;
-  },
-): Promise<void> {
-  const t = schema.timelineEvents;
-  const inbound = input.msg.fromMe ? 0 : 1;
-  const at = input.msg.sentAt.toISOString();
-  const data = {
-    conversationId: input.conversationId,
-    count: 1,
-    in: inbound,
-    out: 1 - inbound,
-    firstAt: at,
-    lastAt: at,
-    lastPreview: messagePreview(input.msg),
-  };
-  await tx
-    .insert(t)
-    .values({
-      organizationId: input.organizationId,
-      contactId: input.contactId,
-      type: "mensagem",
-      author: "system",
-      data,
-      occurredAt: input.msg.sentAt,
-      dedupeKey: `mensagem:${input.conversationId}:${localDay(input.msg.sentAt, input.timeZone)}`,
-    })
-    .onConflictDoUpdate({
-      target: [t.organizationId, t.dedupeKey],
-      set: {
-        data: sql`${t.data} || jsonb_build_object(
-          'count', coalesce((${t.data}->>'count')::int, 0) + 1,
-          'in', coalesce((${t.data}->>'in')::int, 0) + ${inbound}::int,
-          'out', coalesce((${t.data}->>'out')::int, 0) + ${1 - inbound}::int,
-          'lastAt', excluded.data->'lastAt',
-          'lastPreview', excluded.data->'lastPreview'
-        )`,
-        updatedAt: new Date(),
-      },
-    });
 }
 
 /** Payload bruto sem base64 (pode ter megabytes). */
@@ -200,10 +151,7 @@ export async function ingestMessage(
     .limit(1);
   if (dup) return null;
 
-  const [org] = await tx
-    .select({ timezone: schema.organization.timezone })
-    .from(schema.organization)
-    .where(eq(schema.organization.id, input.organizationId));
+  const timeZone = await orgTimezone(tx, input.organizationId);
 
   const contact = await upsertContactFromMessage(tx, input.organizationId, msg);
   const conversation = await upsertConversation(tx, {
@@ -241,8 +189,11 @@ export async function ingestMessage(
     organizationId: input.organizationId,
     contactId: contact.id,
     conversationId: conversation.id,
-    msg,
-    timeZone: org?.timezone ?? "America/Sao_Paulo",
+    direction: msg.fromMe ? "out" : "in",
+    author: input.author,
+    sentAt: msg.sentAt,
+    preview: messagePreview(msg),
+    timeZone,
   });
 
   return {

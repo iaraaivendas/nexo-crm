@@ -33,6 +33,8 @@ export const conversations = pgTable(
     lastMessagePreview: text("last_message_preview"),
     /** Mensagens do contato ainda não vistas pela equipe. */
     unread: integer("unread").notNull().default(0),
+    /** Desde quando o contato espera resposta (última mensagem é dele); nulo depois que alguém responde. */
+    awaitingSince: timestamp("awaiting_since", { withTimezone: true }),
     resolvedAt: timestamp("resolved_at", { withTimezone: true }),
     /** Reservado para a fase 2 (pausar o agente nativo nesta conversa). */
     aiPaused: boolean("ai_paused").notNull().default(false),

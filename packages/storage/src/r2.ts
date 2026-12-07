@@ -38,6 +38,16 @@ export function createR2Storage(config: R2Config): Storage {
         throw new Error(`R2 putObject ${res.status}: ${(await res.text()).slice(0, 300)}`);
       }
     },
+    async getObject(key) {
+      const res = await doFetch(await aws.sign(objectUrl(key), { method: "GET" }));
+      if (res.status === 404) return null;
+      if (!res.ok)
+        throw new Error(`R2 getObject ${res.status}: ${(await res.text()).slice(0, 300)}`);
+      return {
+        body: new Uint8Array(await res.arrayBuffer()),
+        contentType: res.headers.get("content-type") ?? "application/octet-stream",
+      };
+    },
     async getSignedUrl(key, expiresInSeconds = DEFAULT_URL_TTL) {
       const url = new URL(objectUrl(key));
       url.searchParams.set("X-Amz-Expires", String(expiresInSeconds));

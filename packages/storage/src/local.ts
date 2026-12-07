@@ -40,6 +40,18 @@ export function createLocalStorage(config: LocalConfig): LocalStorage {
       await writeFile(file, body);
       await writeFile(`${file}.type`, contentType);
     },
+    async getObject(key) {
+      const file = pathFor(key);
+      try {
+        const [body, contentType] = await Promise.all([
+          readFile(file),
+          readFile(`${file}.type`, "utf8"),
+        ]);
+        return { body, contentType };
+      } catch {
+        return null;
+      }
+    },
     async getSignedUrl(key, expiresInSeconds = DEFAULT_URL_TTL) {
       const exp = String(Math.floor(Date.now() / 1000) + expiresInSeconds);
       const params = new URLSearchParams({ key, exp, sig: sign(key, exp) });
