@@ -37,9 +37,9 @@ jobs:
           context: .
           target: ${{ matrix.target }}
           push: true
-          tags: |
-            ${{ env.IMAGE }}/${{ matrix.target }}:${{ github.sha }}
-            ${{ env.IMAGE }}/${{ matrix.target }}:latest
+          # Só o hash do commit: sem "latest", nada na VPS sobe uma imagem que não passou
+          # pela aprovação do deploy nem pelas migrações (a versão no ar fica em deployed.env).
+          tags: ${{ env.IMAGE }}/${{ matrix.target }}:${{ github.sha }}
           cache-from: type=gha,scope=${{ matrix.target }}
           cache-to: type=gha,mode=max,scope=${{ matrix.target }}
 
