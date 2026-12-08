@@ -1,5 +1,8 @@
 # Produção do Nexo na VPS (/opt/nexo). Desenvolvimento usa docker-compose.yml.
 # Segredos ficam no .env ao lado deste arquivo, na VPS, nunca no repositório (modelo em docs/operacao.md).
+# Cada serviço recebe só as variáveis que usa (sem env_file): a senha do Postgres fica no postgres,
+# o segredo do login e a chave do e-mail só na api, e o backup lê com o papel nexo_backup e o
+# token do bucket próprio dele.
 # Imagens: publicadas pelo workflow Deploy no GitHub (ghcr.io), só com o hash do commit (sem
 # "latest"). NEXO_TAG escolhe a versão; o deploy anota a que está no ar em /opt/nexo/deployed.env,
 # que o alias dc (docs/operacao.md) lê. Sem NEXO_TAG o compose para, em vez de baixar outra imagem.
@@ -13,12 +16,25 @@ x-logging: &logging
     max-size: "20m"
     max-file: "5"
 
+# Variáveis comuns a api e worker. Opcionais vazias chegam como "" e o código trata como ausentes.
+x-node-env: &node-env
+  NODE_ENV: production
+  DATABASE_URL: postgres://nexo:${NEXO_DB_PASSWORD:?}@postgres:5432/nexo
+  REDIS_URL: redis://redis:6379
+  APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:?}
+  BETTER_AUTH_URL: ${BETTER_AUTH_URL:?}
+  EVOLUTION_BASE_URL: ${EVOLUTION_BASE_URL:-}
+  EVOLUTION_GLOBAL_APIKEY: ${EVOLUTION_GLOBAL_APIKEY:-}
+  R2_ACCOUNT_ID: ${R2_ACCOUNT_ID:-}
+  R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
+  R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
+  R2_BUCKET: ${R2_BUCKET:-}
+  STORAGE_LOCAL_DIR: ${STORAGE_LOCAL_DIR:-}
+  GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+  GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+  GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-}
+
 x-node: &node
-  env_file: .env
-  environment:
-    NODE_ENV: production
-    DATABASE_URL: postgres://nexo:${NEXO_DB_PASSWORD:?}@postgres:5432/nexo
-    REDIS_URL: redis://redis:6379
   restart: unless-stopped
   depends_on:
     postgres:
@@ -49,6 +65,14 @@ services:
   api:
     <<: *node
     image: ghcr.io/iaraaivendas/nexo-crm/api:${NEXO_TAG:?defina NEXO_TAG (alias dc de docs/operacao.md)}
+    environment:
+      <<: *node-env
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?}
+      RESEND_API_KEY: ${RESEND_API_KEY:?}
+      SUPERADMIN_EMAIL: ${SUPERADMIN_EMAIL:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      EVOLUTION_WEBHOOK_SECRET: ${EVOLUTION_WEBHOOK_SECRET:-}
+      EVOLUTION_PUBLIC_WEBHOOK_URL: ${EVOLUTION_PUBLIC_WEBHOOK_URL:-}
     healthcheck:
       test:
         [
@@ -65,6 +89,7 @@ services:
   worker:
     <<: *node
     image: ghcr.io/iaraaivendas/nexo-crm/worker:${NEXO_TAG:?defina NEXO_TAG (alias dc de docs/operacao.md)}
+    environment: *node-env
 
   postgres:
     image: postgres:16.16-alpine
@@ -73,6 +98,8 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
       NEXO_DB_PASSWORD: ${NEXO_DB_PASSWORD:?}
+      # usado só pelo 02-backup-role.sh, na primeira subida do banco
+      NEXO_BACKUP_DB_PASSWORD: ${NEXO_BACKUP_DB_PASSWORD:?}
     volumes:
       - nexo_pg:/var/lib/postgresql/data
       - ./infra/postgres-prod:/docker-entrypoint-initdb.d:ro
@@ -98,13 +125,22 @@ services:
   backup:
     image: ghcr.io/iaraaivendas/nexo-crm/backup:${NEXO_TAG:?defina NEXO_TAG (alias dc de docs/operacao.md)}
     restart: unless-stopped
-    env_file: .env
     environment:
       TZ: America/Sao_Paulo
       PGHOST: postgres
-      PGUSER: postgres
-      PGPASSWORD: ${POSTGRES_PASSWORD:?}
+      # papel só de leitura, acima do RLS (infra/postgres-prod/02-backup-role.sh)
+      PGUSER: nexo_backup
+      PGPASSWORD: ${NEXO_BACKUP_DB_PASSWORD:?}
       PGDATABASE: nexo
+      # bucket só de backup, com token que só alcança esse bucket
+      R2_ACCOUNT_ID: ${R2_ACCOUNT_ID:?}
+      R2_ACCESS_KEY_ID: ${BACKUP_R2_ACCESS_KEY_ID:?}
+      R2_SECRET_ACCESS_KEY: ${BACKUP_R2_SECRET_ACCESS_KEY:?}
+      R2_BUCKET: ${BACKUP_R2_BUCKET:?}
+      # chave PÚBLICA do age; a privada fica fora do servidor
+      BACKUP_AGE_RECIPIENT: ${BACKUP_AGE_RECIPIENT:?}
+      BACKUP_HOUR: ${BACKUP_HOUR:-3}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-30}
     depends_on:
       postgres:
         condition: service_healthy
