@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDuration, formatMoneyShort, formatPhone, initials } from "./format.ts";
+import { formatDuration, formatMoneyShort, formatPhone, initials, parseMoney } from "./format.ts";
 
 describe("format", () => {
   it("formata telefone E.164 brasileiro", () => {
@@ -16,5 +16,42 @@ describe("format", () => {
   });
   it("valores grandes em mil", () => {
     expect(formatMoneyShort(46_800)).toBe("R$ 46,8 mil");
+  });
+});
+
+describe("parseMoney", () => {
+  it.each([
+    ["1.500,50", 1500.5],
+    ["1500,50", 1500.5],
+    ["1500,5", 1500.5],
+    ["1500", 1500],
+    ["0", 0],
+    ["1.500", 1500],
+    ["12.345.678,90", 12345678.9],
+    ["1500.50", 1500.5],
+    ["1500.5", 1500.5],
+    [" 1500,50 ", 1500.5],
+  ])("%s vira %d", (text, value) => {
+    expect(parseMoney(text)).toEqual({ ok: true, value });
+  });
+
+  it("vazio limpa o valor", () => {
+    expect(parseMoney("")).toEqual({ ok: true, value: null });
+    expect(parseMoney("   ")).toEqual({ ok: true, value: null });
+  });
+
+  it.each([
+    "abc",
+    "1,2,3",
+    "1500,505",
+    "15.00,00",
+    "1.50,00",
+    "-10",
+    "1e3",
+    "R$ 10",
+    "1500.",
+    ",50",
+  ])("%s é inválido", (text) => {
+    expect(parseMoney(text)).toEqual({ ok: false });
   });
 });

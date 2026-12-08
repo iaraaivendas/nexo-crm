@@ -9,6 +9,7 @@ import { fieldPatch } from "../features/deals/fields.ts";
 import type { Deal, DealFields, Temperature } from "../features/deals/types.ts";
 import { useMembers } from "../features/members/api.ts";
 import { usePipelines } from "../features/pipelines/api.ts";
+import { parseMoney } from "../lib/format.ts";
 import { errorMessage } from "./states.tsx";
 import { TagEditor } from "./tag-editor.tsx";
 import { Button } from "./ui/button.tsx";
@@ -49,11 +50,15 @@ export function CardHead({
   );
 }
 
-/** Campo que grava ao sair (blur) ou com Enter, só quando o valor mudou. */
+/**
+ * Campo que grava ao sair (blur) ou com Enter, só quando o valor mudou. `validate` devolve a
+ * mensagem de erro (mostrada embaixo do campo, sem gravar) ou `null` quando o valor serve.
+ */
 export function BlurField({
   label,
   value,
   onSave,
+  validate,
   type = "text",
   placeholder,
   disabled,
@@ -62,6 +67,7 @@ export function BlurField({
   label: string;
   value: string;
   onSave: (v: string) => void;
+  validate?: (v: string) => string | null;
   type?: string;
   placeholder?: string;
   disabled?: boolean;
@@ -69,9 +75,14 @@ export function BlurField({
 }) {
   const id = useId();
   const [v, setV] = useState(value);
+  const [error, setError] = useState<string | null>(null);
   useEffect(() => setV(value), [value]);
   const commit = () => {
-    if (v.trim() !== value.trim()) onSave(v.trim());
+    const next = v.trim();
+    if (next === value.trim()) return setError(null);
+    const problem = validate?.(next) ?? null;
+    setError(problem);
+    if (!problem) onSave(next);
   };
   return (
     <div className="field">
@@ -85,13 +96,26 @@ export function BlurField({
         placeholder={placeholder}
         disabled={disabled}
         inputMode={inputMode}
-        onChange={(e) => setV(e.target.value)}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${id}-erro` : undefined}
+        onChange={(e) => {
+          setV(e.target.value);
+          setError(null);
+        }}
         onBlur={commit}
         onKeyDown={(e) => {
           if (e.key === "Enter") (e.target as HTMLInputElement).blur();
-          if (e.key === "Escape") setV(value);
+          if (e.key === "Escape") {
+            setV(value);
+            setError(null);
+          }
         }}
       />
+      {error ? (
+        <span id={`${id}-erro`} className="field-error" role="alert">
+          {error}
+        </span>
+      ) : null}
     </div>
   );
 }
@@ -265,13 +289,12 @@ function DealEditor({
           value={deal.value === null ? "" : String(deal.value).replace(".", ",")}
           placeholder="0"
           disabled={readOnly}
+          validate={(v) =>
+            parseMoney(v).ok ? null : "Valor inválido. Use só números, como 1500 ou 1500,50."
+          }
           onSave={(v) => {
-            const n = v ? Number(v.replace(/\./g, "").replace(",", ".")) : null;
-            if (n !== null && !Number.isFinite(n)) {
-              toast.error("Valor inválido. Use só números, como 1500 ou 1500,50.");
-              return;
-            }
-            save({ value: n });
+            const parsed = parseMoney(v);
+            if (parsed.ok) save({ value: parsed.value });
           }}
         />
         {hasAgent ? (
