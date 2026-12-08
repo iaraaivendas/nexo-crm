@@ -98,6 +98,7 @@ describe("messages.upsert", () => {
           type: "message.created",
           conversationId: conversations[0]?.id,
           messageId: messages[0]?.id,
+          direction: "in",
         },
       },
     ]);

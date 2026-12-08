@@ -88,6 +88,7 @@ export const handleMessagesUpsert: Handler = async (ctx) => {
       type: "message.created",
       conversationId: result.conversationId,
       messageId: result.messageId,
+      direction: msg.fromMe ? "out" : "in",
     });
     if (result.hasMedia) {
       ctx.enqueueMedia({ organizationId: ctx.organizationId, messageId: result.messageId });

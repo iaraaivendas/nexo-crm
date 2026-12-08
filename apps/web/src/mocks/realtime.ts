@@ -54,7 +54,7 @@ export function receiveMessage(conversationId?: string, text?: string): string |
   conv.lastMessageAt = m.sentAt;
   conv.unread += 1;
   if (conv.status === "resolvida") conv.status = "aberta";
-  publish({ type: "message.created", conversationId: conv.id, messageId: m.id });
+  publish({ type: "message.created", conversationId: conv.id, messageId: m.id, direction: "in" });
   publish({ type: "conversation.updated", conversationId: conv.id });
 
   if (conv.aiHandling) {
@@ -70,7 +70,12 @@ export function receiveMessage(conversationId?: string, text?: string): string |
       };
       db.messages.push(reply);
       conv.lastMessageAt = reply.sentAt;
-      publish({ type: "message.created", conversationId: conv.id, messageId: reply.id });
+      publish({
+        type: "message.created",
+        conversationId: conv.id,
+        messageId: reply.id,
+        direction: "out",
+      });
       publish({ type: "conversation.updated", conversationId: conv.id });
     }, 4000);
   }

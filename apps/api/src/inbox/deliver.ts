@@ -106,6 +106,7 @@ export async function createOutgoingMessage(
     type: "message.created",
     conversationId: conversation.id,
     messageId: row.id,
+    direction: "out",
   });
   return row;
 }

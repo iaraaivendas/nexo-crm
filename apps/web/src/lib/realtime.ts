@@ -1,6 +1,7 @@
 import type { RealtimeEvent } from "@nexo/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
+import { playPing } from "./notify.ts";
 
 type Handler = (e: RealtimeEvent) => void;
 
@@ -126,6 +127,19 @@ export function useRealtimeInvalidation(scope: string | null) {
         void qc.invalidateQueries({ queryKey: ["contact", e.contactId] });
         void qc.invalidateQueries({ queryKey: ["contacts"] });
         break;
+      case "handoff.started":
+        void qc.invalidateQueries({ queryKey: ["conversations"] });
+        void qc.invalidateQueries({ queryKey: ["conversation-counts"] });
+        if (e.conversationId) {
+          void qc.invalidateQueries({ queryKey: ["conversation", e.conversationId] });
+        }
+        void qc.invalidateQueries({ queryKey: ["contact", e.contactId] });
+        void qc.invalidateQueries({ queryKey: ["deals"] });
+        break;
+    }
+    // Som com o app aberto (SPEC): mensagem que o contato mandou ou handoff novo.
+    if ((e.type === "message.created" && e.direction === "in") || e.type === "handoff.started") {
+      playPing();
     }
   };
   const onResync = () => {

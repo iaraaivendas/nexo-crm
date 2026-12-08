@@ -116,7 +116,12 @@ async function receive(conversationId: string, text: string) {
       .where(eq(schema.conversations.id, conversationId));
     return msg?.id ?? "";
   });
-  await ctx.realtime?.publish(org.id, { type: "message.created", conversationId, messageId });
+  await ctx.realtime?.publish(org.id, {
+    type: "message.created",
+    conversationId,
+    messageId,
+    direction: "in",
+  });
 }
 
 const control = createServer((req, res) => {

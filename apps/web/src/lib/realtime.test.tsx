@@ -2,7 +2,10 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { playPing } from "./notify.ts";
 import { useRealtime, useRealtimeInvalidation } from "./realtime.ts";
+
+vi.mock("./notify.ts", () => ({ playPing: vi.fn(), setTitleCount: vi.fn() }));
 
 class FakeSocket {
   static all: FakeSocket[] = [];
@@ -134,6 +137,32 @@ describe("useRealtimeInvalidation", () => {
         ["deals"],
         ["connections"],
       ]),
+    );
+  });
+
+  it("toca o som quando chega mensagem do contato ou começa um handoff; a enviada pela equipe não", () => {
+    vi.stubGlobal("WebSocket", FakeSocket);
+    vi.mocked(playPing).mockClear();
+    const qc = new QueryClient();
+    const invalidate = vi.spyOn(qc, "invalidateQueries");
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={qc}>{children}</QueryClientProvider>
+    );
+    renderHook(() => useRealtimeInvalidation("org-a"), { wrapper });
+    const socket = FakeSocket.all[0];
+    socket?.onopen?.();
+    const emit = (e: object) => socket?.onmessage?.({ data: JSON.stringify(e) });
+
+    emit({ type: "message.created", conversationId: "c1", messageId: "m1", direction: "out" });
+    expect(playPing).not.toHaveBeenCalled();
+    emit({ type: "message.created", conversationId: "c1", messageId: "m2", direction: "in" });
+    expect(playPing).toHaveBeenCalledTimes(1);
+    emit({ type: "handoff.started", contactId: "k1", conversationId: "c1" });
+    expect(playPing).toHaveBeenCalledTimes(2);
+
+    const keys = invalidate.mock.calls.map(([filters]) => filters?.queryKey);
+    expect(keys).toEqual(
+      expect.arrayContaining([["conversation", "c1"], ["contact", "k1"], ["deals"]]),
     );
   });
 });

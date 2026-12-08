@@ -565,7 +565,7 @@ on(
     c.unread = 0;
     if (!c.assignedTo) c.assignedTo = user.id;
     deliver(db, m);
-    publish({ type: "message.created", conversationId: c.id, messageId: m.id });
+    publish({ type: "message.created", conversationId: c.id, messageId: m.id, direction: "out" });
     return created(toMessage(m));
   },
 );

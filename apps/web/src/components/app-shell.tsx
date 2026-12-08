@@ -20,7 +20,7 @@ import { useConnections } from "../features/connections/api.ts";
 import { downConnection } from "../features/connections/status.ts";
 import { useConversationCounts } from "../features/conversations/api.ts";
 import { formatAgo, formatPhone } from "../lib/format.ts";
-import { playPing, setTitleCount } from "../lib/notify.ts";
+import { setTitleCount } from "../lib/notify.ts";
 import { useRealtimeInvalidation } from "../lib/realtime.ts";
 import { cn } from "../lib/utils.ts";
 import { Avatar } from "./avatar.tsx";
@@ -57,14 +57,12 @@ function NavBadge({ count }: { count: number }) {
   );
 }
 
+/** Contador no título. O som vem dos eventos em tempo real (lib/realtime.ts). */
 function useUnreadAlerts() {
   const counts = useConversationCounts();
   const unread = counts.data?.unread ?? 0;
-  const prev = useRef<number | null>(null);
   useEffect(() => {
     setTitleCount(unread);
-    if (prev.current !== null && unread > prev.current) playPing();
-    prev.current = unread;
   }, [unread]);
   useEffect(() => () => setTitleCount(0), []);
   return unread;

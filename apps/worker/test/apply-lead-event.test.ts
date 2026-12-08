@@ -182,6 +182,19 @@ describe("evento de lead da Ana", () => {
     const [conv] = await all((tx) => tx.select().from(schema.conversations));
     expect(conv?.aiHandling).toBe(false);
     expect(deal?.conversationId).toBe(conv?.id);
+    // A tela toca o som do handoff com este evento.
+    const started = () => pub.published.filter((p) => p.event.type === "handoff.started");
+    expect(started()).toEqual([
+      {
+        orgId,
+        event: { type: "handoff.started", contactId: deal?.contactId, conversationId: conv?.id },
+      },
+    ]);
+    await send({
+      em_handoff: true,
+      handoff: { tipo: "humano", motivo: "de novo", destino: "Recepção" },
+    });
+    expect(started()).toHaveLength(1);
 
     await send({ em_handoff: false });
     const [after] = await deals();

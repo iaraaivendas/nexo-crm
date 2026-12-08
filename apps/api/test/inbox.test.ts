@@ -2,9 +2,19 @@ import { randomUUID } from "node:crypto";
 import { request } from "node:http";
 import * as schema from "@nexo/db";
 import { type EvolutionClient, EvolutionError, type MediaToSend } from "@nexo/evolution";
+import type { RealtimeEvent } from "@nexo/shared";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import type { RealtimeHub } from "../src/realtime/hub.ts";
 import { createTestApp, memberSession, seedOrganization, type TestContext } from "./helpers.ts";
+
+const published: RealtimeEvent[] = [];
+const fakeRealtime = {
+  publish: async (_org: string, event: RealtimeEvent) => {
+    published.push(event);
+  },
+  close: async () => {},
+} as unknown as RealtimeHub;
 
 type Call = {
   op: string;
@@ -113,7 +123,8 @@ beforeEach(async () => {
   calls.length = 0;
   failNext = false;
   echoThenTimeout = false;
-  ctx = await createTestApp({ evolution: fakeEvolution });
+  published.length = 0;
+  ctx = await createTestApp({ evolution: fakeEvolution, realtime: fakeRealtime });
   const org = await seedOrganization(ctx.db, { plan: "premium" });
   orgId = org.id;
   me = await memberSession(ctx, orgId, "eu@exemplo.com", "usuario");
@@ -407,6 +418,13 @@ describe("caixa: mensagens", () => {
         rowStatus: "enviando",
       },
     ]);
+    // A tela toca o som só para mensagem que chega; a enviada pela equipe vai como "out".
+    expect(published).toContainEqual({
+      type: "message.created",
+      conversationId,
+      messageId: res.json().id,
+      direction: "out",
+    });
     const [conv] = (await get("/api/org/conversations")).json();
     expect(conv).toMatchObject({
       unread: 0,

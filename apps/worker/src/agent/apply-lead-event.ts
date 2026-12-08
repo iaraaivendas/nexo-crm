@@ -241,6 +241,11 @@ async function apply(tx: Tx, event: EventRow, outbox: RealtimeEvent[]): Promise<
         preReserva: ev.pre_reserva ?? null,
       },
     });
+    outbox.push({
+      type: "handoff.started",
+      contactId: contact.id,
+      conversationId: deal.conversationId ?? null,
+    });
   }
 
   // A IA conduz enquanto o card está numa etapa aberta do funil dela e sem handoff.
