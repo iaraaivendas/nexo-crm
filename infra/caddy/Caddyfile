@@ -7,12 +7,30 @@
 		Strict-Transport-Security "max-age=31536000"
 		X-Content-Type-Options "nosniff"
 		Referrer-Policy "strict-origin-when-cross-origin"
+		# Nenhum outro site abre o Nexo dentro de uma moldura (clickjacking).
+		X-Frame-Options "DENY"
+		Content-Security-Policy "frame-ancestors 'none'"
+		# Recursos que o Nexo não usa ficam desligados. Microfone fica de fora: a caixa grava áudio.
+		Permissions-Policy "camera=(), geolocation=(), payment=(), usb=()"
 		-Server
 	}
 
-	# API, tempo real e webhooks da Evolution vão para a API (WebSocket incluído).
-	@backend path /api/* /ws /webhooks/*
+	# Webhooks da Evolution: mídia vem em base64 no corpo (a API aceita até 64 MB).
+	# Acima de 70 MB o Caddy recusa antes de chegar à API.
+	@webhooks path /webhooks/*
+	handle @webhooks {
+		request_body {
+			max_size 70MB
+		}
+		reverse_proxy api:3000
+	}
+
+	# API e tempo real (WebSocket incluído). O maior envio é o arquivo da caixa (16 MB).
+	@backend path /api/* /ws
 	handle @backend {
+		request_body {
+			max_size 20MB
+		}
 		reverse_proxy api:3000
 	}
 

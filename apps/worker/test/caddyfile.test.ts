@@ -1,0 +1,43 @@
+/**
+ * Teste do infra/caddy/Caddyfile (serviço `web` de produção). Mora no worker só porque infra/
+ * não tem pacote nem Vitest. A sintaxe é conferida à parte com `caddy validate` (plano de
+ * segurança, tarefa 2); aqui fica a regra: limite de corpo por caminho e bloqueio de moldura.
+ */
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+const caddyfile = readFileSync(new URL("../../../infra/caddy/Caddyfile", import.meta.url), "utf8");
+
+/** Corpo do bloco `handle @<nome> { … }`, contando chaves aninhadas. */
+function handleBlock(name: string): string {
+  const start = caddyfile.indexOf(`handle @${name} {`);
+  if (start < 0) return "";
+  let depth = 0;
+  for (let i = caddyfile.indexOf("{", start); i < caddyfile.length; i++) {
+    if (caddyfile[i] === "{") depth++;
+    if (caddyfile[i] === "}" && --depth === 0) return caddyfile.slice(start, i + 1);
+  }
+  return "";
+}
+
+describe("infra/caddy/Caddyfile", () => {
+  it("bloqueia moldura de outro site e recursos que o Nexo não usa", () => {
+    expect(caddyfile).toContain('X-Frame-Options "DENY"');
+    expect(caddyfile).toContain(`Content-Security-Policy "frame-ancestors 'none'"`);
+    expect(caddyfile).toContain('Permissions-Policy "camera=(), geolocation=(), payment=(), usb=()"');
+  });
+
+  it("webhook aceita até 70 MB (mídia em base64) e vai para a API", () => {
+    const block = handleBlock("webhooks");
+    expect(caddyfile).toMatch(/@webhooks path \/webhooks\/\*/);
+    expect(block).toMatch(/request_body\s*\{\s*max_size 70MB\s*\}/);
+    expect(block).toContain("reverse_proxy api:3000");
+  });
+
+  it("API e tempo real aceitam até 20 MB (arquivo da caixa vai até 16 MB)", () => {
+    const block = handleBlock("backend");
+    expect(caddyfile).toMatch(/@backend path \/api\/\* \/ws\n/);
+    expect(block).toMatch(/request_body\s*\{\s*max_size 20MB\s*\}/);
+    expect(block).toContain("reverse_proxy api:3000");
+  });
+});
