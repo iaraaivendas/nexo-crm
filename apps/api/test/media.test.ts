@@ -52,5 +52,7 @@ describe("GET /api/media (disco local)", () => {
     expect(res.statusCode).toBe(200);
     expect(res.headers["content-disposition"]).toBe("attachment");
     expect(res.headers["content-security-policy"]).toContain("sandbox");
+    // a CSP da mídia é a que vale atrás do Caddy, então ela mesma bloqueia moldura
+    expect(res.headers["content-security-policy"]).toContain("frame-ancestors 'none'");
   });
 });

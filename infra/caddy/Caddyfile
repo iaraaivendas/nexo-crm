@@ -9,7 +9,8 @@
 		Referrer-Policy "strict-origin-when-cross-origin"
 		# Nenhum outro site abre o Nexo dentro de uma moldura (clickjacking).
 		X-Frame-Options "DENY"
-		Content-Security-Policy "frame-ancestors 'none'"
+		# "?": só quando a API não mandou a própria CSP (a da mídia e a do logo têm sandbox).
+		?Content-Security-Policy "frame-ancestors 'none'"
 		# Recursos que o Nexo não usa ficam desligados. Microfone fica de fora: a caixa grava áudio.
 		Permissions-Policy "camera=(), geolocation=(), payment=(), usb=()"
 		-Server

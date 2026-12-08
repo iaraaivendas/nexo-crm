@@ -57,6 +57,7 @@ describe("Configurações › Organização › logo", () => {
     expect(image.statusCode).toBe(200);
     expect(image.headers["content-type"]).toBe("image/png");
     expect(image.headers["content-security-policy"]).toContain("sandbox");
+    expect(image.headers["content-security-policy"]).toContain("frame-ancestors 'none'");
     expect(Buffer.from(image.rawPayload).equals(PNG)).toBe(true);
 
     const del = await ctx.app.inject({

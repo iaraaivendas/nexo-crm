@@ -26,7 +26,7 @@ export const mediaRoutes: FastifyPluginAsync = async (app) => {
       .header("cache-control", "private, max-age=900")
       .header(
         "content-security-policy",
-        "default-src 'none'; media-src 'self'; img-src 'self'; sandbox",
+        "default-src 'none'; media-src 'self'; img-src 'self'; frame-ancestors 'none'; sandbox",
       );
     if (!INLINE.test(file.contentType)) reply.header("content-disposition", "attachment");
     return reply.send(Buffer.from(file.body));

@@ -65,7 +65,10 @@ export const organizationRoutes: FastifyPluginAsync = async (app) => {
     return reply
       .header("content-type", file.contentType)
       .header("x-content-type-options", "nosniff")
-      .header("content-security-policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox")
+      .header(
+        "content-security-policy",
+        "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; sandbox",
+      )
       .header("cache-control", "private, max-age=86400")
       .send(Buffer.from(file.body));
   });

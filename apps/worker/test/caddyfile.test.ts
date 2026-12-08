@@ -24,6 +24,12 @@ describe("infra/caddy/Caddyfile", () => {
   it("bloqueia moldura de outro site e recursos que o Nexo não usa", () => {
     expect(caddyfile).toContain('X-Frame-Options "DENY"');
     expect(caddyfile).toContain(`Content-Security-Policy "frame-ancestors 'none'"`);
+  });
+
+  it("não sobrescreve a CSP que a API manda (a mídia isolada com sandbox continua valendo)", () => {
+    // "-Server" deixa o bloco header adiado: sem o "?", a CSP do Caddy troca a da resposta da API.
+    expect(caddyfile).toContain(`?Content-Security-Policy "frame-ancestors 'none'"`);
+    expect(caddyfile).not.toMatch(/^s*Content-Security-Policy /m);
     expect(caddyfile).toContain(
       'Permissions-Policy "camera=(), geolocation=(), payment=(), usb=()"',
     );
