@@ -1,6 +1,8 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { useRealtime } from "./realtime.ts";
+import { useRealtime, useRealtimeInvalidation } from "./realtime.ts";
 
 class FakeSocket {
   static all: FakeSocket[] = [];
@@ -20,8 +22,23 @@ class FakeSocket {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.useRealTimers();
   FakeSocket.all = [];
+  Reflect.deleteProperty(document, "visibilityState");
 });
+
+function setVisibility(state: DocumentVisibilityState) {
+  Object.defineProperty(document, "visibilityState", { configurable: true, get: () => state });
+  document.dispatchEvent(new Event("visibilitychange"));
+}
+
+/** Socket que caiu e reabriu depois do intervalo da reconexão. */
+function dropAndReopen() {
+  const old = FakeSocket.all.at(-1);
+  old?.onclose?.();
+  vi.advanceTimersByTime(30_000);
+  FakeSocket.all.at(-1)?.onopen?.();
+}
 
 describe("useRealtime", () => {
   it("abre um socket novo quando a organização muda e fecha o antigo", () => {
@@ -44,5 +61,79 @@ describe("useRealtime", () => {
     vi.stubGlobal("WebSocket", FakeSocket);
     renderHook(() => useRealtime(() => {}, null));
     expect(FakeSocket.all).toHaveLength(0);
+  });
+
+  it("ao reconectar pede a ressincronização; a primeira conexão não", () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("WebSocket", FakeSocket);
+    const onResync = vi.fn();
+    renderHook(() => useRealtime(() => {}, "org-a", onResync));
+    FakeSocket.all[0]?.onopen?.();
+    expect(onResync).not.toHaveBeenCalled();
+    dropAndReopen();
+    expect(FakeSocket.all).toHaveLength(2);
+    expect(onResync).toHaveBeenCalledTimes(1);
+  });
+
+  it("ao voltar para a aba ressincroniza; escondida, não", () => {
+    vi.stubGlobal("WebSocket", FakeSocket);
+    const onResync = vi.fn();
+    renderHook(() => useRealtime(() => {}, "org-a", onResync));
+    FakeSocket.all[0]?.onopen?.();
+    setVisibility("hidden");
+    expect(onResync).not.toHaveBeenCalled();
+    setVisibility("visible");
+    expect(onResync).toHaveBeenCalledTimes(1);
+  });
+
+  it("ao voltar para a aba com o socket caído, reconecta na hora em vez de esperar", () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("WebSocket", FakeSocket);
+    const onResync = vi.fn();
+    renderHook(() => useRealtime(() => {}, "org-a", onResync));
+    FakeSocket.all[0]?.onopen?.();
+    FakeSocket.all[0]?.onclose?.();
+    setVisibility("visible");
+    expect(FakeSocket.all).toHaveLength(2);
+    FakeSocket.all[1]?.onopen?.();
+    expect(onResync).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(30_000);
+    expect(FakeSocket.all).toHaveLength(2);
+  });
+
+  it("depois de desmontar, voltar para a aba não faz nada", () => {
+    vi.stubGlobal("WebSocket", FakeSocket);
+    const onResync = vi.fn();
+    const { unmount } = renderHook(() => useRealtime(() => {}, "org-a", onResync));
+    unmount();
+    setVisibility("visible");
+    expect(onResync).not.toHaveBeenCalled();
+  });
+});
+
+describe("useRealtimeInvalidation", () => {
+  it("ao reconectar, recarrega caixa, conversa, mensagens, funil e conexões", () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("WebSocket", FakeSocket);
+    const qc = new QueryClient();
+    const invalidate = vi.spyOn(qc, "invalidateQueries");
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={qc}>{children}</QueryClientProvider>
+    );
+    renderHook(() => useRealtimeInvalidation("org-a"), { wrapper });
+    FakeSocket.all[0]?.onopen?.();
+    expect(invalidate).not.toHaveBeenCalled();
+    dropAndReopen();
+    const keys = invalidate.mock.calls.map(([filters]) => filters?.queryKey);
+    expect(keys).toEqual(
+      expect.arrayContaining([
+        ["conversations"],
+        ["conversation-counts"],
+        ["messages"],
+        ["conversation"],
+        ["deals"],
+        ["connections"],
+      ]),
+    );
   });
 });
