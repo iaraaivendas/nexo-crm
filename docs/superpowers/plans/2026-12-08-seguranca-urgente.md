@@ -46,7 +46,7 @@
 
 ---
 
-### Tarefa 1: Webhook confere o segredo antes de ler o corpo
+### Task 1: Webhook confere o segredo antes de ler o corpo
 
 **Arquivos:**
 - Modificar: `apps/api/src/routes/webhooks/evolution.ts:25-35`
@@ -76,7 +76,7 @@ it("segredo errado é recusado antes de ler o corpo (JSON quebrado → 404, não
 - [ ] **Passo 4: rodar de novo.** Mesmo comando. Esperado: PASSA, o arquivo inteiro.
 - [ ] **Passo 5: commit.** Mensagem: `fix(webhook): segredo conferido antes de ler o corpo (pedido sem segredo não gasta memória)`.
 
-### Tarefa 2: Caddy com limite de corpo e bloqueio de moldura
+### Task 2: Caddy com limite de corpo e bloqueio de moldura
 
 **Arquivos:**
 - Modificar: `infra/caddy/Caddyfile`
@@ -102,7 +102,7 @@ docker run --rm -e NEXO_HOST=crm.exemplo.com -v "C:/dev/nexo/infra/caddy:/etc/ca
 Esperado: `Valid configuration`.
 - [ ] **Passo 6: commit.** Mensagem: `fix(infra): Caddy limita o corpo (70 MB no webhook, 20 MB no resto) e bloqueia moldura`.
 
-### Tarefa 3: Log sem tokens e e-mail obrigatório em produção
+### Task 3: Log sem tokens e e-mail obrigatório em produção
 
 **Arquivos:**
 - Modificar: `apps/api/src/logger.ts` (`redactUrl`) e `apps/api/src/config.ts:47-49`
@@ -153,7 +153,7 @@ it("desenvolvimento sem RESEND_API_KEY continua subindo (e-mail no log)", () => 
 - [ ] **Passo 4: rodar de novo.** Mesmo comando. Esperado: PASSA. Depois, `pnpm --filter @nexo/api exec vitest run test/webhook-evolution.test.ts`, que usa `loggerOptions`, também PASSA.
 - [ ] **Passo 5: commit.** Mensagem: `fix(api): tokens, ids de convite e query string fora do log; produção exige RESEND_API_KEY`.
 
-### Tarefa 4: Papel desconhecido vale como usuário comum
+### Task 4: Papel desconhecido vale como usuário comum
 
 **Arquivos:**
 - Modificar: `apps/api/src/plugins/auth.ts:110`
@@ -176,7 +176,7 @@ it("membro com papel desconhecido é tratado como usuario (403 em rota de admin)
 - [ ] **Passo 4: rodar de novo.** Mesmo comando. Esperado: PASSA.
 - [ ] **Passo 5: commit.** Mensagem: `fix(auth): papel de membro desconhecido não vira admin`.
 
-### Tarefa 5: Limites do plano sob trava por organização
+### Task 5: Limites do plano sob trava por organização
 
 **Arquivos:**
 - Modificar:
@@ -230,7 +230,7 @@ it("funis criados ao mesmo tempo não passam do limite do plano", async () => {
 - [ ] **Passo 4: rodar de novo.** Os dois arquivos, um de cada vez. Esperado: PASSA.
 - [ ] **Passo 5: commit.** Mensagem: `fix(planos): convite, reativação e funil sob trava por organização (limite não estoura em pedidos simultâneos)`.
 
-### Tarefa 6: API de agentes com limite por agente, campos simples e evento validado
+### Task 6: API de agentes com limite por agente, campos simples e evento validado
 
 **Arquivos:**
 - Modificar:
@@ -278,7 +278,7 @@ it("GET /api/docs continua respondendo 200 com o schema", async () => { /* se j�
 - [ ] **Passo 4: rodar de novo.** Os mesmos comandos, mais `pnpm --filter @nexo/worker exec vitest run test/` para a parte de eventos de agente (`apply-lead-event`). Esperado: PASSA.
 - [ ] **Passo 5: commit.** Mensagem: `fix(api-agentes): limite de 120 eventos/min por agente, campos só com valores simples, grava o evento validado`.
 
-### Tarefa 7: Segundo fator do superadmin na API
+### Task 7: Segundo fator do superadmin na API
 
 **Arquivos:**
 - Modificar:
@@ -333,7 +333,7 @@ it("two-factor/disable não existe para o navegador (404)", ...);
 - [ ] **Passo 6: rodar de novo.** Rode `superadmin-2fa.test.ts`, `superadmin-orgs.test.ts`, `superadmin-health.test.ts` e `auth.test.ts`, um processo de cada vez. Esperado: PASSA. Depois, `pnpm --filter @nexo/db test`, para o RLS da estrutura continuar verde.
 - [ ] **Passo 7: commit.** Mensagem: `feat(auth): segundo fator (app autenticador) obrigatório para o superadmin`. No corpo, diga o motivo da devDependency.
 
-### Tarefa 8: Sessão do superadmin de 12 horas e auditoria das escritas dentro da clínica
+### Task 8: Sessão do superadmin de 12 horas e auditoria das escritas dentro da clínica
 
 **Arquivos:**
 - Modificar:
@@ -373,7 +373,7 @@ it("escrita do superadmin dentro da organização entra na auditoria; leitura e 
 - [ ] **Passo 4: rodar de novo.** Mesmo arquivo, depois `test/isolation.test.ts`. Esperado: PASSA.
 - [ ] **Passo 5: commit.** Mensagem: `feat(superadmin): sessão de 12 h e auditoria das escritas feitas dentro da organização`.
 
-### Tarefa 9: Telas do segundo fator (login e cadastro do app)
+### Task 9: Telas do segundo fator (login e cadastro do app)
 
 **Arquivos:**
 - Criar:
@@ -436,7 +436,7 @@ it("secretFromTotpUri agrupa a chave de 4 em 4", ...);
 - [ ] **Passo 4: rodar de novo.** O mesmo comando, depois `pnpm --filter @nexo/web test` e `pnpm --filter @nexo/web e2e`. Esperado: PASSA, com os e2e de superadmin entrando pelo código.
 - [ ] **Passo 5: commit.** Mensagem: `feat(web): passo do código no login e tela para ativar o app autenticador do superadmin`. No corpo, diga o motivo do `uqr`.
 
-### Tarefa 10: Backup cifrado com chave pública
+### Task 10: Backup cifrado com chave pública
 
 **Arquivos:**
 - Modificar: `infra/backup/backup.sh` e `Dockerfile:45` (`apk add --no-cache age rclone tzdata`)
@@ -480,7 +480,7 @@ docker run --rm --entrypoint sh nexo-backup-teste -c 'age-keygen -o /tmp/k 2>/de
 Esperado: `ida-e-volta`.
 - [ ] **Passo 6: commit.** Mensagem: `feat(backup): dump cifrado com age (chave pública); sem a chave, o backup não envia nada`.
 
-### Tarefa 11: Variáveis por serviço, papel só leitura do backup e documentação
+### Task 11: Variáveis por serviço, papel só leitura do backup e documentação
 
 **Arquivos:**
 - Modificar: `docker-compose.prod.yml`, `.env.example` e `docs/operacao.md`
@@ -535,7 +535,7 @@ GRANT pg_read_all_data TO nexo_backup;
     - perdeu tudo: comando no servidor, que só o Matheus roda, para zerar o segundo fator do superadmin.
 - [ ] **Passo 6: commit.** Mensagem: `fix(infra): cada serviço recebe só as próprias variáveis; backup lê com papel só leitura e bucket próprio`.
 
-### Tarefa 12: Verificação final
+### Task 12: Verificação final
 
 - [ ] **Passo 1:** rode `pnpm lint`, `pnpm typecheck`, `pnpm test` e `pnpm --filter @nexo/web e2e`, com a saída redirecionada para arquivos no workspace. Leia o final de cada um. Esperado: tudo verde. Os 436 testes de antes passam, mais os novos.
 - [ ] **Passo 2:** atualize `docs/AUDITORIA.md`, marcando como resolvidos os itens 1 e 2, a parte de segredos, log e backup do item 9 e a parte de moldura do item 10, cada um com o commit. Mensagem do commit: `docs: auditoria com a onda 1 de segurança resolvida`.
