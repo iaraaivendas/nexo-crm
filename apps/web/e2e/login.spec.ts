@@ -1,5 +1,29 @@
 import { expect, test } from "@playwright/test";
-import { ADMIN } from "./helpers.ts";
+import { ADMIN, SUPERADMIN, TOTP_CODE } from "./helpers.ts";
+
+test("superadmin entra com o código do app autenticador; código errado mostra o erro", async ({
+  page,
+}) => {
+  await page.goto("/login");
+  await page.getByLabel("E-mail").fill(SUPERADMIN.email);
+  await page.getByLabel("Senha").fill(SUPERADMIN.password);
+  await page.getByRole("button", { name: "Entrar" }).click();
+
+  const code = page.getByLabel("Código de verificação");
+  await expect(code).toBeVisible();
+  await expect(
+    page.getByText(
+      "Abra o app autenticador do celular e digite o código de 6 dígitos do Nexo CRM.",
+    ),
+  ).toBeVisible();
+  await code.fill("000000");
+  await page.getByRole("button", { name: "Confirmar" }).click();
+  await expect(page.getByText("Código incorreto. Confira o app e tente de novo.")).toBeVisible();
+
+  await code.fill(TOTP_CODE);
+  await page.getByRole("button", { name: "Confirmar" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Organizações" })).toBeVisible();
+});
 
 const NAV = ["Painel", "Caixa", "Funil", "Contatos", "Agenda", "Relatórios", "Configurações"];
 

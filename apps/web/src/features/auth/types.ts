@@ -8,6 +8,8 @@ export interface MeUser {
   name: string;
   email: string;
   role: PlatformRole;
+  /** App autenticador confirmado (o superadmin precisa dele para usar o Nexo). */
+  twoFactorEnabled: boolean;
 }
 
 export interface MeOrganization {

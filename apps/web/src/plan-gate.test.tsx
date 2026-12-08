@@ -9,7 +9,13 @@ import { queryClient } from "./lib/query-client.ts";
 import { createAppRouter } from "./router.tsx";
 
 const me: Me = {
-  user: { id: "u1", name: "Admin", email: "admin@exemplo.com", role: "user" },
+  user: {
+    id: "u1",
+    name: "Admin",
+    email: "admin@exemplo.com",
+    role: "user",
+    twoFactorEnabled: false,
+  },
   organization: {
     id: "o1",
     name: "Clínica",

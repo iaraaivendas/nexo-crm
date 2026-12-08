@@ -19,6 +19,8 @@ export interface DbUser {
   email: string;
   password: string;
   role: PlatformRole;
+  /** App autenticador ligado (no mock, o código certo é sempre `123456`). */
+  twoFactorEnabled?: boolean;
 }
 export interface DbOrg {
   id: string;

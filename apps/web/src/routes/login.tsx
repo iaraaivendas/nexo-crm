@@ -1,11 +1,11 @@
 import { createFileRoute, Link, redirect, useNavigate, useRouter } from "@tanstack/react-router";
-import { type FormEvent, useRef, useState } from "react";
+import { type FormEvent, useState } from "react";
 import { AuthLayout } from "../components/auth-layout.tsx";
 import { Button } from "../components/ui/button.tsx";
 import { Input } from "../components/ui/input.tsx";
-import { meQuery, useSignIn } from "../features/auth/api.ts";
-import { isApiError } from "../lib/api.ts";
-import { cssMs } from "../lib/motion.ts";
+import { meQuery, useSignIn, useVerifyTwoFactor } from "../features/auth/api.ts";
+import { apiErrorCode, isApiError } from "../lib/api.ts";
+import { useShake } from "../lib/use-shake.ts";
 
 export const Route = createFileRoute("/login")({
   validateSearch: (s: Record<string, unknown>) => ({
@@ -18,43 +18,59 @@ export const Route = createFileRoute("/login")({
   component: LoginPage,
 });
 
-/** Erro do login com a tremida da 12-error-state-shake: borda, mensagem e o campo balança uma vez. */
-function useShake() {
-  const wrap = useRef<HTMLDivElement>(null);
-  const shakeTimer = useRef(0);
-  const show = () => {
-    const w = wrap.current;
-    if (!w) return;
-    const inputs = w.querySelectorAll<HTMLElement>(".t-input");
-    w.classList.add("is-error");
-    const total = cssMs("--shake-dur-a", 80) * 2 + cssMs("--shake-dur-b", 60) * 2;
-    for (const el of inputs) {
-      el.classList.add("is-error");
-      el.classList.remove("is-shaking");
-      void el.offsetWidth;
-      el.classList.add("is-shaking");
-    }
-    window.clearTimeout(shakeTimer.current);
-    shakeTimer.current = window.setTimeout(() => {
-      for (const el of inputs) el.classList.remove("is-shaking");
-    }, total + 20);
-  };
-  const clear = () => {
-    const w = wrap.current;
-    if (!w?.classList.contains("is-error")) return;
-    w.classList.remove("is-error");
-    for (const el of w.querySelectorAll(".t-input")) el.classList.remove("is-error");
-  };
-  return { wrap, show, clear };
-}
+const TOO_MANY = "Muitas tentativas. Espere um minuto e tente de novo.";
+const CODE_EXPIRED = "O tempo para digitar o código acabou. Entre de novo.";
 
+/** Login em dois passos: senha e, para quem ligou o app autenticador, o código. */
 function LoginPage() {
   const { redirect: to } = Route.useSearch();
   const navigate = useNavigate();
   const router = useRouter();
+  const [step, setStep] = useState<"password" | "code">("password");
+  const [notice, setNotice] = useState("");
+
+  const enter = () => {
+    // volta para onde a pessoa estava, só se for um caminho interno
+    if (to?.startsWith("/") && !to.startsWith("//") && !to.startsWith("/login"))
+      router.history.push(to);
+    else void navigate({ to: "/" });
+  };
+
+  if (step === "code") {
+    return (
+      <CodeStep
+        onSignedIn={enter}
+        onRestart={(message) => {
+          setNotice(message);
+          setStep("password");
+        }}
+      />
+    );
+  }
+  return (
+    <PasswordStep
+      notice={notice}
+      onSignedIn={enter}
+      onTwoFactor={() => {
+        setNotice("");
+        setStep("code");
+      }}
+    />
+  );
+}
+
+function PasswordStep({
+  notice,
+  onSignedIn,
+  onTwoFactor,
+}: {
+  notice: string;
+  onSignedIn: () => void;
+  onTwoFactor: () => void;
+}) {
   const signIn = useSignIn();
   const shake = useShake();
-  const [error, setError] = useState("");
+  const [error, setError] = useState(notice);
 
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -69,18 +85,16 @@ function LoginPage() {
     signIn.mutate(
       { email, password },
       {
-        onSuccess: () => {
-          // volta para onde a pessoa estava, só se for um caminho interno
-          if (to?.startsWith("/") && !to.startsWith("//") && !to.startsWith("/login"))
-            router.history.push(to);
-          else void navigate({ to: "/" });
+        onSuccess: (result) => {
+          if (result?.twoFactorRedirect) onTwoFactor();
+          else onSignedIn();
         },
         onError: (err) => {
           setError(
             isApiError(err) && (err.status === 401 || err.status === 400)
               ? "E-mail ou senha incorretos."
               : isApiError(err) && err.status === 429
-                ? "Muitas tentativas. Espere um minuto e tente de novo."
+                ? TOO_MANY
                 : "Não foi possível entrar agora. Tente de novo.",
           );
           shake.show();
@@ -135,6 +149,115 @@ function LoginPage() {
           >
             Esqueci minha senha
           </Link>
+        </div>
+      </form>
+    </AuthLayout>
+  );
+}
+
+const CODE_COPY = {
+  totp: {
+    label: "Código de verificação",
+    help: "Abra o app autenticador do celular e digite o código de 6 dígitos do Nexo CRM.",
+    wrong: "Código incorreto. Confira o app e tente de novo.",
+    switchTo: "Usar um código reserva",
+  },
+  backup: {
+    label: "Código reserva",
+    help: "Digite um dos códigos reserva que você guardou ao ativar. Cada um vale uma vez.",
+    wrong: "Código reserva incorreto. Confira e tente de novo.",
+    switchTo: "Usar o código do app",
+  },
+} as const;
+
+function CodeStep({
+  onSignedIn,
+  onRestart,
+}: {
+  onSignedIn: () => void;
+  onRestart: (message: string) => void;
+}) {
+  const verify = useVerifyTwoFactor();
+  const shake = useShake();
+  const [kind, setKind] = useState<"totp" | "backup">("totp");
+  const [error, setError] = useState("");
+  const copy = CODE_COPY[kind];
+
+  const onSubmit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const code = String(new FormData(e.currentTarget).get("code") ?? "").replace(/\s+/g, "");
+    if (!code) {
+      setError("Digite o código.");
+      shake.show();
+      return;
+    }
+    verify.mutate(
+      { code, kind },
+      {
+        onSuccess: onSignedIn,
+        onError: (err) => {
+          const reason = apiErrorCode(err);
+          // o pedido de código venceu ou foi descartado: só entrando de novo com a senha
+          if (reason === "INVALID_TWO_FACTOR_COOKIE") return onRestart(CODE_EXPIRED);
+          if (
+            reason === "TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE" ||
+            reason === "ACCOUNT_TEMPORARILY_LOCKED"
+          )
+            return onRestart(TOO_MANY);
+          setError(
+            isApiError(err) && err.status === 429
+              ? TOO_MANY
+              : isApiError(err) && (err.status === 401 || err.status === 400)
+                ? copy.wrong
+                : "Não foi possível confirmar agora. Tente de novo.",
+          );
+          shake.show();
+        },
+      },
+    );
+  };
+
+  return (
+    <AuthLayout title="Entrar">
+      <form className="form-stack" onSubmit={onSubmit} noValidate>
+        <div ref={shake.wrap} className="t-input-wrap form-stack">
+          <label className="field" htmlFor="code">
+            <span className="field-label">{copy.label}</span>
+            <Input
+              key={kind}
+              id="code"
+              name="code"
+              type="text"
+              autoComplete="one-time-code"
+              inputMode={kind === "totp" ? "numeric" : "text"}
+              className="t-input mono"
+              onInput={shake.clear}
+              aria-describedby="codigo-ajuda codigo-erro"
+              required
+            />
+          </label>
+          <p id="codigo-ajuda" className="muted">
+            {copy.help}
+          </p>
+          <p id="codigo-erro" className="t-error-msg" role="alert" aria-live="assertive">
+            {error}
+          </p>
+        </div>
+        <Button type="submit" variant="primary" className="btn--block" disabled={verify.isPending}>
+          {verify.isPending ? "Confirmando…" : "Confirmar"}
+        </Button>
+        <div className="auth-foot">
+          <button
+            type="button"
+            className="link"
+            onClick={() => {
+              setError("");
+              shake.clear();
+              setKind(kind === "totp" ? "backup" : "totp");
+            }}
+          >
+            {copy.switchTo}
+          </button>
         </div>
       </form>
     </AuthLayout>

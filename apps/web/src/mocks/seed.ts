@@ -24,6 +24,13 @@ export const DAY = 24 * HOUR;
 /** America/Sao_Paulo não tem horário de verão desde 2019: UTC−3 fixo. */
 export const TZ_OFFSET = 3 * HOUR;
 export const MOCK_PASSWORD = "nexo1234";
+/** Código do app autenticador aceito pelo mock. */
+export const MOCK_TOTP_CODE = "123456";
+/** Códigos reserva que o mock entrega ao ativar e aceita no login (cada um uma vez). */
+export const MOCK_BACKUP_CODES = Array.from(
+  { length: 10 },
+  (_, i) => `NEXO${i}-${10007 + i * 7919}`,
+);
 
 export const ORG_ID = "org_aurora";
 export const ME_ID = "u_rafael";
@@ -343,6 +350,7 @@ export function createDb(now: number, plan: Plan, connection: "connected" | "dis
         email: "matheus@exemplo.com",
         password: MOCK_PASSWORD,
         role: "superadmin",
+        twoFactorEnabled: true,
       },
       {
         id: "u_lara",

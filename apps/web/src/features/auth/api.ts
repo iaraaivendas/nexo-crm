@@ -33,15 +33,51 @@ export function useSession() {
   return { ...data, isAdmin, isSuperadmin: data.user.role === "superadmin" };
 }
 
+/** Resposta do login: `twoFactorRedirect` quando falta o código do app (ainda sem sessão). */
+export interface SignInResult {
+  twoFactorRedirect?: boolean;
+}
+
 export function useSignIn() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: { email: string; password: string }) =>
-      apiFetch("/api/auth/sign-in/email", { method: "POST", json: input }),
+      apiFetch<SignInResult | null>("/api/auth/sign-in/email", { method: "POST", json: input }),
+    onSuccess: async (data) => {
+      // com o segundo fator pendente ainda não há sessão: o `me` só recarrega depois do código
+      if (data?.twoFactorRedirect) return;
+      qc.removeQueries();
+      await qc.fetchQuery(meQuery);
+    },
+  });
+}
+
+/** Confirma o código do app (`totp`) ou um código reserva (`backup`), no login ou no cadastro. */
+export function useVerifyTwoFactor() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ code, kind }: { code: string; kind: "totp" | "backup" }) =>
+      apiFetch(
+        kind === "totp"
+          ? "/api/auth/two-factor/verify-totp"
+          : "/api/auth/two-factor/verify-backup-code",
+        { method: "POST", json: { code } },
+      ),
     onSuccess: async () => {
       qc.removeQueries();
       await qc.fetchQuery(meQuery);
     },
+  });
+}
+
+/** Começa o cadastro do app autenticador: confere a senha e devolve o QR e os códigos reserva. */
+export function useEnableTwoFactor() {
+  return useMutation({
+    mutationFn: (password: string) =>
+      apiFetch<{ totpURI: string; backupCodes: string[] }>("/api/auth/two-factor/enable", {
+        method: "POST",
+        json: { password },
+      }),
   });
 }
 

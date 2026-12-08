@@ -5981,6 +5981,25 @@ button.mev {
   user-select: all;
 }
 
+/* Verificação em duas etapas (ativar o app autenticador) */
+.tfa-step {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.tfa-codes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 16px;
+  margin: 0;
+  padding: 12px;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--paper-2);
+  font-size: 13px;
+}
+
 /* Saúde */
 .evrow {
   display: flex;

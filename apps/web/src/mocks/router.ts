@@ -18,7 +18,7 @@ import { computeDashboard } from "./dashboard.ts";
 import type { Db, DbMessage, DbOrg, DbPipeline, DbTimeline, DbUser } from "./db-types.ts";
 import { fakeQr } from "./media.ts";
 import { startSimulation } from "./realtime.ts";
-import { DAY, localWeekday, MIN, TZ_OFFSET } from "./seed.ts";
+import { DAY, localWeekday, MIN, MOCK_BACKUP_CODES, MOCK_TOTP_CODE, TZ_OFFSET } from "./seed.ts";
 import {
   activeOrgId,
   getDb,
@@ -110,7 +110,8 @@ function currentUser(db: Db): DbUser | null {
 
 function currentOrg(db: Db, user: DbUser): { org: DbOrg; role: MemberRole } | null {
   if (user.role === "superadmin") {
-    const org = db.orgs.find((o) => o.id === activeOrgId());
+    // como na API: sem o app autenticador, o superadmin não entra em organização
+    const org = user.twoFactorEnabled ? db.orgs.find((o) => o.id === activeOrgId()) : undefined;
     return org ? { org, role: "admin" } : null;
   }
   const m = db.members.find((x) => x.userId === user.id && x.active);
@@ -119,6 +120,10 @@ function currentOrg(db: Db, user: DbUser): { org: DbOrg; role: MemberRole } | nu
 }
 
 /* ── Auth (Better Auth) ───────────────────────────────────────────────── */
+
+/** Quem acertou a senha e falta o código (no Better Auth, um cookie de 10 minutos). */
+let pendingTwoFactorUserId: string | null = null;
+const usedBackupCodes = new Set<string>();
 
 on("POST", "/api/auth/sign-in/email", "none", ({ db, body }) => {
   const email = str(body.email)?.trim().toLowerCase();
@@ -131,12 +136,63 @@ on("POST", "/api/auth/sign-in/email", "none", ({ db, body }) => {
   ) {
     return fail(401, { code: "INVALID_EMAIL_OR_PASSWORD", message: "Invalid email or password" });
   }
+  if (user.twoFactorEnabled) {
+    // como no Better Auth: sem sessão até o código do app
+    setSession(null);
+    pendingTwoFactorUserId = user.id;
+    return ok({ twoFactorRedirect: true, twoFactorMethods: ["totp"] });
+  }
   setSession(user.id);
   return ok({
     redirect: false,
     token: "mock",
     user: { id: user.id, name: user.name, email: user.email },
   });
+});
+
+/* ── Segundo fator (app autenticador) ─────────────────────────────────── */
+
+/** Usuário do passo do código: o da sessão (cadastro) ou o do login pendente. */
+function twoFactorUser(db: Db): DbUser | null {
+  return currentUser(db) ?? db.users.find((u) => u.id === pendingTwoFactorUserId) ?? null;
+}
+
+function finishTwoFactor(user: DbUser) {
+  user.twoFactorEnabled = true;
+  pendingTwoFactorUserId = null;
+  setSession(user.id);
+  return ok({ token: "mock", user: { id: user.id, name: user.name, email: user.email } });
+}
+
+const noTwoFactorChallenge = () =>
+  fail(401, { code: "INVALID_TWO_FACTOR_COOKIE", message: "Invalid two factor cookie" });
+
+on("POST", "/api/auth/two-factor/enable", "user", ({ user, body }) => {
+  if (user.password !== body.password)
+    return fail(400, { code: "INVALID_PASSWORD", message: "Invalid password" });
+  return ok({
+    method: "totp",
+    totpURI: `otpauth://totp/Nexo%20CRM:${encodeURIComponent(user.email)}?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=Nexo%20CRM&digits=6&period=30`,
+    backupCodes: MOCK_BACKUP_CODES,
+  });
+});
+
+on("POST", "/api/auth/two-factor/verify-totp", "none", ({ db, body }) => {
+  const user = twoFactorUser(db);
+  if (!user) return noTwoFactorChallenge();
+  if (body.code !== MOCK_TOTP_CODE)
+    return fail(401, { code: "INVALID_CODE", message: "Invalid code" });
+  return finishTwoFactor(user);
+});
+
+on("POST", "/api/auth/two-factor/verify-backup-code", "none", ({ db, body }) => {
+  const user = twoFactorUser(db);
+  if (!user) return noTwoFactorChallenge();
+  const code = str(body.code) ?? "";
+  if (!MOCK_BACKUP_CODES.includes(code) || usedBackupCodes.has(code))
+    return fail(401, { code: "INVALID_BACKUP_CODE", message: "Invalid backup code" });
+  usedBackupCodes.add(code);
+  return finishTwoFactor(user);
 });
 
 on("POST", "/api/auth/sign-up/email", "none", ({ db, body }) => {
@@ -217,7 +273,13 @@ on("POST", "/api/auth/organization/accept-invitation", "user", ({ db, body, user
 on("GET", "/api/me", "user", ({ db, user }) => {
   const ctx = currentOrg(db, user);
   return ok({
-    user: { id: user.id, name: user.name, email: user.email, role: user.role },
+    user: {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      twoFactorEnabled: user.twoFactorEnabled === true,
+    },
     organization: ctx
       ? {
           id: ctx.org.id,
@@ -1581,6 +1643,8 @@ export async function mockFetch(path: string, init: RequestInit = {}): Promise<R
     }
     if (auth === "superadmin" && user?.role !== "superadmin")
       return json(403, { error: "forbidden" });
+    if (auth === "superadmin" && !user?.twoFactorEnabled)
+      return json(403, { error: "two_factor_required" });
     try {
       const res = handler({
         db,

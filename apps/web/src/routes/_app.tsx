@@ -8,6 +8,10 @@ export const Route = createFileRoute("/_app")({
   beforeLoad: async ({ context, location }) => {
     const me = await context.queryClient.ensureQueryData(meQuery);
     if (!me) throw redirect({ to: "/login", search: { redirect: location.href } });
+    // superadmin só usa o Nexo depois de ligar o app autenticador
+    if (me.user.role === "superadmin" && !me.user.twoFactorEnabled) {
+      throw redirect({ to: "/ativar-verificacao" });
+    }
     const inSuperadmin = location.pathname.startsWith("/superadmin");
     if (me.user.role === "superadmin" && !me.organization && !inSuperadmin) {
       throw redirect({ to: "/superadmin/organizacoes" });

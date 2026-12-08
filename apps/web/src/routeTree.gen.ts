@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as AppRouteImport } from './routes/_app'
+import { Route as AtivarVerificacaoRouteImport } from './routes/ativar-verificacao'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as RecuperarSenhaRouteImport } from './routes/recuperar-senha'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
@@ -37,6 +38,11 @@ import { Route as AppSuperadminOrganizacoesIdRouteImport } from './routes/_app/s
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AtivarVerificacaoRoute = AtivarVerificacaoRouteImport.update({
+  id: '/ativar-verificacao',
+  path: '/ativar-verificacao',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -167,6 +173,7 @@ const AppSuperadminOrganizacoesIdRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
+  '/ativar-verificacao': typeof AtivarVerificacaoRoute
   '/login': typeof LoginRoute
   '/recuperar-senha': typeof RecuperarSenhaRoute
   '/agenda': typeof AppAgendaRoute
@@ -192,6 +199,7 @@ export interface FileRoutesByFullPath {
   '/superadmin/organizacoes/': typeof AppSuperadminOrganizacoesIndexRoute
 }
 export interface FileRoutesByTo {
+  '/ativar-verificacao': typeof AtivarVerificacaoRoute
   '/login': typeof LoginRoute
   '/recuperar-senha': typeof RecuperarSenhaRoute
   '/agenda': typeof AppAgendaRoute
@@ -218,6 +226,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_app': typeof AppRouteWithChildren
+  '/ativar-verificacao': typeof AtivarVerificacaoRoute
   '/login': typeof LoginRoute
   '/recuperar-senha': typeof RecuperarSenhaRoute
   '/_app/agenda': typeof AppAgendaRoute
@@ -247,6 +256,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/ativar-verificacao'
     | '/login'
     | '/recuperar-senha'
     | '/agenda'
@@ -272,6 +282,7 @@ export interface FileRouteTypes {
     | '/superadmin/organizacoes/'
   fileRoutesByTo: FileRoutesByTo
   to:
+    | '/ativar-verificacao'
     | '/login'
     | '/recuperar-senha'
     | '/agenda'
@@ -297,6 +308,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/_app'
+    | '/ativar-verificacao'
     | '/login'
     | '/recuperar-senha'
     | '/_app/agenda'
@@ -325,6 +337,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
+  AtivarVerificacaoRoute: typeof AtivarVerificacaoRoute
   LoginRoute: typeof LoginRoute
   RecuperarSenhaRoute: typeof RecuperarSenhaRoute
   ConviteTokenRoute: typeof ConviteTokenRoute
@@ -337,6 +350,13 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof AppRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ativar-verificacao': {
+      id: '/ativar-verificacao'
+      path: '/ativar-verificacao'
+      fullPath: '/ativar-verificacao'
+      preLoaderRoute: typeof AtivarVerificacaoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -581,6 +601,7 @@ const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
+  AtivarVerificacaoRoute: AtivarVerificacaoRoute,
   LoginRoute: LoginRoute,
   RecuperarSenhaRoute: RecuperarSenhaRoute,
   ConviteTokenRoute: ConviteTokenRoute,
