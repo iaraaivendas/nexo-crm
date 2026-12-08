@@ -9,6 +9,14 @@
 
 Ninguém alterou código e nenhum teste foi rodado. Os caminhos são relativos à raiz do repositório.
 
+> **Atualização de 08/12/2026: onda 1 de segurança resolvida** (plano `docs/superpowers/plans/2026-12-08-seguranca-urgente.md`).
+> - Item 1, queda sem login: resolvido (`6fb319a`, `1159625`).
+> - Item 2, superadmin sem segundo fator: resolvido (`4c03261`, `1c8b7d7`, `d694db9`).
+> - Item 8, API de agentes: limite de taxa, valores simples em `campos` e só o evento validado gravado (`616def4`). Falta a cota diária, o índice por `event_id` e o `<=` da Ana.
+> - Item 9, segredos, log e backup: resolvido (`20d8123`, `2d91115`, `8ad582f`).
+> - Item 10, bloqueio de moldura no navegador: resolvido (`1159625`). O segredo do webhook por conexão fica para a onda 2.
+> - Fora do top 10, também resolvidos: papel de membro desconhecido não vira admin (`9281dd0`) e limite do plano sob trava em pedidos simultâneos (`5ad90aa`).
+
 ## 1. Notas
 
 | Área | Nota | Por quê |
@@ -47,11 +55,11 @@ Ninguém alterou código e nenhum teste foi rodado. Os caminhos são relativos �
 
 ## 3. Top 10 problemas (do mais grave ao menos)
 
-1. **[ALTO] Qualquer pessoa, sem login, derruba o Nexo para todos os clientes.**
+1. **[ALTO] Qualquer pessoa, sem login, derruba o Nexo para todos os clientes.** ✅ Resolvido em `6fb319a` e `1159625`.
    - **Onde:** `apps/api/src/routes/webhooks/evolution.ts:29` e `:33`, `apps/api/src/app.ts:76`, `infra/caddy/Caddyfile`.
    - **Problema:** o webhook aceita corpo de 64 MB e o lê e converte antes de conferir o segredo, e o Caddy não limita o tamanho. Algumas dezenas de envios grandes estouram a memória da API.
    - **Correção:** conferir o segredo antes de ler o corpo (hook `onRequest`) e limitar o corpo no Caddy.
-2. **[ALTO] Superadmin entra só com senha, sem segundo fator, com sessão de 30 dias.**
+2. **[ALTO] Superadmin entra só com senha, sem segundo fator, com sessão de 30 dias.** ✅ Resolvido em `4c03261`, `1c8b7d7` e `d694db9`: app autenticador obrigatório, 10 códigos reserva, sessão de 12 h e auditoria das escritas dentro da organização.
    - **Onde:** `apps/api/src/auth.ts:56`, `apps/api/src/routes/superadmin/organizations.ts:137-153`.
    - **Problema:** com a senha vazada, o atacante "entra como" qualquer organização e lê pacientes, conversas e agenda de todas. A auditoria registra só a entrada.
    - **Correção:** segundo fator obrigatório (plugin `twoFactor` do Better Auth), sessão curta para o superadmin e auditoria das ações feitas dentro da organização.
@@ -76,12 +84,12 @@ Ninguém alterou código e nenhum teste foi rodado. Os caminhos são relativos �
    - **Onde:** `apps/api/src/routes/org/deals.ts:24` e `:122-130`, `apps/web/src/routes/_app/funil.tsx:171-182`.
    - **Problema:** cards fechados nunca saem do quadro, então o teto chega em semanas.
    - **Correção (decidida):** cada coluna carrega aos poucos, com o total real no topo.
-8. **[MÉDIO] API de agentes sem limite de taxa nem cota, grava o corpo bruto e aceita objetos em `campos`.**
+8. **[MÉDIO] API de agentes sem limite de taxa nem cota, grava o corpo bruto e aceita objetos em `campos`.** ◐ Em parte, em `616def4`: 120 eventos/min por agente, valores simples em `campos` e só o evento validado gravado. Falta a cota diária e o índice.
    - **Onde:** `apps/api/src/routes/v1/agent-leads.ts:55`, `:63-81` e `:112-123`, `packages/shared/src/agent-api.ts:45`, `apps/worker/src/agent/apply-lead-event.ts:53-69` (busca por `event_id` sem índice).
    - **Problema:** com a chave vazada, milhares de eventos por minuto enchem a fila compartilhada por todos os clientes. Um objeto em `campos` quebra o painel do card.
    - **Correção:** limite por chave (por exemplo 60/min) e cota diária, só valores simples em `campos`, gravar só o evento validado e criar o índice.
    - **Relacionado:** evento da Ana com `atualizado_em` igual ao anterior é descartado em silêncio (`apply-lead-event.ts:145`, trocar `<=` por `<`). Um handoff pode se perder e travar a conversa em "Ana está atendendo".
-9. **[MÉDIO] Segredos, logs e backup expostos demais.**
+9. **[MÉDIO] Segredos, logs e backup expostos demais.** ✅ Resolvido: log e `RESEND_API_KEY` em `20d8123`; dump cifrado com `age` em `2d91115`; variáveis por serviço, papel `nexo_backup` só de leitura e bucket próprio em `8ad582f`.
    - **Onde:** `docker-compose.prod.yml:17` e `:101`, `infra/backup/backup.sh:21` e `:28`, `apps/api/src/logger.ts:4` e `:25`, `apps/api/src/lib/mail.ts:18-20`.
    - **Problemas:**
      - O `.env` inteiro, inclusive a senha do superusuário do Postgres, vai para api, worker e backup.
@@ -92,7 +100,7 @@ Ninguém alterou código e nenhum teste foi rodado. Os caminhos são relativos �
      - dump cifrado num bucket separado, com token só de escrita;
      - apagar esses caminhos do log;
      - exigir `RESEND_API_KEY` em produção.
-10. **[MÉDIO] Mensagem falsa pode ser injetada pelo webhook, e falta proteção básica no navegador.**
+10. **[MÉDIO] Mensagem falsa pode ser injetada pelo webhook, e falta proteção básica no navegador.** ◐ Em parte: `frame-ancestors 'none'`, `X-Frame-Options` e `Permissions-Policy` no Caddy em `1159625`. O segredo por conexão e a CSP completa ficam para a onda 2.
     - **Onde:** `apps/api/src/routes/webhooks/evolution.ts:60`, `apps/api/src/routes/superadmin/connections.ts:101`, `infra/caddy/Caddyfile:6-11`.
     - **Problema no webhook:** o segredo é um só para todos os clientes e a apikey da instância é opcional. Quem obtiver o segredo forja mensagens na caixa de qualquer clínica.
     - **Problema no navegador:** sem CSP e sem bloqueio de iframe, outro site consegue enganar o admin a clicar em ações dentro do Nexo (clickjacking).
@@ -131,20 +139,22 @@ Ninguém alterou código e nenhum teste foi rodado. Os caminhos são relativos �
 
 ### Onda 1: urgente (antes do go-live de 10/12)
 
-1. Webhook: conferir o segredo antes de ler o corpo e limitar o corpo no Caddy (item 1).
-2. Segundo fator obrigatório e sessão curta para o superadmin (item 2).
+1. ✅ Webhook: conferir o segredo antes de ler o corpo e limitar o corpo no Caddy (item 1).
+2. ✅ Segundo fator obrigatório e sessão curta para o superadmin (item 2).
 3. Card automático único por corrida (item 3) e contato @lid unificado (item 4).
 4. Eco de documento e limite de tempo do envio de mídia (item 5).
-5. Evento da Ana com o mesmo `atualizado_em` (`<=` para `<`). Limite de taxa e valores simples em `campos` na API de agentes (item 8).
-6. CSP e bloqueio de iframe no Caddy, e variáveis separadas por serviço (itens 9 e 10). Isso é mais fácil antes da primeira subida.
-7. Tokens fora do log e `RESEND_API_KEY` obrigatório em produção.
+5. Evento da Ana com o mesmo `atualizado_em` (`<=` para `<`). ✅ Limite de taxa e valores simples em `campos` na API de agentes (item 8).
+6. ✅ Bloqueio de iframe no Caddy e variáveis separadas por serviço (itens 9 e 10). A CSP completa foi para a onda 2.
+7. ✅ Tokens fora do log e `RESEND_API_KEY` obrigatório em produção.
 
 ### Onda 2: importante (este mês)
 
 - Tempo real com vazão controlada e limites de tempo no banco (item 6).
 - Funil paginado por coluna (item 7).
 - Segredo do webhook por conexão e apikey obrigatória.
-- Backup cifrado em bucket separado.
+- ✅ Backup cifrado em bucket separado (adiantado para a onda 1).
+- CSP completa, primeiro em modo só-relatório.
+- Segundo fator para quem não é superadmin.
 - Filtro de organização explícito nas consultas mais usadas.
 - Fila de envio por conversa.
 - Trava no card entre API e worker.
