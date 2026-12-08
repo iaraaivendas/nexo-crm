@@ -22,6 +22,7 @@ export async function requireOrg(request: FastifyRequest, reply: FastifyReply) {
   if (!ctx) return reply.code(403).send({ error: "no_organization" });
   request.org = ctx.org;
   request.membership = { role: ctx.role };
+  await auditSuperadminWrite(request);
 }
 
 /** preHandler: exige o papel `admin` na organização (superadmin sempre passa). */
@@ -35,26 +36,22 @@ export function requireRole(role: "admin") {
 const READ_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
 /**
- * onResponse: toda escrita que deu certo feita pelo superadmin dentro de uma organização
- * entra na auditoria. Uma falha aqui vai só para o log; a resposta já saiu.
+ * Toda escrita do superadmin dentro de uma organização entra na auditoria antes do handler:
+ * o registro não depende da resposta sair (conexão caída, erro, recusa). Se a gravação
+ * falhar, o erro sobe e a escrita não acontece sem rastro.
  */
-export async function auditSuperadminWrite(request: FastifyRequest, reply: FastifyReply) {
-  if (request.user?.role !== "superadmin" || !request.org) return;
-  if (READ_METHODS.has(request.method) || reply.statusCode >= 400) return;
-  try {
-    await audit(request.server.db, {
-      actorUserId: request.user.id,
-      action: "superadmin_write",
-      organizationId: request.org.id,
-      data: {
-        method: request.method,
-        route: request.routeOptions.url ?? null,
-        status: reply.statusCode,
-      },
-    });
-  } catch (err) {
-    request.log.error({ err }, "falha ao gravar a auditoria da escrita do superadmin");
-  }
+async function auditSuperadminWrite(request: FastifyRequest) {
+  if (request.user?.role !== "superadmin" || READ_METHODS.has(request.method)) return;
+  await audit(request.server.db, {
+    actorUserId: request.user.id,
+    action: "superadmin_write",
+    organizationId: request.org.id,
+    data: {
+      method: request.method,
+      route: request.routeOptions.url ?? null,
+      params: request.params ?? {},
+    },
+  });
 }
 
 /** Transação com RLS da organização da requisição. */

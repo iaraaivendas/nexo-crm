@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { base32 } from "@better-auth/utils/base32";
 import { createOTP } from "@better-auth/utils/otp";
 import * as schema from "@nexo/db";
@@ -271,7 +272,7 @@ describe("superadmin › segundo fator", () => {
       expect(rows).toHaveLength(1);
       expect(rows[0]).toMatchObject({
         organizationId: org.id,
-        data: { method: "POST", route: "/api/org/pipelines", status: 201 },
+        data: { method: "POST", route: "/api/org/pipelines", params: {} },
       });
     });
 
@@ -282,6 +283,31 @@ describe("superadmin › segundo fator", () => {
     // tempo para um gancho de resposta gravar, se fosse gravar
     await new Promise((resolve) => setTimeout(resolve, 300));
     expect(await writes()).toHaveLength(1);
+  });
+
+  it("auditoria do superadmin vem antes da escrita: vale mesmo sem resposta de sucesso (aqui, 404), com o id do registro", async () => {
+    const org = await seedOrganization(ctx.db);
+    const cookie = await superadminSession(ctx);
+    expect(
+      (await post(`/api/superadmin/organizations/${org.id}/enter`, cookie, {})).statusCode,
+    ).toBe(200);
+    const id = randomUUID();
+    const res = await ctx.app.inject({
+      method: "PATCH",
+      url: `/api/org/contacts/${id}`,
+      headers: { cookie, origin: testConfig.baseUrl },
+      payload: { name: "Outro nome" },
+    });
+    expect(res.statusCode).toBe(404);
+    const rows = await ctx.db
+      .select()
+      .from(schema.auditLog)
+      .where(eq(schema.auditLog.action, "superadmin_write"));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      organizationId: org.id,
+      data: { method: "PATCH", route: "/api/org/contacts/:id", params: { id } },
+    });
   });
 
   it("two-factor/disable não existe para o navegador (404)", async () => {
