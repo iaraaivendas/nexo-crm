@@ -24,7 +24,9 @@ describe("infra/caddy/Caddyfile", () => {
   it("bloqueia moldura de outro site e recursos que o Nexo não usa", () => {
     expect(caddyfile).toContain('X-Frame-Options "DENY"');
     expect(caddyfile).toContain(`Content-Security-Policy "frame-ancestors 'none'"`);
-    expect(caddyfile).toContain('Permissions-Policy "camera=(), geolocation=(), payment=(), usb=()"');
+    expect(caddyfile).toContain(
+      'Permissions-Policy "camera=(), geolocation=(), payment=(), usb=()"',
+    );
   });
 
   it("webhook aceita até 70 MB (mídia em base64) e vai para a API", () => {
