@@ -1,8 +1,19 @@
 import type { IncomingHttpHeaders } from "node:http";
 
-/** `/webhooks/evolution/<segredo>` → `/webhooks/evolution/***`: o segredo não vai para o log. */
+/** Segmentos de caminho que são segredo ou token: o valor vira `***` no log. */
+const SECRET_SEGMENTS =
+  /^(\/webhooks\/evolution\/|\/api\/auth\/reset-password\/|\/api\/invitations\/)[^/?#]+/;
+
+/**
+ * URL como vai para o log: segredo do webhook, token de redefinição de senha e id de convite
+ * viram `***`, e a query string inteira vira `?***` (traz token, código do Google e busca por
+ * nome de paciente).
+ */
 export function redactUrl(url: string | undefined): string | undefined {
-  return url?.replace(/^(\/webhooks\/evolution\/)[^/?#]+/, "$1***");
+  if (url === undefined) return undefined;
+  const q = url.indexOf("?");
+  const path = q < 0 ? url : url.slice(0, q);
+  return path.replace(SECRET_SEGMENTS, "$1***") + (q < 0 ? "" : "?***");
 }
 
 interface LoggedRequest {

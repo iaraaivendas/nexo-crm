@@ -44,9 +44,10 @@ export function loadConfig(): AppConfig {
       "BETTER_AUTH_SECRET",
       isProduction ? undefined : "dev-secret-nao-use-em-producao-0123456789",
     ),
-    superadminEmail: process.env.SUPERADMIN_EMAIL?.toLowerCase() ?? null,
-    resendApiKey: process.env.RESEND_API_KEY ?? null,
-    mailFrom: process.env.MAIL_FROM ?? "Nexo CRM <nao-responda@iaraautomacoes.com.br>",
+    superadminEmail: process.env.SUPERADMIN_EMAIL?.toLowerCase() || null,
+    // Em produção o e-mail é obrigatório: sem ele, convite e senha nova iriam inteiros para o log.
+    resendApiKey: isProduction ? required("RESEND_API_KEY") : process.env.RESEND_API_KEY || null,
+    mailFrom: process.env.MAIL_FROM || "Nexo CRM <nao-responda@iaraautomacoes.com.br>",
     trustedOrigins: [baseUrl],
     isProduction,
     encryptionKey: required("APP_ENCRYPTION_KEY", isProduction ? undefined : DEV_ENCRYPTION_KEY),
