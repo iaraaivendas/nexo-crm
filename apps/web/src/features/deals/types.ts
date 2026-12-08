@@ -65,5 +65,6 @@ export interface DealPatch {
   value?: number | null;
   assignedTo?: string | null;
   tags?: string[];
-  fields?: DealFields;
+  /** junta com os campos atuais; `null` limpa a chave */
+  fields?: Record<string, unknown>;
 }

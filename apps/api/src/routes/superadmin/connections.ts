@@ -1,6 +1,13 @@
 import * as schema from "@nexo/db";
 import { WEBHOOK_EVENTS } from "@nexo/evolution";
-import { allows, type Plan, type PlanLimits, requiredPlanFor, resolveLimits } from "@nexo/shared";
+import {
+  allows,
+  INSTANCE_NAME_PATTERN,
+  type Plan,
+  type PlanLimits,
+  requiredPlanFor,
+  resolveLimits,
+} from "@nexo/shared";
 import { count, eq } from "drizzle-orm";
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
@@ -14,7 +21,7 @@ const body = z.object({
   instanceName: z
     .string()
     .trim()
-    .regex(/^[a-zA-Z0-9_-]{2,64}$/, "use letras, números, _ ou -"),
+    .regex(INSTANCE_NAME_PATTERN, "Use de 2 a 64 letras, números, _ ou -"),
   mode: z.enum(["link", "create"]),
 });
 const idParams = z.object({ id: z.string().min(1) });

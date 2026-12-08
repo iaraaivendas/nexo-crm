@@ -52,6 +52,11 @@ describe("isPlanLimitError", () => {
     expect(isPlanLimitError(e)).toBe(true);
   });
 
+  it("aceita requiredPlan nulo (nenhum plano comporta)", () => {
+    const e = new ApiError(403, { error: "plan_limit", limit: "users", requiredPlan: null });
+    expect(isPlanLimitError(e)).toBe(true);
+  });
+
   it("recusa outros erros", () => {
     expect(isPlanLimitError(new ApiError(403, { error: "forbidden" }))).toBe(false);
     expect(

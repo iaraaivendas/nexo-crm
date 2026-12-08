@@ -5,6 +5,7 @@ import { useLocations } from "../features/agenda/api.ts";
 import type { ContactDetail } from "../features/contacts/types.ts";
 import type { Handoff } from "../features/conversations/types.ts";
 import { useCreateDeal, useDeal, useUpdateDeal } from "../features/deals/api.ts";
+import { fieldPatch } from "../features/deals/fields.ts";
 import type { Deal, DealFields, Temperature } from "../features/deals/types.ts";
 import { useMembers } from "../features/members/api.ts";
 import { usePipelines } from "../features/pipelines/api.ts";
@@ -197,8 +198,7 @@ function DealEditor({
       },
     );
   };
-  const saveField = (key: keyof DealFields, value: string) =>
-    save({ fields: { ...deal.fields, [key]: value || undefined } });
+  const saveField = (key: keyof DealFields & string, value: string) => save(fieldPatch(key, value));
   const handoff = convHandoff ?? deal.handoff;
   const preReserva = deal.fields.pre_reserva ?? contact.ai?.preReserva ?? null;
 

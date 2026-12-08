@@ -206,10 +206,10 @@ function PainelContent({
               text="Todas as conversas passadas pela Ana já têm resposta."
             />
           )}
-          {data.awaitingHumanList.length > 6 ? (
+          {(c.awaitingHuman.value ?? 0) > 6 ? (
             <WidgetFoot>
               <Link to="/caixa" search={{ filter: "aguardando" }} className="link link--sm">
-                Ver todas as {formatInt(data.awaitingHumanList.length)} na caixa
+                Ver todas as {formatInt(c.awaitingHuman.value ?? 0)} na caixa
               </Link>
             </WidgetFoot>
           ) : null}

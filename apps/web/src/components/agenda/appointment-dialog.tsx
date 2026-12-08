@@ -12,13 +12,17 @@ import type {
 import { useContact } from "../../features/contacts/api.ts";
 import { useDeal } from "../../features/deals/api.ts";
 import { useMembers } from "../../features/members/api.ts";
-import { ApiError, apiErrorCode, validationIssues } from "../../lib/api.ts";
+import { ApiError, apiErrorCode } from "../../lib/api.ts";
 import { addDays, type DayKey, isDayKey, todayKey, zonedIso } from "../../lib/dates.ts";
 import { dayKey, firstName, formatPhone, formatTime, zonedParts } from "../../lib/format.ts";
 import { cn } from "../../lib/utils.ts";
 import { Avatar } from "../avatar.tsx";
 import { ContactPicker } from "../contact-picker.tsx";
-import { errorMessage } from "../states.tsx";
+import { formErrors } from "../states.tsx";
+
+/** Campos com erro próprio no formulário; os demais aparecem como erro geral. */
+const SHOWN_ERRORS = ["contactId", "startsAt", "professionalId", "locationId", "subject"] as const;
+
 import { Button } from "../ui/button.tsx";
 import { Dialog, DialogContent, DialogFooter } from "../ui/dialog.tsx";
 import { Input, Select, Textarea } from "../ui/input.tsx";
@@ -118,7 +122,9 @@ function AppointmentForm({
   );
   const [picking, setPicking] = useState(!contactId);
   const contact = useContact(editing ? null : contactId);
-  const deal = useDeal(editing ? null : (draft.dealId ?? contact.data?.deal?.id));
+  // o card do rascunho só vale para o contato do rascunho; trocar de contato usa o card dele
+  const draftDealId = contactId === draft.contactId ? draft.dealId : undefined;
+  const deal = useDeal(editing ? null : (draftDealId ?? contact.data?.deal?.id));
 
   // sugestões do card e do pedido da Ana (só valem enquanto a pessoa não mexe no campo)
   const pre = editing
@@ -188,7 +194,7 @@ function AppointmentForm({
 
     const full: AppointmentInput = {
       contactId,
-      dealId: draft.dealId ?? contact.data?.deal?.id ?? null,
+      dealId: draftDealId ?? contact.data?.deal?.id ?? null,
       professionalId,
       locationId: locV,
       startsAt: zonedIso(dateV, timeV),
@@ -225,8 +231,7 @@ function AppointmentForm({
           setOutside(Array.isArray(body.openingHours) ? body.openingHours : []);
           return;
         }
-        const issues = validationIssues(err);
-        setErrors(Object.keys(issues).length ? issues : { form: errorMessage(err) });
+        setErrors(formErrors(err, SHOWN_ERRORS));
       },
     });
   };

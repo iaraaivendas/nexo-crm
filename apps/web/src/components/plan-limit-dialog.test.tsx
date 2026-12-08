@@ -19,3 +19,13 @@ describe("PlanLimitDialog", () => {
     expect(screen.queryByText(/R\$/)).not.toBeInTheDocument();
   });
 });
+
+describe("PlanLimitDialog sem plano maior", () => {
+  it("quando nenhum plano libera, diz para falar com o suporte", async () => {
+    render(<PlanLimitDialog open onOpenChange={() => {}} limit="users" requiredPlan={null} />);
+    expect(await screen.findByText("Limite do plano atingido")).toBeInTheDocument();
+    expect(
+      screen.getByText("Peça ao responsável pela sua conta para falar com o suporte do Nexo."),
+    ).toBeInTheDocument();
+  });
+});

@@ -135,9 +135,9 @@ export function AppShell({
   /** a tela ocupa exatamente a altura da janela e rola por dentro (caixa, funil) */
   fullHeight?: boolean;
 }) {
-  useRealtimeInvalidation();
-  const unread = useUnreadAlerts();
   const session = useSession();
+  useRealtimeInvalidation(session.organization?.id ?? null);
+  const unread = useUnreadAlerts();
   const signOut = useSignOutAndLeave();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const isActive = (item: NavItem) =>

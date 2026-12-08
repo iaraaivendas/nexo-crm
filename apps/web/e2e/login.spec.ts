@@ -28,3 +28,12 @@ test("senha errada mostra o erro", async ({ page }) => {
   await page.getByRole("button", { name: "Entrar" }).click();
   await expect(page.getByText("E-mail ou senha incorretos.")).toBeVisible();
 });
+
+test("link de nova senha vencido volta ao pedido de link com aviso", async ({ page }) => {
+  await page.goto("/recuperar-senha?error=INVALID_TOKEN");
+  await expect(page.getByRole("heading", { level: 1, name: "Recuperar senha" })).toBeVisible();
+  await expect(
+    page.getByText("Este link venceu ou já foi usado. Peça um novo abaixo."),
+  ).toBeVisible();
+  await expect(page.getByLabel("E-mail")).toBeVisible();
+});

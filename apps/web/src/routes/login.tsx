@@ -128,7 +128,11 @@ function LoginPage() {
           {signIn.isPending ? "Entrando…" : "Entrar"}
         </Button>
         <div className="auth-foot">
-          <Link to="/recuperar-senha" search={{ token: undefined }} className="link">
+          <Link
+            to="/recuperar-senha"
+            search={{ token: undefined, error: undefined }}
+            className="link"
+          >
             Esqueci minha senha
           </Link>
         </div>

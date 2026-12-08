@@ -13,6 +13,7 @@ import {
 import type { ReactNode } from "react";
 import { STATUS_LABEL } from "../../features/agenda/status.ts";
 import type { AppointmentStatus } from "../../features/agenda/types.ts";
+import { editedFields } from "../../features/contacts/labels.ts";
 import type { TimelineEvent } from "../../features/contacts/types.ts";
 import { dayKey, formatDayMonth, formatLongDay, formatTime } from "../../lib/format.ts";
 import { cn } from "../../lib/utils.ts";
@@ -170,7 +171,7 @@ function describe(
       return {
         title: (
           <>
-            {strong} editou {e.data.fields.join(", ")}
+            {strong} editou {editedFields(e.data.fields)}
           </>
         ),
       };

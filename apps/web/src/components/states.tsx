@@ -1,6 +1,6 @@
 import { AlertTriangle, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { apiErrorCode, isApiError } from "../lib/api.ts";
+import { apiErrorCode, isApiError, validationIssues } from "../lib/api.ts";
 import { cn } from "../lib/utils.ts";
 import { Button } from "./ui/button.tsx";
 import { SkeletonLines } from "./ui/reveal.tsx";
@@ -32,9 +32,20 @@ export function EmptyState({
 }
 
 /** Mensagem legível para um erro de API. */
+/** Códigos da API com frase própria, valendo em qualquer tela. */
+const CODE_MESSAGES: Record<string, string> = {
+  instance_taken: "Essa instância já está ligada a outra organização.",
+  google_not_configured:
+    "A integração com o Google ainda não foi ativada no Nexo. Fale com o suporte.",
+};
+
 export function errorMessage(error: unknown): string {
   if (!isApiError(error)) return "Não foi possível falar com o servidor. Confira sua internet.";
   const code = apiErrorCode(error);
+  const known = code ? CODE_MESSAGES[code] : undefined;
+  if (known) return known;
+  const firstIssue = Object.values(validationIssues(error))[0];
+  if (firstIssue) return firstIssue;
   if (error.status === 401) return "Sua sessão terminou. Entre de novo.";
   if (error.status === 403 && code === "read_only")
     return "Este item passou do limite do plano e está só para leitura.";
@@ -43,6 +54,22 @@ export function errorMessage(error: unknown): string {
   if (error.status === 429) return "Muitas tentativas seguidas. Espere um pouco.";
   if (error.status >= 500) return "O servidor teve um problema. Tente de novo em instantes.";
   return "Algo não saiu como esperado. Tente de novo.";
+}
+
+/**
+ * Erros de um formulário: o que cai num campo mostrado fica nele; o resto (campo que a
+ * tela não mostra, ou erro sem validação) vira `form`, o erro geral.
+ */
+export function formErrors(error: unknown, shown: readonly string[]): Record<string, string> {
+  const out: Record<string, string> = {};
+  let rest: string | undefined;
+  for (const [key, message] of Object.entries(validationIssues(error))) {
+    if (shown.includes(key)) out[key] = message;
+    else rest ??= message;
+  }
+  if (rest) out.form = rest;
+  else if (Object.keys(out).length === 0) out.form = errorMessage(error);
+  return out;
 }
 
 /** Estado de erro padrão com "Tentar de novo". */

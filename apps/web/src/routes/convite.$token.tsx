@@ -7,6 +7,7 @@ import { Button } from "../components/ui/button.tsx";
 import { Input } from "../components/ui/input.tsx";
 import { Field } from "../components/ui/label.tsx";
 import { useAcceptInvitation, useInvitation } from "../features/auth/api.ts";
+import { acceptInviteError } from "../features/auth/errors.ts";
 import { apiErrorCode } from "../lib/api.ts";
 import { formatDate } from "../lib/format.ts";
 
@@ -67,14 +68,7 @@ function InvitePage() {
   };
 
   const code = apiErrorCode(accept.error);
-  const apiError =
-    code === "USER_ALREADY_EXISTS"
-      ? "Já existe uma conta com este e-mail. Use “Já tenho conta”."
-      : code === "INVALID_EMAIL_OR_PASSWORD"
-        ? "Senha incorreta."
-        : accept.isError
-          ? "Não foi possível aceitar o convite. Tente de novo."
-          : "";
+  const apiError = acceptInviteError(code, accept.isError);
 
   return (
     <AuthLayout

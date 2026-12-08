@@ -148,7 +148,7 @@ export function PeriodFilter({
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" label="Unidade">
-          <DropdownMenuLabel>Unidade</DropdownMenuLabel>
+          <DropdownMenuLabel>Unidade · filtra os números da agenda</DropdownMenuLabel>
           <DropdownMenuRadioGroup
             value={search.locationId ?? ""}
             onValueChange={(v) => onChange({ ...search, locationId: v || undefined })}

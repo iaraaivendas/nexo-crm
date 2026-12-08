@@ -69,7 +69,8 @@ function OpenComposer({ conversation }: { conversation: ConversationDetail }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const fieldId = useId();
   const name = firstName(conversation.contact.name);
-  const disconnected = conversation.connection.status !== "connected";
+  // conversa sem conexão (número removido) conta como desconectada
+  const disconnected = conversation.connection?.status !== "connected";
 
   useEffect(() => {
     drafts.set(id, text);

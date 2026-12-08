@@ -20,7 +20,7 @@ Fonte: `docs/SPEC.md` (vence em conflito) e blocos *Interfaces* do `docs/PLANO.m
 | 401 | `{ error: "unauthorized" }` | sem sessão (a tela volta para `/login?redirect=…`) |
 | 403 | `{ error: "forbidden" }` | papel sem permissão (ex.: `usuario` em rota de admin) |
 | 403 | `{ error: "no_organization" }` | usuário sem organização ativa chamando `/api/org/*` |
-| 403 | `{ error: "plan_limit", limit: LimitKey, requiredPlan: Plan }` | o plano não comporta a ação (abre o aviso "Disponível no plano …") |
+| 403 | `{ error: "plan_limit", limit: LimitKey, requiredPlan: Plan | null }` | o plano não comporta a ação (abre o aviso "Disponível no plano …"; `null` quando nenhum plano comporta: "Limite do plano atingido") |
 | 403 | `{ error: "read_only" }` | item que passou do limite do plano (funil ou conexão) |
 | 404 | `{ error: "not_found" }` | id inexistente ou de outra organização |
 | 409 | `{ error: "ai_handling" }` | envio numa conversa que a Ana está conduzindo |
@@ -42,7 +42,7 @@ type Plan = "essencial" | "profissional" | "premium";
 | Método | Caminho | Corpo | Resposta |
 | --- | --- | --- | --- |
 | POST | `/api/auth/sign-in/email` | `{ email, password }` | `200 { redirect: false, token, user }` + cookie · `401 { code: "INVALID_EMAIL_OR_PASSWORD" }` |
-| POST | `/api/auth/sign-up/email` | `{ name, email, password }` | `200 { token, user }` + cookie · `422 { code: "USER_ALREADY_EXISTS" }` (só no fluxo de convite) |
+| POST | `/api/auth/sign-up/email` | `{ name, email, password }` | `200 { token, user }` + cookie · `422 { code: "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL" }` (só no fluxo de convite) |
 | POST | `/api/auth/sign-out` | `{}` | `200 { success: true }` |
 | POST | `/api/auth/request-password-reset` | `{ email, redirectTo }` | `200 { status: true }` (sempre, para não revelar e-mails) |
 | POST | `/api/auth/reset-password` | `{ token, newPassword }` | `200 { status: true }` · `400 { code: "INVALID_TOKEN" }` |
@@ -268,7 +268,7 @@ interface GoogleCalendar { id: string; summary: string; primary: boolean }
 
 ## Painel e relatórios
 
-`GET /api/org/dashboard?from&to&pipelineId?&locationId?` → `Dashboard`. `from` inclusivo, `to` exclusivo; o período anterior tem a mesma duração e termina em `from`.
+`GET /api/org/dashboard?from&to&pipelineId?&locationId?` → `Dashboard`. `from` inclusivo, `to` exclusivo; o período anterior tem a mesma duração e termina em `from`. `pipelineId` inexistente ou que não é UUID cai no funil padrão; `locationId` que não é UUID é ignorado. A unidade filtra só os números da agenda. `messagesByAuthorWeekly` traz todas as semanas do período, com zero onde não houve mensagem.
 
 ```ts
 interface Metric { value: number | null; previous: number | null; delta: number | null /* (value - previous) / previous */ }

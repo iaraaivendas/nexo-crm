@@ -6,13 +6,15 @@ type Handler = (e: RealtimeEvent) => void;
 
 /**
  * Assina os eventos da organização: WebSocket em `/ws` (com reconexão) ou, no modo mock,
- * o barramento em memória. Chame uma vez no layout autenticado.
+ * o barramento em memória. Chame uma vez no layout autenticado. `scope` é a organização
+ * ativa: ao trocar, o socket é refeito (o servidor fixa a organização na conexão).
  */
-export function useRealtime(onEvent: Handler) {
+export function useRealtime(onEvent: Handler, scope: string | null) {
   const handler = useRef(onEvent);
   handler.current = onEvent;
 
   useEffect(() => {
+    if (!scope) return;
     let disposed = false;
     let cleanup: () => void = () => {};
 
@@ -55,11 +57,11 @@ export function useRealtime(onEvent: Handler) {
       window.clearTimeout(timer);
       ws?.close();
     };
-  }, []);
+  }, [scope]);
 }
 
 /** Invalida as consultas afetadas por cada evento. */
-export function useRealtimeInvalidation() {
+export function useRealtimeInvalidation(scope: string | null) {
   const qc = useQueryClient();
   useRealtime((e) => {
     switch (e.type) {
@@ -93,5 +95,5 @@ export function useRealtimeInvalidation() {
         void qc.invalidateQueries({ queryKey: ["contacts"] });
         break;
     }
-  });
+  }, scope);
 }

@@ -80,7 +80,8 @@ export interface ConversationSummary {
 
 /** `GET /api/org/conversations/:id` */
 export interface ConversationDetail extends ConversationSummary {
-  connection: { id: string; status: "connected" | "disconnected" | "connecting" };
+  /** nulo quando o número da conversa foi removido */
+  connection: { id: string; status: "connected" | "disconnected" | "connecting" } | null;
 }
 
 /** `GET /api/org/conversations/counts` */

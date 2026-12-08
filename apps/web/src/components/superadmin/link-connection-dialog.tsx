@@ -1,3 +1,4 @@
+import { isInstanceName } from "@nexo/shared";
 import { type FormEvent, useId, useState } from "react";
 import { useLinkConnection } from "../../features/superadmin/api.ts";
 import { validationIssues } from "../../lib/api.ts";
@@ -51,8 +52,8 @@ export function LinkConnectionDialog({
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const value = instanceName.trim();
-    if (!/^[a-z0-9-]{3,40}$/.test(value))
-      return setError("Use de 3 a 40 letras minúsculas, números e hífens (ex.: be-essence).");
+    if (!isInstanceName(value))
+      return setError("Use de 2 a 64 letras, números, _ ou - (ex.: be-essence).");
     link.mutate(
       { instanceName: value, mode },
       {

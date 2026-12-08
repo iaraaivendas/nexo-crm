@@ -1,4 +1,10 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { apiFetch, qs } from "../../lib/api.ts";
 import type { ConversationDetail } from "../conversations/types.ts";
 import type {
@@ -18,6 +24,29 @@ export function useContacts(filters: ContactFilters & { limit?: number; offset?:
     queryFn: () => apiFetch<ContactList>(`/api/org/contacts${qs({ ...filters })}`),
     placeholderData: (prev) => prev,
   });
+}
+
+/** Tamanho de cada página da lista de contatos ("Mostrar mais" busca a próxima). */
+export const CONTACT_PAGE = 50;
+
+/** Lista de contatos paginada por offset: `items` junta as páginas já buscadas. */
+export function useContactPages(filters: ContactFilters) {
+  const query = useInfiniteQuery({
+    queryKey: ["contacts", "pages", filters],
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) =>
+      apiFetch<ContactList>(
+        `/api/org/contacts${qs({ ...filters, limit: CONTACT_PAGE, offset: pageParam })}`,
+      ),
+    getNextPageParam: (last, pages) => {
+      const loaded = pages.reduce((n, p) => n + p.items.length, 0);
+      return loaded < last.total && last.items.length > 0 ? loaded : undefined;
+    },
+    placeholderData: keepPreviousData,
+  });
+  const items = query.data?.pages.flatMap((p) => p.items) ?? [];
+  const total = query.data?.pages.at(-1)?.total ?? 0;
+  return { ...query, items, total };
 }
 
 export function useContactFacets() {

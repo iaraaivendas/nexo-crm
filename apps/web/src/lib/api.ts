@@ -13,7 +13,8 @@ export class ApiError extends Error {
   }
 }
 
-export type PlanLimitBody = { error: "plan_limit"; limit: LimitKey; requiredPlan: Plan };
+/** `requiredPlan` é nulo quando nenhum plano comporta (só um ajuste da conta resolve). */
+export type PlanLimitBody = { error: "plan_limit"; limit: LimitKey; requiredPlan: Plan | null };
 
 export type ApiInit = Omit<RequestInit, "body"> & { body?: BodyInit | null; json?: unknown };
 
@@ -33,7 +34,7 @@ export function isPlanLimitError(e: unknown): e is ApiError & { body: PlanLimitB
     isRecord(e.body) &&
     e.body.error === "plan_limit" &&
     typeof e.body.limit === "string" &&
-    typeof e.body.requiredPlan === "string"
+    (typeof e.body.requiredPlan === "string" || e.body.requiredPlan === null)
   );
 }
 

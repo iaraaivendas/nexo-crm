@@ -147,7 +147,10 @@ on("POST", "/api/auth/sign-up/email", "none", ({ db, body }) => {
   if (password.length < 8)
     return fail(400, { code: "PASSWORD_TOO_SHORT", message: "Password too short" });
   if (db.users.some((u) => u.email === email))
-    return fail(422, { code: "USER_ALREADY_EXISTS", message: "User already exists" });
+    return fail(422, {
+      code: "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL",
+      message: "User already exists. Use another email.",
+    });
   const user: DbUser = { id: newId("u"), name, email, password, role: "user" };
   db.users.push(user);
   setSession(user.id);

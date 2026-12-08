@@ -24,13 +24,21 @@ export function PlanLimitDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   limit: LimitKey;
-  requiredPlan: Plan;
+  requiredPlan: Plan | null;
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        title={`Disponível no plano ${PLAN_LABELS[requiredPlan]}`}
-        description="Peça ao responsável pela sua conta para mudar o plano."
+        title={
+          requiredPlan
+            ? `Disponível no plano ${PLAN_LABELS[requiredPlan]}`
+            : "Limite do plano atingido"
+        }
+        description={
+          requiredPlan
+            ? "Peça ao responsável pela sua conta para mudar o plano."
+            : "Peça ao responsável pela sua conta para falar com o suporte do Nexo."
+        }
       >
         <div className="plan-limit-note">
           <Lock aria-hidden="true" />
@@ -47,7 +55,7 @@ export function PlanLimitDialog({
 }
 
 /* Um aviso global: qualquer ação que receba `403 plan_limit` chama `showPlanLimit`. */
-type State = { open: boolean; limit: LimitKey; requiredPlan: Plan };
+type State = { open: boolean; limit: LimitKey; requiredPlan: Plan | null };
 let state: State = { open: false, limit: "pipelines", requiredPlan: "profissional" };
 const listeners = new Set<() => void>();
 function emit(next: State) {
@@ -55,7 +63,7 @@ function emit(next: State) {
   for (const l of listeners) l();
 }
 
-export function showPlanLimit(limit: LimitKey, requiredPlan: Plan) {
+export function showPlanLimit(limit: LimitKey, requiredPlan: Plan | null) {
   emit({ open: true, limit, requiredPlan });
 }
 

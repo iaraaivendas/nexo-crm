@@ -5,3 +5,4 @@ export * from "./phone.ts";
 export * from "./plans.ts";
 export * from "./queues.ts";
 export * from "./realtime.ts";
+export * from "./whatsapp.ts";

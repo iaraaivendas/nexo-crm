@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useId, useState } from "react";
 import { useContact, useTimeline, useUpdateContact } from "../../features/contacts/api.ts";
+import { editedFields } from "../../features/contacts/labels.ts";
 import type { ContactDetail, TimelineEvent } from "../../features/contacts/types.ts";
 import type { ConversationDetail } from "../../features/conversations/types.ts";
 import { dayKey, formatDayMonth, formatPhone, formatTime } from "../../lib/format.ts";
@@ -125,7 +126,7 @@ function describe(e: TimelineEvent): string {
     case "atribuicao":
       return e.data.to ? `atribuiu a ${e.data.to.name}` : "tirou a atribuição";
     case "edicao":
-      return `editou ${e.data.fields.join(", ")}`;
+      return `editou ${editedFields(e.data.fields)}`;
     case "sistema":
       return e.data.text;
   }

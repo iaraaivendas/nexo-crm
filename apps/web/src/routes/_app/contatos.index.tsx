@@ -15,7 +15,7 @@ import {
 import { Input } from "../../components/ui/input.tsx";
 import { SoftText } from "../../components/ui/motion-text.tsx";
 import { SkeletonLines } from "../../components/ui/reveal.tsx";
-import { useContactFacets, useContacts } from "../../features/contacts/api.ts";
+import { CONTACT_PAGE, useContactFacets, useContactPages } from "../../features/contacts/api.ts";
 import type { ContactSummary } from "../../features/contacts/types.ts";
 import { usePipelines } from "../../features/pipelines/api.ts";
 import { useNow } from "../../hooks/use-now.ts";
@@ -27,8 +27,6 @@ export const Route = createFileRoute("/_app/contatos/")({
   validateSearch: validateContatosSearch,
   component: ContatosPage,
 });
-
-const PAGE = 50;
 
 function ContactRow({ c, now, first }: { c: ContactSummary; now: number; first: boolean }) {
   return (
@@ -88,12 +86,10 @@ function ContatosPage() {
   const navigate = Route.useNavigate();
   const now = useNow();
   const [q, setQ] = useState(search.q ?? "");
-  const [limit, setLimit] = useState(PAGE);
   const facets = useContactFacets();
   const pipelines = usePipelines();
 
   const setSearch = (next: Partial<ContatosSearch>) => {
-    setLimit(PAGE);
     void navigate({ search: (prev: ContatosSearch) => ({ ...prev, ...next }), replace: true });
   };
 
@@ -102,20 +98,18 @@ function ContatosPage() {
     const next = q.trim() || undefined;
     if (next === search.q) return;
     const t = window.setTimeout(() => {
-      setLimit(PAGE);
       void navigate({ search: (prev: ContatosSearch) => ({ ...prev, q: next }), replace: true });
     }, 250);
     return () => window.clearTimeout(t);
   }, [q, search.q, navigate]);
 
   const range = search.from && search.to ? rangeToApi(search.from, search.to) : {};
-  const list = useContacts({
+  const list = useContactPages({
     q: search.q,
     tag: search.tag,
     stageId: search.stageId,
     origin: search.origin,
     ...range,
-    limit,
   });
 
   const stages = (pipelines.data ?? [])
@@ -143,8 +137,7 @@ function ContatosPage() {
     });
   };
 
-  const total = list.data?.total ?? 0;
-  const items = list.data?.items ?? [];
+  const { total, items } = list;
 
   let body: React.ReactNode;
   if (list.isLoading)
@@ -196,8 +189,8 @@ function ContatosPage() {
         </div>
         {items.length < total ? (
           <div className="clist-more">
-            <Button onClick={() => setLimit((l) => l + PAGE)} disabled={list.isFetching}>
-              Mostrar mais {Math.min(PAGE, total - items.length)}
+            <Button onClick={() => void list.fetchNextPage()} disabled={list.isFetchingNextPage}>
+              Mostrar mais {Math.min(CONTACT_PAGE, total - items.length)}
             </Button>
             <span className="muted num">
               {items.length} de {total}

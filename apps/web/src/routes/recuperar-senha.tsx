@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { CheckCircle2 } from "lucide-react";
+import { AlertTriangle, CheckCircle2 } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { AuthLayout } from "../components/auth-layout.tsx";
 import { Button } from "../components/ui/button.tsx";
@@ -11,16 +11,18 @@ import { apiErrorCode } from "../lib/api.ts";
 export const Route = createFileRoute("/recuperar-senha")({
   validateSearch: (s: Record<string, unknown>) => ({
     token: typeof s.token === "string" ? s.token : undefined,
+    // o Better Auth volta com ?error=INVALID_TOKEN quando o link venceu ou já foi usado
+    error: typeof s.error === "string" ? s.error : undefined,
   }),
   component: RecoverPage,
 });
 
 function RecoverPage() {
-  const { token } = Route.useSearch();
-  return token ? <NewPassword token={token} /> : <RequestLink />;
+  const { token, error } = Route.useSearch();
+  return token ? <NewPassword token={token} /> : <RequestLink expired={Boolean(error)} />;
 }
 
-function RequestLink() {
+function RequestLink({ expired = false }: { expired?: boolean }) {
   const request = useRequestPasswordReset();
   const [error, setError] = useState("");
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
@@ -56,6 +58,12 @@ function RequestLink() {
   }
   return (
     <AuthLayout title="Recuperar senha" subtitle="Enviamos um link para você criar uma senha nova.">
+      {expired ? (
+        <div className="notice" role="status">
+          <AlertTriangle aria-hidden="true" />
+          <span>Este link venceu ou já foi usado. Peça um novo abaixo.</span>
+        </div>
+      ) : null}
       <form className="form-stack" onSubmit={onSubmit} noValidate>
         <Field label="E-mail" htmlFor="email" error={error}>
           <Input
@@ -140,7 +148,11 @@ function NewPassword({ token }: { token: string }) {
         </Button>
         {expired ? (
           <div className="auth-foot">
-            <Link to="/recuperar-senha" search={{ token: undefined }} className="link">
+            <Link
+              to="/recuperar-senha"
+              search={{ token: undefined, error: undefined }}
+              className="link"
+            >
               Pedir novo link
             </Link>
           </div>
