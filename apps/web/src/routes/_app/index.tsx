@@ -172,7 +172,7 @@ function PainelContent({
         <Widget
           className="wg-6"
           title="Conversas aguardando humano"
-          subtitle="A Ana passou o bastão e ninguém respondeu ainda"
+          subtitle="Contatos sem resposta da equipe há mais de 15 min"
           link={{ to: "/caixa", search: { filter: "aguardando" } }}
           linkLabel="Abrir caixa"
           tone={data.awaitingHumanList.length ? "warn" : undefined}
@@ -203,7 +203,7 @@ function PainelContent({
             <EmptyState
               icon={CheckCircle2}
               title="Ninguém esperando"
-              text="Todas as conversas passadas pela Ana já têm resposta."
+              text="Nenhum contato está há mais de 15 min sem resposta da equipe."
             />
           )}
           {(c.awaitingHuman.value ?? 0) > 6 ? (
