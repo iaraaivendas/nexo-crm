@@ -235,7 +235,8 @@ Sempre num banco **novo** ao lado do de produção; a troca é um passo separado
 O acesso de superadmin abre todas as clínicas, então ele pede, além da senha, o código de um app
 autenticador no celular (Google Authenticator, Microsoft Authenticator, 1Password etc.). A sessão do
 superadmin vale no máximo 12 horas; depois disso, entra de novo com senha e código. Toda alteração
-que o superadmin faz dentro de uma clínica fica registrada na auditoria (`superadmin_write`).
+que o superadmin faz dentro de uma clínica fica registrada na auditoria (`superadmin_write`) antes
+de acontecer, com a rota e o id do registro, mesmo que a conexão caia no meio.
 
 - **Ativar (primeiro login):** depois da senha, o Nexo abre "Ative a verificação em duas etapas".
   Confirme a senha, leia o QR com o app (ou digite a chave mostrada), guarde os 10 códigos reserva
