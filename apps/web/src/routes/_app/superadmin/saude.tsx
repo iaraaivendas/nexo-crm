@@ -70,6 +70,16 @@ function SaudePage() {
               title="Eventos com erro"
               description="Webhooks da Evolution e chamadas da API de agentes que falharam ao processar. Reprocessar tenta de novo com o mesmo conteúdo."
             >
+              {h.pendingEvents.count ? (
+                <p className="muted" role="status">
+                  <span className="chip chip-danger">
+                    {countLabel(h.pendingEvents.count, "evento parado", "eventos parados")}
+                  </span>{" "}
+                  há mais de {h.pendingEvents.olderThanMinutes} min sem processar (o mais antigo
+                  chegou {formatAgo(h.pendingEvents.oldestReceivedAt)}). O worker devolve esses
+                  eventos à fila sozinho; se o número não baixar, ele pode estar parado.
+                </p>
+              ) : null}
               {h.events.length ? (
                 <ul className="cfg-list" aria-label="Eventos com erro">
                   {h.events.map((e) => (

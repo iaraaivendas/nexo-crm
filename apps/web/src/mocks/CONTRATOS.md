@@ -336,6 +336,7 @@ interface Health {
   events: { id: string; source: "evolution" | "agent_api"; organization: { id: string; name: string } | null; event: string; origin: string; receivedAt: string; processedAt: string | null; error: string | null }[];
   connections: { organization: { id: string; name: string }; instanceName: string; status: ConnectionStatus; lastEventAt: string | null }[];
   googleLinks: { organization: { id: string; name: string }; userName: string; lastSyncAt: string | null; lastError: string | null }[];
+  pendingEvents: { olderThanMinutes: number /* 5 */; count: number; oldestReceivedAt: string | null } /* sem processar nem erro há mais de 5 min: job perdido ou worker parado */;
 }
 ```
 

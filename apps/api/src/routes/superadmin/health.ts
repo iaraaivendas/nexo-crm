@@ -1,5 +1,5 @@
 import * as schema from "@nexo/db";
-import { asc, desc, eq, isNotNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { audit } from "../../lib/audit.ts";
@@ -7,6 +7,9 @@ import { NotFound } from "../../lib/errors.ts";
 import { requireSuperadmin } from "../../plugins/superadmin.ts";
 
 const params = z.object({ eventId: z.uuid() });
+
+/** Evento sem erro e sem processar há mais que isso conta como parado (o worker os devolve à fila). */
+const PENDING_AFTER_MIN = 5;
 
 export const superadminHealthRoutes: FastifyPluginAsync = async (app) => {
   app.addHook("preHandler", requireSuperadmin);
@@ -36,6 +39,19 @@ export const superadminHealthRoutes: FastifyPluginAsync = async (app) => {
         .where(isNotNull(ev.error))
         .orderBy(desc(ev.receivedAt))
         .limit(200);
+      const [pending] = await tx
+        .select({
+          count: sql<number>`count(*)::int`,
+          oldestReceivedAt: sql<Date | null>`min(${ev.receivedAt})`.mapWith(ev.receivedAt),
+        })
+        .from(ev)
+        .where(
+          and(
+            isNull(ev.processedAt),
+            isNull(ev.error),
+            lt(ev.receivedAt, new Date(Date.now() - PENDING_AFTER_MIN * 60_000)),
+          ),
+        );
       const connections = await tx
         .select({
           organizationId: org.id,
@@ -76,6 +92,11 @@ export const superadminHealthRoutes: FastifyPluginAsync = async (app) => {
           processedAt: e.processedAt,
           error: e.error,
         })),
+        pendingEvents: {
+          olderThanMinutes: PENDING_AFTER_MIN,
+          count: pending?.count ?? 0,
+          oldestReceivedAt: pending?.oldestReceivedAt ?? null,
+        },
         connections: connections.map((c) => ({
           organization: { id: c.organizationId, name: c.organizationName },
           instanceName: c.instanceName,

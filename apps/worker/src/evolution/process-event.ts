@@ -38,7 +38,8 @@ export async function processEvolutionEvent(deps: ProcessDeps, eventId: string):
   const [event] = await withSuperadmin(deps.db, (tx) =>
     tx.select().from(schema.webhookEvents).where(eq(schema.webhookEvents.id, eventId)).limit(1),
   );
-  if (!event) return;
+  // Já processado: a fila e a varredura (maintenance/sweep.ts) podem entregar o mesmo evento.
+  if (!event || event.processedAt) return;
   const orgId = event.organizationId;
   const name = normalizeEventName(event.event);
   const handler = { ...DEFAULT_HANDLERS, ...deps.handlers }[name];

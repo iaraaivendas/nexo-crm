@@ -265,7 +265,8 @@ export async function applyAgentLeadEvent(
   const [event] = await withSuperadmin(deps.db, (tx) =>
     tx.select().from(schema.webhookEvents).where(eq(schema.webhookEvents.id, eventId)).limit(1),
   );
-  if (event?.source !== "agent_api" || !event.agentId) return;
+  // Já processado: a fila e a varredura (maintenance/sweep.ts) podem entregar o mesmo evento.
+  if (event?.source !== "agent_api" || !event.agentId || event.processedAt) return;
   const agentId = event.agentId;
   const w = schema.webhookEvents;
   const outbox: RealtimeEvent[] = [];
