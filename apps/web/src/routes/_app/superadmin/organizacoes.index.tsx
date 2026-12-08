@@ -9,6 +9,7 @@ import { NewOrgDialog } from "../../../components/superadmin/new-org-dialog.tsx"
 import { SaNav } from "../../../components/superadmin/sa-nav.tsx";
 import { Button } from "../../../components/ui/button.tsx";
 import { SkeletonLines } from "../../../components/ui/reveal.tsx";
+import { isConnectionDown } from "../../../features/connections/status.ts";
 import type { ConnectionStatus } from "../../../features/connections/types.ts";
 import { useOrganizations } from "../../../features/superadmin/api.ts";
 import { countLabel, formatAgo, formatPhone } from "../../../lib/format.ts";
@@ -29,7 +30,7 @@ function OrganizacoesPage() {
   const enter = useEnterAs();
   const [creating, setCreating] = useState(false);
   const list = orgs.data ?? [];
-  const down = list.filter((o) => o.connectionStatus === "disconnected").length;
+  const down = list.filter((o) => isConnectionDown(o.connectionStatus)).length;
 
   return (
     <>
@@ -37,7 +38,7 @@ function OrganizacoesPage() {
         title="Organizações"
         subtitle={
           orgs.data
-            ? `${countLabel(list.length, "organização", "organizações")}${down ? ` · ${countLabel(down, "com WhatsApp desconectado", "com WhatsApp desconectado")}` : ""}`
+            ? `${countLabel(list.length, "organização", "organizações")}${down ? ` · ${countLabel(down, "com WhatsApp fora do ar", "com WhatsApp fora do ar")}` : ""}`
             : undefined
         }
         actions={
@@ -72,7 +73,7 @@ function OrganizacoesPage() {
                   return (
                     <li
                       key={o.id}
-                      className={cn("sa-row", o.connectionStatus === "disconnected" && "is-alert")}
+                      className={cn("sa-row", isConnectionDown(o.connectionStatus) && "is-alert")}
                     >
                       <span className="sa-org">
                         <Link
