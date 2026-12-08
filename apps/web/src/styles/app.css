@@ -824,6 +824,13 @@ select.input {
   border: 1px dashed var(--line-strong);
   border-radius: var(--r-lg);
 }
+/* Erro ao abrir uma página: centrado na janela (sem a moldura do app) ou na área da página */
+.route-error {
+  display: grid;
+  place-items: center;
+  min-height: 60dvh;
+  padding: 24px 16px;
+}
 
 /* Dica embaixo do gatilho (ícones no topo da tela) */
 .t-tt.t-tt--below {
