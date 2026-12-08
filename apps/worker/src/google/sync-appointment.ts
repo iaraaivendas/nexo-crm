@@ -27,6 +27,14 @@ const STATUS_LABEL: Record<schema.AppointmentStatus, string> = {
 const gone = (error: unknown) =>
   error instanceof GoogleError && (error.status === 404 || error.status === 410);
 
+/**
+ * Id do evento no Google derivado do agendamento: o uuid sem hífens já é base32hex (0-9, a-f).
+ * Se a criação estourar o tempo depois de o Google gravar, a nova tentativa recebe 409 em vez
+ * de criar um segundo evento.
+ */
+export const googleEventIdFor = (appointmentId: string) =>
+  appointmentId.replace(/-/g, "").toLowerCase();
+
 /** Motivo curto para a tela ("erro com motivo"). */
 export function syncErrorText(error: GoogleError): string {
   if (error.reason === "invalid_grant") return "Acesso ao Google revogado: conecte a conta de novo";
@@ -34,6 +42,40 @@ export function syncErrorText(error: GoogleError): string {
   if (error.status === 404) return "Calendário não encontrado no Google";
   if (error.status === 429) return "Limite de uso do Google atingido; tentando de novo";
   return `Google indisponível (${error.status}); tentando de novo`;
+}
+
+/** Falha que não é resposta do Google: tempo esgotado, rede, banco. */
+function failureText(error: unknown): string {
+  if (error instanceof GoogleError) return syncErrorText(error);
+  const name = error instanceof Error ? error.name : "";
+  if (name === "TimeoutError" || name === "AbortError") {
+    return "O Google não respondeu a tempo; tentando de novo";
+  }
+  return "Falha ao sincronizar com o Google; tentando de novo";
+}
+
+/** Cria o evento com o id do agendamento; se já existe (tentativa anterior), altera. */
+async function createEvent(
+  google: GoogleClient,
+  token: string,
+  calendarId: string,
+  body: GoogleEventInput,
+  appointmentId: string,
+): Promise<string> {
+  const id = googleEventIdFor(appointmentId);
+  try {
+    return (await google.insertEvent(token, calendarId, { ...body, id })).id;
+  } catch (error) {
+    if (!(error instanceof GoogleError && error.status === 409)) throw error;
+  }
+  try {
+    await google.patchEvent(token, calendarId, id, body);
+    return id;
+  } catch (error) {
+    if (!gone(error)) throw error;
+  }
+  // O id ficou preso a um evento apagado que o Google não devolve mais: cria com id novo.
+  return (await google.insertEvent(token, calendarId, body)).id;
 }
 
 function eventBody(
@@ -64,8 +106,8 @@ function eventBody(
 
 /**
  * Leva o agendamento para o Google do profissional: cria, altera ou apaga o evento (cancelado,
- * troca de profissional ou de calendário). Erro do Google grava `sync_status = erro` e relança
- * para a fila tentar de novo.
+ * troca de profissional ou de calendário). Qualquer falha (resposta do Google, tempo esgotado,
+ * rede) grava `sync_status = erro` com o motivo e relança para a fila tentar de novo.
  */
 export async function syncAppointment(deps: GoogleSyncDeps, job: GoogleSyncJob): Promise<void> {
   const { db, google, cipher } = deps;
@@ -125,7 +167,7 @@ export async function syncAppointment(deps: GoogleSyncDeps, job: GoogleSyncJob):
           eventId = null;
         }
       }
-      if (!eventId) eventId = (await google.insertEvent(token, wanted.calendarId, body)).id;
+      if (!eventId) eventId = await createEvent(google, token, wanted.calendarId, body, a.id);
     }
     await schema.withOrg(db, job.organizationId, (tx) =>
       tx
@@ -140,14 +182,17 @@ export async function syncAppointment(deps: GoogleSyncDeps, job: GoogleSyncJob):
         .where(eq(schema.appointments.id, a.id)),
     );
   } catch (error) {
-    if (!(error instanceof GoogleError)) throw error;
-    await schema.withOrg(db, job.organizationId, (tx) =>
-      tx
-        .update(schema.appointments)
-        .set({ syncStatus: "erro", syncError: syncErrorText(error) })
-        .where(eq(schema.appointments.id, a.id)),
-    );
-    await deps.publish(job.organizationId, { type: "appointment.updated", appointmentId: a.id });
+    try {
+      await schema.withOrg(db, job.organizationId, (tx) =>
+        tx
+          .update(schema.appointments)
+          .set({ syncStatus: "erro", syncError: failureText(error) })
+          .where(eq(schema.appointments.id, a.id)),
+      );
+      await deps.publish(job.organizationId, { type: "appointment.updated", appointmentId: a.id });
+    } catch (markError) {
+      console.error(`[worker] Google: não marcou o erro do agendamento ${a.id}`, markError);
+    }
     throw error;
   }
   await deps.publish(job.organizationId, { type: "appointment.updated", appointmentId: a.id });

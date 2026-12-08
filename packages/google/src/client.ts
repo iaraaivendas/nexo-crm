@@ -58,6 +58,8 @@ export interface GoogleEventTime {
 }
 
 export interface GoogleEventInput {
+  /** Id escolhido por quem cria (base32hex: 0-9 e a-v, 5 a 1024 caracteres); repetido → 409. */
+  id?: string;
   summary: string;
   description?: string;
   location?: string;
