@@ -138,3 +138,73 @@ describe("autoria de mensagens enviadas de fora do CRM", () => {
     expect(pub.published.map((p) => p.event.type)).toEqual(["message.updated"]);
   });
 });
+
+describe("eco de envio pela caixa que o CRM deu como falho", () => {
+  async function crmMessage(status: "enviando" | "falhou", error: string | null = null) {
+    const [inbound] = await messages();
+    if (!inbound) throw new Error("sem mensagem recebida");
+    const [row] = await schema.withOrg(db, orgId, (tx) =>
+      tx
+        .insert(schema.messages)
+        .values({
+          organizationId: orgId,
+          conversationId: inbound.conversationId,
+          connectionId: connId,
+          direction: "out",
+          author: "user:u1",
+          type: "text",
+          text: "Oi! Sou a Ana, da Be essence.",
+          status,
+          error,
+          sentAt: new Date(),
+        })
+        .returning(),
+    );
+    if (!row) throw new Error("sem mensagem do CRM");
+    return row;
+  }
+
+  it("eco depois do tempo esgotado: a mensagem 'falhou' vira 'enviada', sem virar mensagem da Ana", async () => {
+    await seedAgent();
+    await run("messages.upsert.text");
+    const failed = await crmMessage("falhou", "O WhatsApp não respondeu a tempo");
+    pub.published.length = 0;
+
+    await run("send.message");
+
+    const list = await messages();
+    expect(list).toHaveLength(2);
+    expect(list.find((m) => m.id === failed.id)).toMatchObject({
+      waMessageId: "3EB0ANA0001",
+      author: "user:u1",
+      status: "enviada",
+      error: null,
+    });
+    expect(pub.published.map((p) => p.event)).toEqual([
+      {
+        type: "message.updated",
+        conversationId: failed.conversationId,
+        messageId: failed.id,
+        status: "enviada",
+      },
+    ]);
+  });
+
+  it("com uma falha antiga e um envio pendente do mesmo texto, o eco casa com o pendente", async () => {
+    await run("messages.upsert.text");
+    const failed = await crmMessage("falhou", "O WhatsApp recusou o envio (HTTP 500)");
+    const pending = await crmMessage("enviando");
+
+    await run("send.message");
+
+    const list = await messages();
+    expect(list.find((m) => m.id === pending.id)).toMatchObject({
+      waMessageId: "3EB0ANA0001",
+      status: "enviada",
+    });
+    expect(list.find((m) => m.id === failed.id)).toMatchObject({
+      waMessageId: null,
+      status: "falhou",
+    });
+  });
+});

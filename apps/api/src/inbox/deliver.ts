@@ -3,7 +3,7 @@ import { messagePreview, orgTimezone, recordMessageTimeline, withOrg } from "@ne
 import { EvolutionError, type MediaToSend } from "@nexo/evolution";
 import type { RealtimeEvent } from "@nexo/shared";
 import { mediaKey } from "@nexo/storage";
-import { and, eq, ne, notLike } from "drizzle-orm";
+import { and, eq, isNull, ne, notLike } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 
 type MessageRow = typeof schema.messages.$inferSelect;
@@ -201,9 +201,13 @@ export async function deliverMessage(
     const [row] = await tx
       .update(m)
       .set({ status: "falhou", error: result.error })
-      .where(eq(m.id, message.id))
+      .where(and(eq(m.id, message.id), isNull(m.waMessageId)))
       .returning();
-    return row;
+    if (row) return row;
+    // O eco do envio chegou antes do erro (ex.: a Evolution estourou o tempo, mas enviou):
+    // a mensagem saiu e fica como o worker gravou, sem "Tentar de novo" que duplicaria.
+    const [sent] = await tx.select().from(m).where(eq(m.id, message.id));
+    return sent;
   });
   if (!updated) throw new Error("mensagem sumiu durante o envio");
 
