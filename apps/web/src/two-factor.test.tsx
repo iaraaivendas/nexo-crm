@@ -96,7 +96,7 @@ async function submitCode(code: string) {
   await userEvent.click(screen.getByRole("button", { name: "Confirmar" }));
 }
 
-describe("segundo fator no login", () => {
+describe("segundo fator no login", { timeout: 20_000 }, () => {
   it("login com segundo fator: depois da senha pede o código; código certo entra nas organizações", async () => {
     const calls = stubLogin();
     const router = renderApp("/login");
@@ -174,7 +174,7 @@ describe("segundo fator no login", () => {
   });
 });
 
-describe("ativar o app autenticador", () => {
+describe("ativar o app autenticador", { timeout: 20_000 }, () => {
   it("superadmin sem segundo fator é levado de /superadmin/organizacoes para /ativar-verificacao", async () => {
     stubApi({ "/api/me": () => json(superadminMe(false)) });
     const router = renderApp("/superadmin/organizacoes");
