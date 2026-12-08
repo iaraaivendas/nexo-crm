@@ -150,6 +150,16 @@ const PUBLIC_AUTH_ROUTES = new Set([
   "POST two-factor/verify-backup-code",
 ]);
 
+/**
+ * Corpo repassado ao Better Auth. No segundo fator, "trustDevice" sai: ele gravaria um cookie
+ * que pula o código por 30 dias (renovado a cada login) — o código é pedido em todo login.
+ */
+function authBody(path: string, body: unknown): unknown {
+  if (!path.startsWith("two-factor/") || !body || typeof body !== "object") return body;
+  const { trustDevice: _ignored, ...rest } = body as Record<string, unknown>;
+  return rest;
+}
+
 export function isPublicAuthRoute(method: string, path: string): boolean {
   // link do e-mail de redefinição: GET /api/auth/reset-password/<token>?callbackURL=...
   if (method === "GET" && /^reset-password\/[^/]+$/.test(path)) return true;
@@ -174,7 +184,7 @@ export const authPlugin = fp<{ auth: Auth; db: schema.Db }>(async (app, opts) =>
       const req = new Request(url, {
         method: request.method,
         headers: fromNodeHeaders(request.headers),
-        ...(request.body ? { body: JSON.stringify(request.body) } : {}),
+        ...(request.body ? { body: JSON.stringify(authBody(path, request.body)) } : {}),
       });
       const response = await app.auth.handler(req);
       reply.status(response.status);

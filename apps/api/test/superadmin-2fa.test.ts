@@ -182,6 +182,29 @@ describe("superadmin › segundo fator", () => {
     expect(again.statusCode).toBe(401);
   });
 
+  it("trustDevice é ignorado: depois do código, o próximo login pede o código de novo", async () => {
+    const { totpURI, backupCodes } = await enroll(await superadminWithout2fa());
+    const viaApp = await post(VERIFY_TOTP, await pendingLogin(), {
+      code: await codeFor(totpURI),
+      trustDevice: true,
+    });
+    const viaBackup = await post(VERIFY_BACKUP, await pendingLogin(), {
+      code: backupCodes[1],
+      trustDevice: true,
+    });
+    for (const verified of [viaApp, viaBackup]) {
+      expect(verified.statusCode).toBe(200);
+      const again = await ctx.app.inject({
+        method: "POST",
+        url: "/api/auth/sign-in/email",
+        headers: { cookie: cookieFrom(verified), origin: testConfig.baseUrl },
+        payload: { email: SUPERADMIN_EMAIL, password: PASSWORD },
+      });
+      expect(again.statusCode).toBe(200);
+      expect(again.json()).toMatchObject({ twoFactorRedirect: true });
+    }
+  });
+
   it("enable sem a senha certa → 400 e nada muda", async () => {
     const cookie = await superadminWithout2fa();
     const res = await post(ENABLE, cookie, { password: "senha-errada-123" });
