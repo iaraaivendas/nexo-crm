@@ -1,14 +1,17 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useId, useState } from "react";
 import { useContactFacets, useCreateContact } from "../../features/contacts/api.ts";
-import { apiErrorCode, isApiError, validationIssues } from "../../lib/api.ts";
-import { errorMessage } from "../states.tsx";
+import { apiErrorCode, isApiError } from "../../lib/api.ts";
+import { formErrors } from "../states.tsx";
 import { TagEditor } from "../tag-editor.tsx";
 import { Button } from "../ui/button.tsx";
 import { Dialog, DialogContent, DialogFooter } from "../ui/dialog.tsx";
 import { Input, Textarea } from "../ui/input.tsx";
 import { Field } from "../ui/label.tsx";
 import { toast } from "../ui/toast.tsx";
+
+/** Campos com erro embaixo; o resto (origem, observações, tags, erro do servidor) vira erro geral. */
+const SHOWN_ERRORS = ["name", "phone", "email"] as const;
 
 /** Cadastro manual: nome e telefone obrigatórios; número repetido aponta para a ficha que já existe. */
 export function NewContactDialog({
@@ -68,9 +71,7 @@ export function NewContactDialog({
             setErrors({ phone: "Esse telefone já está cadastrado." });
             return;
           }
-          const issues = validationIssues(err);
-          if (Object.keys(issues).length) setErrors(issues);
-          else toast.error(errorMessage(err));
+          setErrors(formErrors(err, SHOWN_ERRORS));
         },
       },
     );
@@ -123,7 +124,14 @@ export function NewContactDialog({
           ) : null}
           <div className="form-row">
             <Field label="E-mail" htmlFor={`${id}-email`} error={errors.email}>
-              <Input id={`${id}-email`} name="email" type="email" inputMode="email" />
+              <Input
+                id={`${id}-email`}
+                name="email"
+                type="email"
+                inputMode="email"
+                aria-invalid={Boolean(errors.email)}
+                aria-describedby={errors.email ? `${id}-email-erro` : undefined}
+              />
             </Field>
             <Field label="Origem" htmlFor={`${id}-origem`}>
               <Input
@@ -144,6 +152,11 @@ export function NewContactDialog({
           <Field label="Observações" htmlFor={`${id}-obs`}>
             <Textarea id={`${id}-obs`} name="notes" rows={2} />
           </Field>
+          {errors.form ? (
+            <p className="field-error" role="alert">
+              {errors.form}
+            </p>
+          ) : null}
           <DialogFooter>
             <Button type="button" onClick={() => close(false)}>
               Cancelar

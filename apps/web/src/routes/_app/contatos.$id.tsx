@@ -119,7 +119,12 @@ function AboutCard({
   return (
     <section className="card panel-card" aria-label="Sobre">
       <CardHead title="Sobre" state={state} />
-      <BlurField label="Nome" value={contact.name} onSave={(name) => name && save({ name })} />
+      <BlurField
+        label="Nome"
+        value={contact.name}
+        validate={(name) => (name ? null : "Informe o nome.")}
+        onSave={(name) => save({ name })}
+      />
       <BlurField
         label="E-mail"
         type="email"
