@@ -112,7 +112,7 @@ interface ConnectionQr { status: ConnectionStatus; qrBase64: string | null /* da
 | GET | `/api/org/conversations/:id` | — | `ConversationDetail` |
 | PATCH | `/api/org/conversations/:id` | `{ assignedTo?: string \| null, status?: "aberta" \| "resolvida" }` | `ConversationDetail` (grava timeline `atribuicao`) |
 | POST | `/api/org/conversations/:id/read` | — | `204` (zera `unread`) |
-| GET | `/api/org/conversations/:id/messages` | `?before=<ISO>` | `MessagePage` (50 por página, ordem crescente) |
+| GET | `/api/org/conversations/:id/messages` | `?before=<nextBefore>` (cursor opaco; data ISO ainda aceita) | `MessagePage` (50 por página, ordem crescente; mensagens no mesmo instante não se perdem) |
 | POST | `/api/org/conversations/:id/messages` | JSON `{ text }` ou multipart `file` (+ `text` opcional, ≤ 16 MB) | `201 Message` (`status: "enviando"`) · `409 ai_handling` |
 | POST | `/api/org/messages/:id/retry` | — | `Message` (`status: "enviando"`) · `409 { error: "not_failed" }` |
 
@@ -143,7 +143,7 @@ interface ConversationSummary {
 }
 interface ConversationDetail extends ConversationSummary { connection: { id: string; status: ConnectionStatus } }
 interface ConversationCounts { todas: number; minhas: number; nao_atribuidas: number; resolvidas: number; aguardando: number; unread: number /* abertas com não lida: selo da navegação */ }
-interface MessagePage { items: Message[]; nextBefore: string | null }
+interface MessagePage { items: Message[]; nextBefore: string | null } // cursor opaco: repasse como veio
 ```
 
 ## Contatos

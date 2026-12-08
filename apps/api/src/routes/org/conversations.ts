@@ -1,6 +1,6 @@
 import multipart from "@fastify/multipart";
 import * as schema from "@nexo/db";
-import { and, desc, eq, lt } from "drizzle-orm";
+import { and, desc, eq, like, lt, sql } from "drizzle-orm";
 import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 import { z } from "zod";
 import {
@@ -16,6 +16,7 @@ import { presentMessages } from "../../inbox/present.ts";
 import { Conflict, HttpError, Invalid, NotFound } from "../../lib/errors.ts";
 import { orgTx, requireOrg } from "../../plugins/org-context.ts";
 import { perUserRateLimit } from "../../plugins/rate-limit.ts";
+import { presentConnections } from "./connections.ts";
 
 const idParams = z.object({ id: z.uuid() });
 const listQuery = z.object({
@@ -24,7 +25,11 @@ const listQuery = z.object({
     .default("todas"),
   q: z.string().max(100).optional(),
 });
-const pageQuery = z.object({ before: z.iso.datetime().optional() });
+/**
+ * Cursor da página anterior: o id da mensagem mais antiga já mostrada (opaco para a tela).
+ * Uma data ISO (formato antigo) ainda é aceita.
+ */
+const pageQuery = z.object({ before: z.union([z.uuid(), z.iso.datetime()]).optional() });
 const patchBody = z
   .object({
     assignedTo: z.string().min(1).nullable().optional(),
@@ -69,6 +74,16 @@ export const conversationRoutes: FastifyPluginAsync = async (app) => {
     );
     if (!row) throw NotFound();
     return row;
+  }
+
+  /** Conexão além do limite do plano (rebaixamento) fica só leitura: aparece, mas não envia. */
+  async function assertCanSend(request: FastifyRequest, connectionId: string | null) {
+    if (!connectionId) return;
+    const all = await orgTx(request, (tx) => tx.select().from(schema.whatsappConnections));
+    const view = presentConnections(all, request.org.limits.whatsappConnections);
+    if (view.find((c) => c.id === connectionId)?.readOnly) {
+      throw new HttpError(403, { error: "read_only" });
+    }
   }
 
   const publish = (request: FastifyRequest, conversationId: string) =>
@@ -147,6 +162,16 @@ export const conversationRoutes: FastifyPluginAsync = async (app) => {
     return reply.code(204).send();
   });
 
+  /** Mais antigas que o cursor, na ordem (sent_at, id), com os valores exatos do banco. */
+  function olderThan(before: string | undefined) {
+    const m = schema.messages;
+    if (!before) return undefined;
+    if (z.uuid().safeParse(before).success) {
+      return sql`(${m.sentAt}, ${m.id}) < (select c.sent_at, c.id from ${m} c where c.id = ${before})`;
+    }
+    return lt(m.sentAt, new Date(before));
+  }
+
   app.get("/api/org/conversations/:id/messages", async (request) => {
     const id = parseId(request);
     const { before } = pageQuery.parse(request.query);
@@ -156,14 +181,14 @@ export const conversationRoutes: FastifyPluginAsync = async (app) => {
       const rows = await tx
         .select()
         .from(m)
-        .where(and(eq(m.conversationId, id), before ? lt(m.sentAt, new Date(before)) : undefined))
-        .orderBy(desc(m.sentAt), desc(m.createdAt))
+        .where(and(eq(m.conversationId, id), olderThan(before)))
+        .orderBy(desc(m.sentAt), desc(m.id))
         .limit(PAGE + 1);
       const page = rows.slice(0, PAGE).reverse();
       const items = await presentMessages(tx, app.storage, page);
       return {
         items,
-        nextBefore: rows.length > PAGE ? (items[0]?.sentAt ?? null) : null,
+        nextBefore: rows.length > PAGE ? (page[0]?.id ?? null) : null,
       };
     });
   });
@@ -206,6 +231,7 @@ export const conversationRoutes: FastifyPluginAsync = async (app) => {
 
       const conversation = await conversationRow(request, id);
       if (conversation.aiHandling) throw Conflict("ai_handling");
+      await assertCanSend(request, conversation.connectionId);
 
       const created = await createOutgoingMessage(app, {
         organizationId: request.org.id,
@@ -236,9 +262,16 @@ export const conversationRoutes: FastifyPluginAsync = async (app) => {
       tx.select().from(schema.conversations).where(eq(schema.conversations.id, row.conversationId)),
     );
     if (conversation?.aiHandling) throw Conflict("ai_handling");
-    await orgTx(request, (tx) =>
-      tx.update(m).set({ status: "enviando", error: null }).where(eq(m.id, id)),
+    await assertCanSend(request, conversation?.connectionId ?? null);
+    // Só um reenvio passa: quem chega depois encontra "enviando" e recebe 409 (sem envio duplo).
+    const [claimed] = await orgTx(request, (tx) =>
+      tx
+        .update(m)
+        .set({ status: "enviando", error: null })
+        .where(and(eq(m.id, id), eq(m.status, "falhou"), like(m.author, "user:%")))
+        .returning({ id: m.id }),
     );
+    if (!claimed) throw Conflict("not_failed");
     const sent = await deliverMessage(app, request.org.id, id);
     const [view] = await orgTx(request, (tx) => presentMessages(tx, app.storage, [sent]));
     return view;

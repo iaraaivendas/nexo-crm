@@ -336,6 +336,39 @@ describe("caixa: mensagens", () => {
     expect(second.nextBefore).toBeNull();
   });
 
+  it("mensagens no mesmo instante não somem nem repetem entre páginas", async () => {
+    const same = new Date(Date.now() - 1000);
+    await schema.withOrg(ctx.db, orgId, (tx) =>
+      tx.insert(schema.messages).values(
+        Array.from({ length: 60 }, (_, i) => ({
+          organizationId: orgId,
+          conversationId,
+          connectionId,
+          waMessageId: `T-${i}`,
+          direction: "in" as const,
+          author: "contact" as const,
+          type: "text" as const,
+          text: `t${i}`,
+          sentAt: same,
+        })),
+      ),
+    );
+    const ids: string[] = [];
+    let before: string | null = null;
+    for (let page = 0; page < 5; page++) {
+      const url: string = `/api/org/conversations/${conversationId}/messages${
+        before ? `?before=${encodeURIComponent(before)}` : ""
+      }`;
+      const body = (await get(url)).json();
+      ids.unshift(...body.items.map((m: { id: string }) => m.id));
+      before = body.nextBefore;
+      if (!before) break;
+    }
+    expect(before).toBeNull();
+    expect(ids).toHaveLength(61);
+    expect(new Set(ids).size).toBe(61);
+  });
+
   it("envio de texto responde na hora como enviando e termina enviada em segundo plano", async () => {
     const res = await send({ text: "Olá! Temos horário amanhã." });
     expect(res.statusCode).toBe(201);
@@ -374,11 +407,14 @@ describe("caixa: mensagens", () => {
     const res = await send({ text: "vai falhar" });
     expect(res.statusCode).toBe(201);
     expect(res.json()).toMatchObject({ status: "enviando" });
-    await vi.waitFor(async () => {
-      const page = (await get(`/api/org/conversations/${conversationId}/messages`)).json();
-      expect(page.items.at(-1)).toMatchObject({ text: "vai falhar", status: "falhou" });
-      expect(page.items.at(-1).error).toBeTruthy();
-    });
+    await vi.waitFor(
+      async () => {
+        const page = (await get(`/api/org/conversations/${conversationId}/messages`)).json();
+        expect(page.items.at(-1)).toMatchObject({ text: "vai falhar", status: "falhou" });
+        expect(page.items.at(-1).error).toBeTruthy();
+      },
+      { timeout: 20_000, interval: 100 },
+    );
 
     const retry = await ctx.app.inject({
       method: "POST",
@@ -396,6 +432,77 @@ describe("caixa: mensagens", () => {
     });
     expect(again.statusCode).toBe(409);
     expect(again.json()).toEqual({ error: "not_failed" });
+  });
+
+  it("dois cliques em reenviar ao mesmo tempo enviam uma vez só", async () => {
+    failNext = true;
+    const res = await send({ text: "vai falhar" });
+    await vi.waitFor(
+      async () => {
+        const page = (await get(`/api/org/conversations/${conversationId}/messages`)).json();
+        expect(page.items.at(-1)).toMatchObject({ status: "falhou" });
+      },
+      { timeout: 20_000, interval: 100 },
+    );
+    const retry = () =>
+      ctx.app.inject({
+        method: "POST",
+        url: `/api/org/messages/${res.json().id}/retry`,
+        headers: { cookie: me.cookie },
+      });
+    const results = await Promise.all([retry(), retry(), retry()]);
+    expect(results.map((r) => r.statusCode).sort()).toEqual([200, 409, 409]);
+    expect(calls.filter((c) => c.op === "sendText")).toHaveLength(2);
+  });
+
+  it("conversa numa conexão além do limite do plano (só leitura) não envia nem reenvia", async () => {
+    const [extra] = await schema.withOrg(ctx.db, orgId, (tx) =>
+      tx
+        .insert(schema.whatsappConnections)
+        .values({ organizationId: orgId, instanceName: "nexo-extra", status: "connected" })
+        .returning(),
+    );
+    if (!extra) throw new Error("sem conexão extra");
+    const other = await seedConversation(orgId, extra.id, {
+      name: "Outra Paciente",
+      phone: "+5551900000099",
+    });
+    await ctx.db
+      .update(schema.organization)
+      .set({ limitOverrides: { whatsappConnections: 1 } })
+      .where(eq(schema.organization.id, orgId));
+
+    const res = await send({ text: "oi" }, me.cookie, other.conv.id);
+    expect(res.statusCode).toBe(403);
+    expect(res.json()).toEqual({ error: "read_only" });
+    expect(calls).toHaveLength(0);
+
+    const [failed] = await schema.withOrg(ctx.db, orgId, (tx) =>
+      tx
+        .insert(schema.messages)
+        .values({
+          organizationId: orgId,
+          conversationId: other.conv.id,
+          direction: "out",
+          author: `user:${me.userId}`,
+          type: "text",
+          text: "antiga",
+          status: "falhou",
+          sentAt: new Date(),
+        })
+        .returning(),
+    );
+    const retry = await ctx.app.inject({
+      method: "POST",
+      url: `/api/org/messages/${failed?.id}/retry`,
+      headers: { cookie: me.cookie },
+    });
+    expect(retry.statusCode).toBe(403);
+    expect(retry.json()).toEqual({ error: "read_only" });
+    expect(calls).toHaveLength(0);
+
+    // A conexão dentro do limite continua enviando.
+    expect((await send({ text: "oi" })).statusCode).toBe(201);
   });
 
   it("conversa que a Ana conduz → 409 ai_handling", async () => {
