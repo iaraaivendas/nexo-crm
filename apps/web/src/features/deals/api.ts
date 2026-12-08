@@ -16,9 +16,17 @@ export function useCreateDeal() {
   return useMutation({
     mutationFn: (input: DealCreate) =>
       apiFetch<Deal>("/api/org/deals", { method: "POST", json: input }),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ["deals"] });
+    // Fica pendente até a ficha e a conversa voltarem com o card: o "Criar card" segue travado
+    // e não sobra janela para um segundo clique criar um card repetido.
+    onSuccess: async () => {
       void qc.invalidateQueries({ queryKey: ["contacts"] });
+      void qc.invalidateQueries({ queryKey: ["conversations"] });
+      void qc.invalidateQueries({ queryKey: ["timeline"] });
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["deals"] }),
+        qc.invalidateQueries({ queryKey: ["contact"] }),
+        qc.invalidateQueries({ queryKey: ["conversation"] }),
+      ]);
     },
   });
 }
