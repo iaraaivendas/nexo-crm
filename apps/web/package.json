@@ -9,7 +9,8 @@
     "typecheck": "tsc -b",
     "test": "vitest run --passWithNoTests",
     "preview": "vite preview",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "e2e:real": "playwright test -c playwright.real.config.ts"
   },
   "dependencies": {
     "@date-fns/tz": "^1.5.0",

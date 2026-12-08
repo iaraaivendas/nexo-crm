@@ -44,6 +44,11 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+      # A interface contra a API de verdade (banco de teste já migrado pelo pnpm test).
+      - name: Navegador do e2e real
+        run: pnpm --filter @nexo/web exec playwright install --with-deps chromium
+      - name: E2E contra a API real
+        run: pnpm --filter @nexo/web e2e:real
 
   e2e:
     runs-on: ubuntu-latest
