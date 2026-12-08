@@ -14,6 +14,8 @@ import { authenticateApiKey } from "../../lib/api-keys.ts";
 import { Forbidden, HttpError, PlanLimitError } from "../../lib/errors.ts";
 
 const LEADS_PATH = "/api/v1/agent/leads";
+/** Evento recusado na entrada (403/422): fica registrado para a Saúde, nunca é reprocessado. */
+export const AGENT_REJECTED_EVENT = "lead.rejected";
 
 /** Documento OpenAPI da API de agentes, servido em `/api/docs`. */
 function openApiDocument() {
@@ -54,7 +56,29 @@ export const agentLeadRoutes: FastifyPluginAsync = async (app) => {
     const header = request.headers.authorization ?? "";
     const plain = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
     const auth = plain ? await authenticateApiKey(app.db, plain) : null;
+    // Sem chave válida não há organização a quem atribuir o evento: só o log.
     if (!auth) throw new HttpError(401, { error: "unauthorized" });
+
+    /** Grava a recusa (SPEC F6: "fica registrado") e marca o agente, depois devolve o erro. */
+    const reject = async (error: string, thrown: Error): Promise<never> => {
+      request.log.warn({ agentId: auth.agentId, error }, "evento de agente recusado");
+      await schema.withOrg(app.db, auth.orgId, async (tx) => {
+        await tx.insert(schema.webhookEvents).values({
+          organizationId: auth.orgId,
+          source: "agent_api",
+          agentId: auth.agentId,
+          event: AGENT_REJECTED_EVENT,
+          payload: (request.body ?? {}) as object,
+          error,
+          processedAt: new Date(),
+        });
+        await tx
+          .update(schema.agents)
+          .set({ lastError: error })
+          .where(eq(schema.agents.id, auth.agentId));
+      });
+      throw thrown;
+    };
 
     const { agent, org } = await schema.withSuperadmin(app.db, async (tx) => {
       const [agentRow] = await tx
@@ -67,13 +91,24 @@ export const agentLeadRoutes: FastifyPluginAsync = async (app) => {
         .where(eq(schema.organization.id, auth.orgId));
       return { agent: agentRow, org: orgRow };
     });
-    if (!agent?.active || !org) throw Forbidden("agent_inactive");
+    if (!agent || !org) throw Forbidden("agent_inactive");
+    if (!agent.active) await reject("agent_inactive", Forbidden("agent_inactive"));
     const limits = resolveLimits(org.plan as Plan, org.overrides as Partial<PlanLimits> | null);
     if (!allows(limits, "agentApi", true)) {
-      throw new PlanLimitError("agentApi", requiredPlanFor("agentApi", true));
+      await reject(
+        "plan_limit: agentApi",
+        new PlanLimitError("agentApi", requiredPlanFor("agentApi", true)),
+      );
     }
 
-    const event = AgentLeadEventSchema.parse(request.body);
+    const parsed = AgentLeadEventSchema.safeParse(request.body);
+    if (!parsed.success) {
+      const summary = parsed.error.issues
+        .map((i) => `${i.path.map(String).join(".") || "corpo"}: ${i.message}`)
+        .join("; ");
+      return reject(`validation: ${summary}`.slice(0, 1000), parsed.error);
+    }
+    const event = parsed.data;
     const [row] = await schema.withOrg(app.db, auth.orgId, (tx) =>
       tx
         .insert(schema.webhookEvents)

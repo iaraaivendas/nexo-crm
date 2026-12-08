@@ -66,4 +66,33 @@ describe("superadmin › saúde", () => {
     const jobs = await ctx.queues?.evolutionEvents.getJobs(["waiting"]);
     expect(jobs?.map((j) => j.data)).toEqual([{ eventId: ev?.id }]);
   });
+
+  it("evento recusado na entrada da API de agentes não é reprocessado (409)", async () => {
+    const cookie = await superadminSession(ctx);
+    const org = await seedOrganization(ctx.db, { name: "Clínica A" });
+    const [ev] = await schema.withOrg(ctx.db, org.id, (tx) =>
+      tx
+        .insert(schema.webhookEvents)
+        .values({
+          organizationId: org.id,
+          source: "agent_api",
+          event: "lead.rejected",
+          payload: {},
+          error: "agent_inactive",
+          processedAt: new Date(),
+        })
+        .returning(),
+    );
+    const re = await ctx.app.inject({
+      method: "POST",
+      url: `/api/superadmin/health/reprocess/${ev?.id}`,
+      headers: { cookie },
+    });
+    expect(re.statusCode).toBe(409);
+    expect(re.json()).toEqual({ error: "not_reprocessable" });
+    const [after] = await schema.withSuperadmin(ctx.db, (tx) =>
+      tx.select().from(schema.webhookEvents),
+    );
+    expect(after?.error).toBe("agent_inactive");
+  });
 });

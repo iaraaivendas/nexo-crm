@@ -3,8 +3,9 @@ import { asc, desc, eq, isNotNull, sql } from "drizzle-orm";
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { audit } from "../../lib/audit.ts";
-import { NotFound } from "../../lib/errors.ts";
+import { Conflict, NotFound } from "../../lib/errors.ts";
 import { requireSuperadmin } from "../../plugins/superadmin.ts";
+import { AGENT_REJECTED_EVENT } from "../v1/agent-leads.ts";
 
 const params = z.object({ eventId: z.uuid() });
 
@@ -94,13 +95,21 @@ export const superadminHealthRoutes: FastifyPluginAsync = async (app) => {
 
   app.post("/api/superadmin/health/reprocess/:eventId", async (request) => {
     const { eventId } = params.parse(request.params);
-    const [row] = await schema.withSuperadmin(app.db, (tx) =>
-      tx
+    const row = await schema.withSuperadmin(app.db, async (tx) => {
+      const [found] = await tx
+        .select({ event: schema.webhookEvents.event })
+        .from(schema.webhookEvents)
+        .where(eq(schema.webhookEvents.id, eventId));
+      if (!found) throw NotFound();
+      // Recusado na entrada (agente inativo, plano, corpo inválido): reprocessar pularia a checagem.
+      if (found.event === AGENT_REJECTED_EVENT) throw Conflict("not_reprocessable");
+      const [updated] = await tx
         .update(schema.webhookEvents)
         .set({ error: null, processedAt: null })
         .where(eq(schema.webhookEvents.id, eventId))
-        .returning(),
-    );
+        .returning();
+      return updated;
+    });
     if (!row) throw NotFound();
     const queue =
       row.source === "agent_api" ? app.queues?.agentEvents : app.queues?.evolutionEvents;

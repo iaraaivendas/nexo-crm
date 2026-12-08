@@ -107,6 +107,53 @@ describe("POST /api/v1/agent/leads", () => {
     expect(jobs.map((j) => j.data.eventId).sort()).toEqual(rows.map((r) => r.id).sort());
   });
 
+  it("recusa com chave válida (403/422) fica registrada com o erro e marca o agente; 401 não grava", async () => {
+    expect((await send(event, "Bearer nexo_invalida")).statusCode).toBe(401);
+
+    await ctx.db
+      .update(schema.organization)
+      .set({ plan: "essencial" })
+      .where(eq(schema.organization.id, orgId));
+    expect((await send(event)).statusCode).toBe(403);
+    await ctx.db
+      .update(schema.organization)
+      .set({ plan: "profissional" })
+      .where(eq(schema.organization.id, orgId));
+    await schema.withOrg(ctx.db, orgId, (tx) =>
+      tx.update(schema.agents).set({ active: false }).where(eq(schema.agents.id, agentId)),
+    );
+    expect((await send(event)).statusCode).toBe(403);
+    await schema.withOrg(ctx.db, orgId, (tx) =>
+      tx.update(schema.agents).set({ active: true }).where(eq(schema.agents.id, agentId)),
+    );
+    const { telefone: _t, ...semTelefone } = event;
+    expect((await send(semTelefone)).statusCode).toBe(422);
+
+    const rows = await schema.withOrg(ctx.db, orgId, (tx) =>
+      tx
+        .select()
+        .from(schema.webhookEvents)
+        .where(eq(schema.webhookEvents.source, "agent_api"))
+        .orderBy(schema.webhookEvents.receivedAt),
+    );
+    expect(rows.map((r) => r.error)).toEqual([
+      "plan_limit: agentApi",
+      "agent_inactive",
+      expect.stringMatching(/^validation: .*telefone/),
+    ]);
+    for (const row of rows) {
+      expect(row).toMatchObject({ agentId, event: "lead.rejected" });
+      expect(row.processedAt).not.toBeNull();
+    }
+    expect(rows[2]?.payload).toMatchObject({ event_id: "exec-123" });
+
+    const [agent] = await schema.withOrg(ctx.db, orgId, (tx) =>
+      tx.select().from(schema.agents).where(eq(schema.agents.id, agentId)),
+    );
+    expect(agent?.lastError).toBe(rows[2]?.error);
+    expect((await ctx.queues?.agentEvents.getJobs(["waiting"])) ?? []).toHaveLength(0);
+  });
+
   it("documentação OpenAPI em /api/docs", async () => {
     const res = await ctx.app.inject({ method: "GET", url: "/api/docs" });
     expect(res.statusCode).toBe(200);
