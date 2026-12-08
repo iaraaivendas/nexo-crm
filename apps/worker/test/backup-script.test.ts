@@ -4,7 +4,8 @@
  *
  * Roda o script com `bash`, não com `sh`: no contêiner o `/bin/sh` é o ash do busybox (tem
  * `set -o pipefail`); no CI (Ubuntu) o `sh` é o dash, que não tem; no Windows (Git Bash) o
- * `sh` já é o bash. `pg_dump` e `rclone` falsos ficam na frente do PATH; o R2 vira uma pasta.
+ * `sh` já é o bash. `pg_dump`, `age` e `rclone` falsos ficam na frente do PATH; o R2 vira
+ * uma pasta.
  */
 import { spawnSync } from "node:child_process";
 import {
@@ -36,6 +37,14 @@ echo "pg_dump: error: connection to server failed" >&2
 exit 1
 `;
 
+/** age falso: "-r <chave> -o <saída> <entrada>" grava "FAKE-AGE <chave>" e depois a entrada. */
+const AGE = `#!/bin/sh
+[ -n "\${FAKE_AGE_FAILS:-}" ] && { echo "age: falhou" >&2; exit 1; }
+r=""; o=""
+while [ $# -gt 1 ]; do case "$1" in -r) r="$2"; shift 2;; -o) o="$2"; shift 2;; *) break;; esac; done
+{ printf 'FAKE-AGE %s\\n' "$r"; cat "$1"; } > "$o"
+`;
+
 /** rclone falso: anota cada chamada; "r2:<bucket>/<caminho>" vira <pasta>/<bucket>/<caminho>. */
 const RCLONE = `#!/bin/sh
 echo "$*" >> "$FAKE_RCLONE_LOG"
@@ -65,6 +74,16 @@ function gunzipOrNull(data: Buffer): string | null {
   }
 }
 
+/** Arquivo "cifrado" pelo age falso: a primeira linha diz a chave; o resto é o .gz. */
+function openFakeAge(data: Buffer): { header: string; content: string | null } {
+  const eol = data.indexOf(0x0a);
+  if (eol < 0) return { header: data.toString("utf8"), content: null };
+  return {
+    header: data.subarray(0, eol).toString("utf8"),
+    content: gunzipOrNull(data.subarray(eol + 1)),
+  };
+}
+
 function runBackup(pgDump: string, extraEnv: Record<string, string> = {}) {
   const dir = mkdtempSync(join(tmpdir(), "nexo-backup-"));
   const bin = join(dir, "bin");
@@ -73,6 +92,7 @@ function runBackup(pgDump: string, extraEnv: Record<string, string> = {}) {
   mkdirSync(r2);
   for (const [name, body] of [
     ["pg_dump", pgDump],
+    ["age", AGE],
     ["rclone", RCLONE],
   ] as const) {
     writeFileSync(join(bin, name), body);
@@ -91,6 +111,7 @@ function runBackup(pgDump: string, extraEnv: Record<string, string> = {}) {
       R2_ACCESS_KEY_ID: "id",
       R2_SECRET_ACCESS_KEY: "segredo",
       R2_BUCKET: "bucket",
+      BACKUP_AGE_RECIPIENT: "age1chavepublica",
       FAKE_R2: r2.replace(/\\/g, "/"),
       FAKE_RCLONE_LOG: log.replace(/\\/g, "/"),
       ...extraEnv,
@@ -105,7 +126,7 @@ function runBackup(pgDump: string, extraEnv: Record<string, string> = {}) {
     rclone: readFileSync(log, "utf8").trim().split("\n").filter(Boolean),
     uploaded: uploaded.map((name) => ({
       name,
-      content: gunzipOrNull(readFileSync(join(uploadedDir, name))),
+      ...openFakeAge(readFileSync(join(uploadedDir, name))),
     })),
   };
 }
@@ -133,14 +154,34 @@ describe("infra/backup/backup.sh now", () => {
     expect(r.rclone.some((c) => c.startsWith("delete"))).toBe(false);
   });
 
-  it("sucesso → envia o dump completo, confere no R2, apaga os antigos e diz 'backup ok'", () => {
+  it("sem a chave pública → sai com erro antes de tudo, não envia e não apaga", () => {
+    const r = runBackup(DUMP_OK, { BACKUP_AGE_RECIPIENT: "" });
+    expect(r.status).not.toBe(0);
+    expect(r.stderr).toContain("BACKUP_AGE_RECIPIENT");
+    expect(r.stdout).not.toContain("backup ok");
+    expect(r.uploaded).toEqual([]);
+    expect(r.rclone.some((c) => c.startsWith("delete"))).toBe(false);
+  });
+
+  it("a cifra falha → sai com erro, não envia e não apaga os antigos", () => {
+    const r = runBackup(DUMP_OK, { FAKE_AGE_FAILS: "1" });
+    expect(r.status).not.toBe(0);
+    expect(r.stderr).toContain("a cifra não terminou");
+    expect(r.stdout).not.toContain("backup ok");
+    expect(r.uploaded).toEqual([]);
+    expect(r.rclone.some((c) => c.startsWith("delete"))).toBe(false);
+  });
+
+  it("sucesso → envia o dump cifrado com a chave pública, confere no R2, apaga os antigos e diz 'backup ok'", () => {
     const r = runBackup(DUMP_OK);
     expect(r.stderr).toBe("");
     expect(r.status).toBe(0);
     expect(r.stdout).toMatch(
-      /backup ok: r2:bucket\/backups\/nexo-\d{4}-\d{2}-\d{2}-\d{4}\.sql\.gz/,
+      /backup ok: r2:bucket\/backups\/nexo-\d{4}-\d{2}-\d{2}-\d{4}\.sql\.gz\.age/,
     );
     expect(r.uploaded).toHaveLength(1);
+    expect(r.uploaded[0]?.name).toMatch(/^nexo-\d{4}-\d{2}-\d{2}-\d{4}\.sql\.gz\.age$/);
+    expect(r.uploaded[0]?.header).toBe("FAKE-AGE age1chavepublica");
     expect(r.uploaded[0]?.content).toContain("PostgreSQL database dump complete");
     const deleteAt = r.rclone.findIndex((c) => c.startsWith("delete --min-age 30d"));
     const uploadAt = r.rclone.findIndex((c) => c.startsWith("copyto") || c.startsWith("rcat"));

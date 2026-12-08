@@ -40,9 +40,9 @@ COPY infra/caddy/Caddyfile /etc/caddy/Caddyfile
 COPY --from=web-build /app/apps/web/dist /srv
 
 # Backup diário do Postgres para o R2 (pg_dump da mesma versão do banco: mantenha igual ao
-# postgres do docker-compose.prod.yml).
+# postgres do docker-compose.prod.yml). O age cifra o dump com a chave pública antes do envio.
 FROM postgres:16.16-alpine AS backup
-RUN apk add --no-cache rclone tzdata
+RUN apk add --no-cache age rclone tzdata
 COPY infra/backup/backup.sh /usr/local/bin/backup.sh
 RUN chmod +x /usr/local/bin/backup.sh
 ENTRYPOINT ["/usr/local/bin/backup.sh"]
