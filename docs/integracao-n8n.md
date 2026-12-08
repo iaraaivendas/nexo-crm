@@ -42,24 +42,30 @@ Nunca mexa primeiro no workflow que atende pacientes.
 
 ```json
 {
-  "event_id": "{{ $execution.id }}-{{ $json.telefone }}",
-  "telefone": "{{ $json.telefone }}",
-  "status_funil": "{{ $json.status_funil }}",
-  "atualizado_em": "{{ $now.toISO() }}",
-  "nome": "{{ $json.nome }}",
-  "procedimento": "{{ $json.procedimento }}",
-  "unidade": "{{ $json.unidade }}",
-  "temperatura": "{{ $json.temperatura }}",
-  "origem": "{{ $json.origem }}",
-  "campanha": "{{ $json.campanha }}",
+  "event_id": {{ JSON.stringify($execution.id + "-" + $json.telefone) }},
+  "telefone": {{ JSON.stringify(String($json.telefone ?? "")) }},
+  "status_funil": {{ JSON.stringify(String($json.status_funil ?? "")) }},
+  "atualizado_em": {{ JSON.stringify($now.toISO()) }},
+  "nome": {{ JSON.stringify($json.nome ?? null) }},
+  "procedimento": {{ JSON.stringify($json.procedimento ?? null) }},
+  "unidade": {{ JSON.stringify($json.unidade ?? null) }},
+  "temperatura": {{ JSON.stringify($json.temperatura ?? null) }},
+  "origem": {{ JSON.stringify($json.origem ?? null) }},
+  "campanha": {{ JSON.stringify($json.campanha ?? null) }},
   "em_handoff": {{ $json.em_handoff ?? false }},
-  "handoff": { "tipo": "{{ $json.handoff_tipo }}", "motivo": "{{ $json.handoff_motivo }}", "destino": "{{ $json.handoff_destino }}" },
-  "pre_reserva": "{{ $json.pre_reserva }}",
+  "handoff": {
+    "tipo": {{ JSON.stringify($json.handoff_tipo ?? null) }},
+    "motivo": {{ JSON.stringify($json.handoff_motivo ?? null) }},
+    "destino": {{ JSON.stringify($json.handoff_destino ?? null) }}
+  },
+  "pre_reserva": {{ JSON.stringify($json.pre_reserva ?? null) }},
   "opt_in_followup": {{ $json.opt_in_followup ?? false }}
 }
 ```
 
-Os nomes depois de `$json.` precisam ser os das colunas do `estado_lead` naquele ponto do fluxo. Se uma coluna tiver outro nome, troque só o que vem depois de `$json.`. Campos que a Ana não tem podem ser apagados do JSON. O CRM aceita campo ausente ou `null`.
+Cada texto vai dentro de `{{ JSON.stringify(...) }}` **sem aspas em volta**: o `JSON.stringify` já põe as aspas e protege aspas e quebras de linha do texto (um `handoff_motivo` com aspas ou com Enter quebraria o JSON montado com `"{{ $json.x }}"`). O `?? null` faz um campo que a Ana não tem chegar como `null`, e não como texto vazio. `telefone` e `status_funil` passam por `String(...)` porque o CRM espera texto mesmo quando a coluna é numérica; se faltarem, o CRM responde `422` dizendo qual campo. Os dois campos de sim/não (`em_handoff`, `opt_in_followup`) ficam sem `JSON.stringify`: são `true` ou `false`.
+
+Os nomes depois de `$json.` precisam ser os das colunas do `estado_lead` naquele ponto do fluxo. Se uma coluna tiver outro nome, troque só o que vem depois de `$json.`. Campos que a Ana não tem podem ser apagados do JSON (cuidado com a vírgula da linha anterior). O CRM aceita campo ausente ou `null`.
 
 5. Em **Options**, adicione:
    - **Timeout**: `5000`
