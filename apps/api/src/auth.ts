@@ -3,7 +3,7 @@ import * as schema from "@nexo/db";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError } from "better-auth/api";
-import { admin, organization } from "better-auth/plugins";
+import { admin, organization, twoFactor } from "better-auth/plugins";
 import { createAccessControl } from "better-auth/plugins/access";
 import * as adminAccess from "better-auth/plugins/admin/access";
 import * as orgAccess from "better-auth/plugins/organization/access";
@@ -105,6 +105,9 @@ export function createAuth({ db, config, sendMail }: AuthDeps) {
       },
     },
     plugins: [
+      // Segundo fator (app autenticador). Só o superadmin é obrigado; o desligamento
+      // não é aberto ao navegador (ver PUBLIC_AUTH_ROUTES).
+      twoFactor({ issuer: "Nexo CRM" }),
       admin({
         ac: platformAc,
         roles: platformRoles,

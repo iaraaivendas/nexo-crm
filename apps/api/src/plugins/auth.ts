@@ -15,6 +15,8 @@ export interface SessionUser {
   name: string;
   email: string;
   role: PlatformRole;
+  /** App autenticador confirmado (obrigatório para o superadmin agir). */
+  twoFactorEnabled: boolean;
 }
 
 export interface Session {
@@ -48,7 +50,10 @@ declare module "fastify" {
 async function loadSession(app: FastifyInstance, request: FastifyRequest) {
   const result = await app.auth.api.getSession({ headers: fromNodeHeaders(request.headers) });
   if (!result) return;
-  const u = result.user as typeof result.user & { role?: string | null };
+  const u = result.user as typeof result.user & {
+    role?: string | null;
+    twoFactorEnabled?: boolean | null;
+  };
   const s = result.session as typeof result.session & {
     activeOrganizationId?: string | null;
     impersonatedBy?: string | null;
@@ -58,6 +63,7 @@ async function loadSession(app: FastifyInstance, request: FastifyRequest) {
     name: u.name,
     email: u.email,
     role: u.role === "superadmin" ? "superadmin" : "user",
+    twoFactorEnabled: u.twoFactorEnabled === true,
   };
   request.session = {
     id: s.id,
@@ -95,7 +101,8 @@ export async function loadOrgContext(
       ),
     )
     .limit(1);
-  if (!membership && user.role !== "superadmin") return null;
+  // Sem associação, só o superadmin com o segundo fator ligado entra.
+  if (!membership && !(user.role === "superadmin" && user.twoFactorEnabled)) return null;
   const plan = org.plan as Plan;
   return {
     org: {
@@ -125,6 +132,11 @@ const PUBLIC_AUTH_ROUTES = new Set([
   "POST request-password-reset",
   "POST reset-password",
   "POST organization/accept-invitation",
+  // segundo fator: cadastrar o app e confirmar o código (no cadastro e no login).
+  // Desligar (two-factor/disable) e trocar os códigos reserva ficam fechados.
+  "POST two-factor/enable",
+  "POST two-factor/verify-totp",
+  "POST two-factor/verify-backup-code",
 ]);
 
 export function isPublicAuthRoute(method: string, path: string): boolean {

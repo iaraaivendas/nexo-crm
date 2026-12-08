@@ -198,5 +198,12 @@ export async function superadminSession(ctx: TestContext): Promise<string> {
     .update(schema.user)
     .set({ role: "superadmin" })
     .where(eq(schema.user.email, SUPERADMIN_EMAIL));
-  return signIn(ctx.app, SUPERADMIN_EMAIL);
+  const cookie = await signIn(ctx.app, SUPERADMIN_EMAIL);
+  // Liga o segundo fator depois do login: a sessão já existe e o superadmin passa nas rotas.
+  // O fluxo real do app autenticador é coberto em superadmin-2fa.test.ts.
+  await ctx.db
+    .update(schema.user)
+    .set({ twoFactorEnabled: true })
+    .where(eq(schema.user.email, SUPERADMIN_EMAIL));
+  return cookie;
 }
