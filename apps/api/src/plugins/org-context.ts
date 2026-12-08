@@ -1,5 +1,6 @@
 import { type Tx, withOrg } from "@nexo/db";
 import type { FastifyReply, FastifyRequest } from "fastify";
+import { audit } from "../lib/audit.ts";
 import { Forbidden } from "../lib/errors.ts";
 import { loadOrgContext, type OrgContext, type OrgRole } from "./auth.ts";
 
@@ -29,6 +30,31 @@ export function requireRole(role: "admin") {
     if (request.user?.role === "superadmin") return;
     if (request.membership?.role !== role) throw Forbidden();
   };
+}
+
+const READ_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+
+/**
+ * onResponse: toda escrita que deu certo feita pelo superadmin dentro de uma organização
+ * entra na auditoria. Uma falha aqui vai só para o log; a resposta já saiu.
+ */
+export async function auditSuperadminWrite(request: FastifyRequest, reply: FastifyReply) {
+  if (request.user?.role !== "superadmin" || !request.org) return;
+  if (READ_METHODS.has(request.method) || reply.statusCode >= 400) return;
+  try {
+    await audit(request.server.db, {
+      actorUserId: request.user.id,
+      action: "superadmin_write",
+      organizationId: request.org.id,
+      data: {
+        method: request.method,
+        route: request.routeOptions.url ?? null,
+        status: reply.statusCode,
+      },
+    });
+  } catch (err) {
+    request.log.error({ err }, "falha ao gravar a auditoria da escrita do superadmin");
+  }
 }
 
 /** Transação com RLS da organização da requisição. */

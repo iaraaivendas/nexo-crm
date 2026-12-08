@@ -2,15 +2,17 @@ import { base32 } from "@better-auth/utils/base32";
 import { createOTP } from "@better-auth/utils/otp";
 import * as schema from "@nexo/db";
 import { eq } from "drizzle-orm";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   cookieFrom,
   createTestApp,
+  memberSession,
   PASSWORD,
   SUPERADMIN_EMAIL,
   seedOrganization,
   signIn,
   signUp,
+  superadminSession,
   type TestContext,
   testConfig,
 } from "./helpers.ts";
@@ -26,6 +28,7 @@ const ENABLE = "/api/auth/two-factor/enable";
 const VERIFY_TOTP = "/api/auth/two-factor/verify-totp";
 const VERIFY_BACKUP = "/api/auth/two-factor/verify-backup-code";
 const ORGS = "/api/superadmin/organizations";
+const HOUR = 60 * 60 * 1000;
 
 function get(url: string, cookie: string) {
   return ctx.app.inject({ method: "GET", url, headers: { cookie } });
@@ -48,6 +51,18 @@ async function superadminWithout2fa(): Promise<string> {
     .set({ role: "superadmin" })
     .where(eq(schema.user.email, SUPERADMIN_EMAIL));
   return signIn(ctx.app, SUPERADMIN_EMAIL);
+}
+
+/** Token da sessão guardado no cookie assinado (`token.assinatura`). */
+function sessionToken(cookie: string): string {
+  const raw = cookie
+    .split("; ")
+    .find((c) => c.startsWith("better-auth.session_token="))
+    ?.slice("better-auth.session_token=".length);
+  if (!raw) throw new Error("cookie sem sessão");
+  const token = decodeURIComponent(raw).split(".")[0];
+  if (!token) throw new Error("cookie sem token");
+  return token;
 }
 
 /** Código atual do app autenticador para o segredo do totpURI. */
@@ -177,6 +192,73 @@ describe("superadmin › segundo fator", () => {
       .from(schema.user)
       .where(eq(schema.user.email, SUPERADMIN_EMAIL));
     expect(u?.twoFactorEnabled).toBe(false);
+  });
+
+  it("sessão de superadmin com mais de 12 h é revogada: 401 e a linha some", async () => {
+    const cookie = await superadminSession(ctx);
+    const [u] = await ctx.db
+      .select()
+      .from(schema.user)
+      .where(eq(schema.user.email, SUPERADMIN_EMAIL));
+    if (!u) throw new Error("sem superadmin");
+    const ageSession = (hours: number) =>
+      ctx.db
+        .update(schema.session)
+        .set({ createdAt: new Date(Date.now() - hours * HOUR) })
+        .where(eq(schema.session.userId, u.id));
+
+    const thisSession = () =>
+      ctx.db
+        .select()
+        .from(schema.session)
+        .where(eq(schema.session.token, sessionToken(cookie)));
+
+    await ageSession(11);
+    expect((await get(ORGS, cookie)).statusCode).toBe(200);
+    expect(await thisSession()).toHaveLength(1);
+
+    await ageSession(13);
+    expect((await get(ORGS, cookie)).statusCode).toBe(401);
+    // a sessão deste cookie some do banco (o cadastro abriu outra, que não foi usada)
+    expect(await thisSession()).toHaveLength(0);
+  });
+
+  it("sessão de membro com 13 h continua valendo", async () => {
+    const org = await seedOrganization(ctx.db);
+    const { cookie, userId } = await memberSession(ctx, org.id, "admin@a.exemplo.com", "admin");
+    await ctx.db
+      .update(schema.session)
+      .set({ createdAt: new Date(Date.now() - 13 * HOUR) })
+      .where(eq(schema.session.userId, userId));
+    expect((await get("/api/me", cookie)).statusCode).toBe(200);
+  });
+
+  it("escrita do superadmin dentro da organização entra na auditoria; leitura e escrita de admin comum não", async () => {
+    const org = await seedOrganization(ctx.db);
+    const cookie = await superadminSession(ctx);
+    const enter = await post(`/api/superadmin/organizations/${org.id}/enter`, cookie, {});
+    expect(enter.statusCode).toBe(200);
+
+    const created = await post("/api/org/pipelines", cookie, { name: "Funil do superadmin" });
+    expect(created.statusCode).toBe(201);
+    const writes = () =>
+      ctx.db.select().from(schema.auditLog).where(eq(schema.auditLog.action, "superadmin_write"));
+    await vi.waitFor(async () => {
+      const rows = await writes();
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({
+        organizationId: org.id,
+        data: { method: "POST", route: "/api/org/pipelines", status: 201 },
+      });
+    });
+
+    expect((await get("/api/org/pipelines", cookie)).statusCode).toBe(200);
+    const admin = await memberSession(ctx, org.id, "admin@a.exemplo.com", "admin");
+    const own = await post("/api/org/pipelines", admin.cookie, { name: "Funil da clínica" });
+    expect(own.statusCode).toBe(201);
+    // tempo para um gancho de resposta gravar, se fosse gravar
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(await writes()).toHaveLength(1);
   });
 
   it("two-factor/disable não existe para o navegador (404)", async () => {

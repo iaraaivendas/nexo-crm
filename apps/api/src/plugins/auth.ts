@@ -47,6 +47,9 @@ declare module "fastify" {
   }
 }
 
+/** A sessão do superadmin vale no máximo 12 horas desde o login. */
+export const SUPERADMIN_SESSION_MAX_MS = 12 * 60 * 60 * 1000;
+
 async function loadSession(app: FastifyInstance, request: FastifyRequest) {
   const result = await app.auth.api.getSession({ headers: fromNodeHeaders(request.headers) });
   if (!result) return;
@@ -58,6 +61,14 @@ async function loadSession(app: FastifyInstance, request: FastifyRequest) {
     activeOrganizationId?: string | null;
     impersonatedBy?: string | null;
   };
+  if (
+    u.role === "superadmin" &&
+    Date.now() - new Date(s.createdAt).getTime() > SUPERADMIN_SESSION_MAX_MS
+  ) {
+    // passou das 12 h: a sessão é revogada e o superadmin entra de novo (senha + código)
+    await app.db.delete(schema.session).where(eq(schema.session.id, s.id));
+    return;
+  }
   request.user = {
     id: u.id,
     name: u.name,

@@ -9,6 +9,7 @@ import type { AppConfig } from "./config.ts";
 import { registerErrorHandler } from "./lib/errors.ts";
 import { createMailer, type SendMail } from "./lib/mail.ts";
 import { authPlugin } from "./plugins/auth.ts";
+import { auditSuperadminWrite } from "./plugins/org-context.ts";
 import type { Queues } from "./queues.ts";
 import type { RealtimeHub } from "./realtime/hub.ts";
 import { realtimeRoutes } from "./realtime/ws.ts";
@@ -118,6 +119,7 @@ export async function buildApp(
       }),
   );
   await app.register(authPlugin, { auth, db: deps.db });
+  app.addHook("onResponse", auditSuperadminWrite);
   await app.register(healthRoutes);
   await app.register(meRoutes);
   await app.register(contactRoutes);
