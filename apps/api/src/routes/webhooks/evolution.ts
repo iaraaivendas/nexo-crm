@@ -24,15 +24,21 @@ function sameSecret(a: string, b: string): boolean {
 export const evolutionWebhookRoutes: FastifyPluginAsync = async (app) => {
   app.post(
     "/webhooks/evolution/:secret",
-    // Mídia vem em base64 no próprio webhook (vídeo/documento de até ~45 MB vira ~60 MB):
-    // um limite menor faria a Evolution receber 413 e a mensagem sumir da caixa.
-    { bodyLimit: 64 * 1024 * 1024 },
-    async (request, reply) => {
-      const expected = app.config.evolution.webhookSecret;
-      const { secret } = request.params as { secret: string };
-      if (!expected || !sameSecret(secret, expected))
-        return reply.code(404).send({ error: "not_found" });
-
+    {
+      // Mídia vem em base64 no próprio webhook (vídeo/documento de até ~45 MB vira ~60 MB):
+      // um limite menor faria a Evolution receber 413 e a mensagem sumir da caixa.
+      bodyLimit: 64 * 1024 * 1024,
+      // O segredo é conferido antes de ler o corpo: pedido sem ele não gasta memória nem CPU
+      // (sem isso, envios grandes sem login derrubavam a API).
+      onRequest: async (request, reply) => {
+        const expected = app.config.evolution.webhookSecret;
+        const { secret } = request.params as { secret: string };
+        if (!expected || !sameSecret(secret, expected)) {
+          return reply.code(404).send({ error: "not_found" });
+        }
+      },
+    },
+    async (request) => {
       const parsed = payloadSchema.safeParse(request.body);
       if (!parsed.success) {
         request.log.warn(

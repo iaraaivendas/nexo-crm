@@ -42,6 +42,17 @@ describe("POST /webhooks/evolution/:secret", () => {
     expect(await events()).toHaveLength(0);
   });
 
+  it("segredo errado é recusado antes de ler o corpo (JSON quebrado → 404, não 400)", async () => {
+    const res = await ctx.app.inject({
+      method: "POST",
+      url: "/webhooks/evolution/errado",
+      headers: { "content-type": "application/json" },
+      payload: "{ isto não é json",
+    });
+    expect(res.statusCode).toBe(404);
+    expect(res.json()).toEqual({ error: "not_found" });
+  });
+
   it("instância desconhecida → 200 e nada gravado", async () => {
     const res = await post({ ...fixture("connection.update"), instance: "desconhecida" });
     expect(res.statusCode).toBe(200);
