@@ -41,10 +41,10 @@ function stubApi(connectDelayMs = 0) {
 
 function renderDialog() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const Wrapper = ({ children }: { children: ReactNode }) => (
+  const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={qc}>{children}</QueryClientProvider>
   );
-  const view = render(<QrDialog connection={CONN} onClose={() => {}} />, { wrapper: Wrapper });
+  const view = render(<QrDialog connection={CONN} onClose={() => {}} />, { wrapper });
   return {
     close: () => view.rerender(<QrDialog connection={null} onClose={() => {}} />),
   };
