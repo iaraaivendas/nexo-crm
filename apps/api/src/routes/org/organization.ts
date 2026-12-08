@@ -8,17 +8,13 @@ import { z } from "zod";
 import { audit } from "../../lib/audit.ts";
 import { Invalid, NotFound } from "../../lib/errors.ts";
 import { logoKey, logoUrl, MAX_LOGO_BYTES, sniffImage } from "../../lib/logo.ts";
+import { timezoneSchema } from "../../lib/timezone.ts";
 import { requireOrg, requireRole } from "../../plugins/org-context.ts";
 
 const patchBody = z
   .object({
     name: z.string().trim().min(2).max(120),
-    timezone: z
-      .string()
-      .refine(
-        (tz) => Intl.supportedValuesOf("timeZone").includes(tz) || tz === "UTC",
-        "fuso inválido",
-      ),
+    timezone: timezoneSchema,
   })
   .partial();
 

@@ -7,6 +7,7 @@ import { z } from "zod";
 import { audit } from "../../lib/audit.ts";
 import { Conflict, NotFound } from "../../lib/errors.ts";
 import { invitationMail } from "../../lib/mail-templates.ts";
+import { timezoneSchema } from "../../lib/timezone.ts";
 import { requireSuperadmin } from "../../plugins/superadmin.ts";
 import { orgDetail, orgSummaries } from "../../superadmin/present.ts";
 
@@ -29,7 +30,7 @@ const createBody = z.object({
     .trim()
     .toLowerCase()
     .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "use letras minúsculas, números e hífen"),
-  timezone: z.string().default("America/Sao_Paulo"),
+  timezone: timezoneSchema.default("America/Sao_Paulo"),
   plan: planSchema,
   adminEmail: z.email().transform((e) => e.toLowerCase()),
 });
@@ -38,7 +39,7 @@ const patchBody = z.object({
   name: z.string().trim().min(2).max(120).optional(),
   plan: planSchema.optional(),
   limitOverrides: limitOverridesSchema.nullable().optional(),
-  timezone: z.string().optional(),
+  timezone: timezoneSchema.optional(),
 });
 
 const idParams = z.object({ id: z.string().min(1) });

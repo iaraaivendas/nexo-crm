@@ -120,6 +120,31 @@ describe("superadmin › organizações", () => {
     expect(res.statusCode).toBe(409);
   });
 
+  it("fuso desconhecido → 422 ao criar e ao editar; o fuso gravado não muda", async () => {
+    const cookie = await superadminSession(ctx);
+    const created = await ctx.app.inject({
+      method: "POST",
+      url: "/api/superadmin/organizations",
+      headers: { cookie },
+      payload: { ...newOrg, timezone: "Marte/Base_Alfa" },
+    });
+    expect(created.statusCode).toBe(422);
+
+    const org = await seedOrganization(ctx.db, { slug: "outra" });
+    const patch = await ctx.app.inject({
+      method: "PATCH",
+      url: `/api/superadmin/organizations/${org.id}`,
+      headers: { cookie },
+      payload: { timezone: "brasil" },
+    });
+    expect(patch.statusCode).toBe(422);
+    const [row] = await ctx.db
+      .select({ timezone: schema.organization.timezone })
+      .from(schema.organization)
+      .where(eq(schema.organization.id, org.id));
+    expect(row?.timezone).toBe("America/Sao_Paulo");
+  });
+
   it("lista, muda o plano com override e entra como, gravando audit_log", async () => {
     const cookie = await superadminSession(ctx);
     const a = await seedOrganization(ctx.db, { name: "Clínica A", plan: "essencial" });
