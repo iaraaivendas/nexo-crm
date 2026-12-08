@@ -154,6 +154,33 @@ describe("POST /api/v1/agent/leads", () => {
     expect((await ctx.queues?.agentEvents.getJobs(["waiting"])) ?? []).toHaveLength(0);
   });
 
+  it("121º evento no mesmo minuto → 429 com Retry-After e nada gravado", async () => {
+    for (let batch = 0; batch < 6; batch++) {
+      const res = await Promise.all(
+        Array.from({ length: 20 }, (_, i) => send({ ...event, event_id: `e-${batch}-${i}` })),
+      );
+      expect(res.every((r) => r.statusCode === 202)).toBe(true);
+    }
+    const blocked = await send({ ...event, event_id: "e-121" });
+    expect(blocked.statusCode).toBe(429);
+    expect(blocked.json()).toMatchObject({ error: "rate_limited" });
+    expect(Number(blocked.headers["retry-after"])).toBeGreaterThan(0);
+    const rows = await schema.withOrg(ctx.db, orgId, (tx) =>
+      tx.select().from(schema.webhookEvents).where(eq(schema.webhookEvents.source, "agent_api")),
+    );
+    expect(rows).toHaveLength(120);
+  });
+
+  it("grava o evento validado, sem campos desconhecidos do corpo", async () => {
+    const res = await send({ ...event, lixo: "x".repeat(1000) });
+    expect(res.statusCode).toBe(202);
+    const [row] = await schema.withOrg(ctx.db, orgId, (tx) =>
+      tx.select().from(schema.webhookEvents).where(eq(schema.webhookEvents.source, "agent_api")),
+    );
+    expect(row?.payload).toMatchObject({ event_id: "exec-123" });
+    expect(row?.payload).not.toHaveProperty("lixo");
+  });
+
   it("documentação OpenAPI em /api/docs", async () => {
     const res = await ctx.app.inject({ method: "GET", url: "/api/docs" });
     expect(res.statusCode).toBe(200);

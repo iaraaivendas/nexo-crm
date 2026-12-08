@@ -2,6 +2,21 @@ import { z } from "zod";
 
 const text = (max: number) => z.string().trim().max(max).nullish();
 
+/** Tamanho máximo de um texto em `campos` (o resto é cortado, o evento não é recusado). */
+const CAMPO_MAX = 2000;
+
+/**
+ * Valor de `campos`: só valor simples, que o painel do card sabe mostrar. Objeto e lista viram
+ * o texto JSON e texto longo é cortado, em vez de recusar o evento da Ana.
+ */
+const campoValue = z.preprocess(
+  (v) => {
+    const value = v !== null && typeof v === "object" ? JSON.stringify(v) : v;
+    return typeof value === "string" ? value.slice(0, CAMPO_MAX) : value;
+  },
+  z.union([z.string(), z.number(), z.boolean(), z.null()]),
+);
+
 const REQUIRED = new Set(["event_id", "telefone", "status_funil", "atualizado_em"]);
 const isBlank = (v: unknown) => typeof v === "string" && v.trim() === "";
 
@@ -42,7 +57,7 @@ export const AgentLeadEventSchema = z.preprocess(
     handoff: z.object({ tipo: text(100), motivo: text(500), destino: text(200) }).nullish(),
     pre_reserva: text(200),
     opt_in_followup: z.boolean().nullish(),
-    campos: z.record(z.string().max(60), z.unknown()).nullish(),
+    campos: z.record(z.string().max(60), campoValue).nullish(),
   }),
 );
 

@@ -67,4 +67,19 @@ describe("AgentLeadEventSchema", () => {
       ["atualizado_em", "event_id", "status_funil", "telefone"].sort(),
     );
   });
+  it("campos: objeto e lista viram texto JSON; texto longo é cortado em 2.000", () => {
+    const ev = AgentLeadEventSchema.parse({
+      ...base,
+      campos: { a: { x: 1 }, b: [1, 2], c: "ok", d: 3, e: true, f: null, g: "x".repeat(2500) },
+    });
+    expect(ev.campos).toEqual({
+      a: '{"x":1}',
+      b: "[1,2]",
+      c: "ok",
+      d: 3,
+      e: true,
+      f: null,
+      g: "x".repeat(2000),
+    });
+  });
 });
