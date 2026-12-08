@@ -99,6 +99,8 @@ function TimePage() {
         actions={
           <Button
             variant="primary"
+            // Sem a lista não dá para saber se há vaga no plano: espera carregar.
+            disabled={members.isPending || invites.isPending}
             onClick={() => {
               if (!blockedByPlan(used + 1)) setInviting(true);
             }}

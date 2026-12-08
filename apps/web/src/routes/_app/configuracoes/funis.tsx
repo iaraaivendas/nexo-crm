@@ -99,6 +99,8 @@ function FunisPage() {
           actions={
             <Button
               variant="primary"
+              // Sem a lista não dá para saber se cabe mais um no plano: espera carregar.
+              disabled={pipelines.isPending}
               onClick={() => {
                 if (!overLimit(active.length + 1)) setCreating(true);
               }}
