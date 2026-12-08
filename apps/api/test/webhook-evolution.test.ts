@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import * as schema from "@nexo/db";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { buildApp } from "../src/app.ts";
+import { loggerOptions } from "../src/logger.ts";
 import { createTestApp, seedOrganization, type TestContext, testConfig } from "./helpers.ts";
 
 const fixture = (name: string) =>
@@ -82,5 +84,47 @@ describe("POST /webhooks/evolution/:secret", () => {
     const res = await post(fixture("connection.update"));
     expect(res.statusCode).toBe(200);
     expect(await events()).toHaveLength(1);
+  });
+
+  it("apikey nula no corpo (Evolution que não expõe a apikey) → aceita o evento", async () => {
+    await connection();
+    const res = await post({ ...fixture("connection.update"), apikey: null });
+    expect(res.statusCode).toBe(200);
+    expect(await events()).toHaveLength(1);
+  });
+
+  it("mídia grande em base64 (acima de 10 MB) é aceita", async () => {
+    await connection();
+    const payload = fixture("messages.upsert.text");
+    payload.data.message = {
+      imageMessage: { mimetype: "image/jpeg" },
+      base64: "A".repeat(11 * 1024 * 1024),
+    };
+    const res = await post(payload);
+    expect(res.statusCode).toBe(200);
+    expect(await events()).toHaveLength(1);
+  });
+
+  it("o segredo da URL não vai para o log", async () => {
+    const lines: string[] = [];
+    const app = await buildApp(
+      { db: ctx.db, config: testConfig, evolution: null, queues: null, sendMail: async () => {} },
+      { logger: { ...loggerOptions, stream: { write: (line: string) => void lines.push(line) } } },
+    );
+    try {
+      await connection();
+      const res = await app.inject({
+        method: "POST",
+        url: `/webhooks/evolution/${secret}`,
+        payload: fixture("connection.update"),
+      });
+      expect(res.statusCode).toBe(200);
+    } finally {
+      await app.close();
+    }
+    const log = lines.join("\n");
+    expect(log).toContain("incoming request");
+    expect(log).toContain("/webhooks/evolution/***");
+    expect(log).not.toContain(secret);
   });
 });

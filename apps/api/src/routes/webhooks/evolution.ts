@@ -9,7 +9,9 @@ const payloadSchema = z
     event: z.string().min(1),
     instance: z.string().min(1),
     data: z.unknown(),
-    apikey: z.string().optional(),
+    // A Evolution só manda a apikey da instância com AUTHENTICATION_EXPOSE_IN_FETCH_INSTANCES;
+    // sem ela vem null. O segredo da URL é o que autentica; a apikey, quando vem, é conferida.
+    apikey: z.string().nullish(),
   })
   .loose();
 
@@ -22,7 +24,9 @@ function sameSecret(a: string, b: string): boolean {
 export const evolutionWebhookRoutes: FastifyPluginAsync = async (app) => {
   app.post(
     "/webhooks/evolution/:secret",
-    { bodyLimit: 10 * 1024 * 1024 },
+    // Mídia vem em base64 no próprio webhook (vídeo/documento de até ~45 MB vira ~60 MB):
+    // um limite menor faria a Evolution receber 413 e a mensagem sumir da caixa.
+    { bodyLimit: 64 * 1024 * 1024 },
     async (request, reply) => {
       const expected = app.config.evolution.webhookSecret;
       const { secret } = request.params as { secret: string };
