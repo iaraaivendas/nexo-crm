@@ -25,6 +25,21 @@ describe("Configurações › Time", () => {
     expect((await invite(cookie, "novo@exemplo.com")).statusCode).toBe(403);
   });
 
+  it("membro com papel desconhecido é tratado como usuario (403 em rota de admin)", async () => {
+    const org = await seedOrganization(ctx.db, { plan: "premium" });
+    const { cookie, userId } = await memberSession(ctx, org.id, "estranho@exemplo.com", "admin");
+    await ctx.db
+      .update(schema.member)
+      .set({ role: "owner" })
+      .where(eq(schema.member.userId, userId));
+    const res = await ctx.app.inject({
+      method: "GET",
+      url: "/api/org/invitations",
+      headers: { cookie },
+    });
+    expect(res.statusCode).toBe(403);
+  });
+
   it("admin convida; o 3º usuário numa Essencial dá plan_limit pedindo Profissional", async () => {
     const org = await seedOrganization(ctx.db, { plan: "essencial" });
     const { cookie } = await memberSession(ctx, org.id, "admin@exemplo.com", "admin");

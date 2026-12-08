@@ -107,7 +107,9 @@ export async function loadOrgContext(
       timezone: org.timezone,
       logoUrl: logoUrl(org.logo),
     },
-    role: membership?.role === "usuario" ? "usuario" : "admin",
+    // Membro só é admin com o papel "admin"; papel desconhecido vale como usuário comum.
+    // Sem associação, só o superadmin chega aqui, e ele age como admin.
+    role: membership ? (membership.role === "admin" ? "admin" : "usuario") : "admin",
   };
 }
 
