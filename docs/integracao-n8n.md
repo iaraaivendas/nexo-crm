@@ -69,7 +69,7 @@ Os nomes depois de `$json.` precisam ser os das colunas do `estado_lead` naquele
 
 5. Em **Options**, adicione:
    - **Timeout**: `5000`
-6. Nas configurações do nó (ícone de engrenagem → **Settings**), ligue **Continue On Fail** (em versões novas: **On Error → Continue**).
+6. Nas configurações do nó (ícone de engrenagem → **Settings**), ligue **Continue On Fail** (em versões novas: **On Error → Continue**) e **Retry On Fail**, com **Max Tries** `3` e **Wait Between Tries** `5000`. O CRM aceita até 120 envios por minuto por agente; acima disso responde `429`, e o n8n tenta de novo sozinho.
 7. Salve. Não mude nenhum outro nó.
 
 ### O que cada campo faz
@@ -93,6 +93,7 @@ Os nomes depois de `$json.` precisam ser os das colunas do `estado_lead` naquele
 | `403 plan_limit` | A organização está no plano Essencial | Mude o plano da organização no Superadmin |
 | `403 agent_inactive` | O agente foi desativado | Reative o agente no Superadmin |
 | `422` | Faltou campo obrigatório ou formato errado | A resposta diz qual campo (`issues`) |
+| `429` | Mais de 120 envios no mesmo minuto para este agente | O cabeçalho `Retry-After` diz quantos segundos esperar; com **Retry On Fail** ligado, o n8n reenvia. Comum só durante a carga inicial |
 | Tempo esgotado | CRM fora do ar ou túnel caído | A Ana seguiu normalmente; veja o túnel/servidor |
 
 Recebido (`202`) e o card não mudou? Abra **Superadmin › Saúde**: os eventos com erro (ex.: "status sem etapa mapeada: X") aparecem lá. No caso do status, inclua o status no mapa do agente.
@@ -115,3 +116,5 @@ pnpm --filter @nexo/api import:ana --file leads.csv --url <endereço do CRM> --k
 ```
 
 O script manda da linha mais antiga para a mais nova e, no fim, mostra quantos foram enviados e quais linhas foram recusadas (com o motivo). Ele pode ser rodado de novo sem duplicar cards.
+
+A Ana e a carga usam a mesma cota de 120 envios por minuto. Por isso o script vai devagar: 60 por minuto, e 1.000 leads levam cerca de 17 minutos. A outra metade da cota fica livre para a Ana continuar atendendo. Se o CRM responder `429`, o script espera o tempo pedido e reenvia o mesmo lead, sem perder nenhum. Para ir mais devagar, acrescente `--por-minuto 30`.

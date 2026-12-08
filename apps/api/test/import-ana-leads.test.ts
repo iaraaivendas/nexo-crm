@@ -92,6 +92,46 @@ describe("carga inicial da Ana", () => {
     ]);
   });
 
+  it("cadência padrão de 60 por minuto: espera 1 s entre um lead e o próximo (sobra metade do limite para a Ana)", async () => {
+    const waits: number[] = [];
+    const result = await importLeads(parseCsv(CSV), {
+      url: "http://crm.teste",
+      key,
+      fetch: viaApp,
+      sleep: async (ms) => {
+        waits.push(ms);
+      },
+    });
+    expect(result.sent).toBe(3);
+    expect(waits).toEqual([1000, 1000]);
+  });
+
+  it("429 espera o Retry-After e reenvia o mesmo lead; nenhum vira recusado", async () => {
+    const waits: number[] = [];
+    let busy = true;
+    const limited: typeof fetch = async (input, init) => {
+      if (busy) {
+        busy = false;
+        return new Response('{"error":"rate_limited"}', {
+          status: 429,
+          headers: { "retry-after": "7" },
+        });
+      }
+      return viaApp(input, init);
+    };
+    const result = await importLeads(parseCsv(CSV), {
+      url: "http://crm.teste",
+      key,
+      fetch: limited,
+      sleep: async (ms) => {
+        waits.push(ms);
+      },
+    });
+    expect(result.sent).toBe(3);
+    expect(result.rejected.filter((r) => r.reason.includes("HTTP"))).toEqual([]);
+    expect(waits).toEqual([7000, 1000, 1000]);
+  });
+
   it("chave recusada interrompe a carga", async () => {
     await expect(
       importLeads(parseCsv(CSV), { url: "http://crm.teste", key: "nexo_errada", fetch: viaApp }),

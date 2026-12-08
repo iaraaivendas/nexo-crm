@@ -3,8 +3,12 @@
  * leads da Ana e posta cada linha em POST /api/v1/agent/leads, da mais antiga para a
  * mais nova, com o `atualizado_em` original. Contatos e cards entram com essa data.
  *
+ * A API aceita 120 eventos por minuto por agente, e a Ana usa a mesma cota. A carga vai a
+ * 60 por minuto (sobra metade para a Ana) e, se receber 429, espera o Retry-After e reenvia.
+ *
  * Uso:
  *   pnpm --filter @nexo/api import:ana --file leads.csv --url https://crm.exemplo.com --key nexo_...
+ *   (--por-minuto 30 deixa a carga mais lenta)
  */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -97,20 +101,50 @@ export function readRows(path: string): Record<string, unknown>[] {
   return data as Record<string, unknown>[];
 }
 
-/** Posta um a um, na ordem; para na primeira recusa de chave ou plano (401/403). */
+export const DEFAULT_PER_MINUTE = 60;
+/** Quantas vezes o mesmo lead é reenviado depois de 429 antes de virar recusado. */
+const MAX_RATE_LIMIT_RETRIES = 5;
+
+const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
+
+/** Segundos do Retry-After em ms; sem o cabeçalho (ou inválido), espera um minuto. */
+function retryAfterMs(res: Response): number {
+  const seconds = Number(res.headers.get("retry-after"));
+  return Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : 60_000;
+}
+
+/**
+ * Posta um a um, na ordem, em `perMinute` por minuto; 429 espera o Retry-After e reenvia.
+ * Para na primeira recusa de chave ou plano (401/403).
+ */
 export async function importLeads(
   rows: Record<string, unknown>[],
-  options: { url: string; key: string; fetch?: typeof fetch },
+  options: {
+    url: string;
+    key: string;
+    fetch?: typeof fetch;
+    sleep?: (ms: number) => Promise<void>;
+    perMinute?: number;
+  },
 ): Promise<ImportResult> {
   const doFetch = options.fetch ?? fetch;
+  const sleep = options.sleep ?? wait;
+  const gap = Math.ceil(60_000 / (options.perMinute ?? DEFAULT_PER_MINUTE));
   const { events, rejected } = prepareEvents(rows);
   let sent = 0;
-  for (const event of events) {
-    const res = await doFetch(`${options.url.replace(/\/+$/, "")}/api/v1/agent/leads`, {
-      method: "POST",
-      headers: { authorization: `Bearer ${options.key}`, "content-type": "application/json" },
-      body: JSON.stringify(event),
-    });
+  for (const [index, event] of events.entries()) {
+    if (index > 0) await sleep(gap);
+    const post = () =>
+      doFetch(`${options.url.replace(/\/+$/, "")}/api/v1/agent/leads`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${options.key}`, "content-type": "application/json" },
+        body: JSON.stringify(event),
+      });
+    let res = await post();
+    for (let retry = 0; res.status === 429 && retry < MAX_RATE_LIMIT_RETRIES; retry++) {
+      await sleep(retryAfterMs(res));
+      res = await post();
+    }
     if (res.status === 401 || res.status === 403) {
       throw new Error(`a API recusou a chave (${res.status}): ${await res.text()}`);
     }
@@ -129,18 +163,24 @@ async function main() {
   const args = process.argv.slice(2).filter((arg, i) => !(i === 0 && arg === "--"));
   const { values } = parseArgs({
     args,
-    options: { file: { type: "string" }, url: { type: "string" }, key: { type: "string" } },
+    options: {
+      file: { type: "string" },
+      url: { type: "string" },
+      key: { type: "string" },
+      "por-minuto": { type: "string" },
+    },
   });
   const key = values.key ?? process.env.NEXO_AGENT_KEY;
-  if (!values.file || !values.url || !key) {
+  const perMinute = Number(values["por-minuto"] ?? DEFAULT_PER_MINUTE);
+  if (!values.file || !values.url || !key || !(perMinute > 0 && perMinute <= 120)) {
     console.error(
-      "uso: --file leads.csv|leads.json --url https://… --key nexo_… (ou NEXO_AGENT_KEY)",
+      "uso: --file leads.csv|leads.json --url https://… --key nexo_… (ou NEXO_AGENT_KEY) [--por-minuto 1 a 120; padrão 60]",
     );
     process.exit(1);
   }
   // O pnpm roda o script dentro de apps/api; o arquivo é relativo a onde o comando foi digitado.
   const file = resolve(process.env.INIT_CWD ?? process.cwd(), values.file);
-  const result = await importLeads(readRows(file), { url: values.url, key });
+  const result = await importLeads(readRows(file), { url: values.url, key, perMinute });
   console.log(`enviados: ${result.sent}; recusados: ${result.rejected.length}`);
   for (const r of result.rejected) console.log(`  linha ${r.line}: ${r.reason}`);
 }
