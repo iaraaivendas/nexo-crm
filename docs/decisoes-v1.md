@@ -1,0 +1,212 @@
+# Decisões tomadas na construção da v1
+
+Registro das decisões que tomei durante a execução do PLANO.md (07–08/12/2026), copiado do caderno de execução antes de apagá-lo. Cada linha diz o que foi decidido, por quê e o que custa se estiver errado.
+
+Itens marcados "Final:" vêm da revisão final do ramo v1 e da passada de correção.
+
+## Decisões
+
+- Ruling: início real em 07/12 (plano previa 03/12) — comprimir Fatias 0–6 em 07–09/12, go-live 10/12 mantido; interface feita por um agente em paralelo no worktree C:/dev/nexo-ui (ramo ui), backend por mim no ramo v1 — se errado, o go-live atrasa ou há conflito de merge em apps/web.
+- Ruling: pedido do Matheus "interface e repositório no GitHub em paralelo" — repositório privado iaraaivendas/nexo-crm criado, main = esqueleto; trabalho no ramo v1, enviado ao GitHub ao fim de cada fatia; merge em main é do Matheus — se errado, push indesejado de ramo de trabalho (reversível).
+- Task 1: Ruling: geradores atuais trouxeram Vite 8, TypeScript 7 e pnpm 12; fastify-cli gera CJS + ts-node + node --test, convertido para ESM + tsx + Vitest; oxlint trocado por Biome; Biome não formata .md (preserva SPEC/PLANO) — custo baixo.
+- Pre-flight: Task 5 consome /api/auth/* e /api/me (Task 4) — interface vai antes do backend por pedido do Matheus; Ruling: telas usam MSW só em desenvolvimento (VITE_MOCKS=1) com os contratos do PLANO; mocks nunca entram no build de produção — custo: contrato divergente exige ajuste nos hooks.
+- Task 3: Ruling: allows() exportado além de requiredPlanFor para a API checar limites com overrides; celular BR de 8 dígitos (6–9) ganha o 9º dígito — custo baixo
+- Ruling: Task 6 cita GET /api/contacts/:id, as demais usam /api/org/contacts/:id — todas as rotas de organização ficam sob /api/org — custo nenhum.
+- Ruling: Matheus pediu as skills design-taste-frontend e transitions-dev na interface; design-taste é para sites institucionais, então da interface do CRM usa-se só o sistema (botões, cards, raio, bordas, hover/press, foco, 44px, contraste) e não herói/seções/fotos/gate.mjs; transitions-dev inteira — custo: o visual pode não passar no gate da skill, que não se aplica a SPA.
+- Ruling: mocks da interface por roteador em memória dentro de apiFetch (import dinâmico sob VITE_MOCKS=1), não MSW, para não conflitar com o service worker do PWA; a interface escreve apps/web/src/mocks/CONTRATOS.md e a API segue esse contrato — custo: ajustes de contrato no merge.
+- Task 2: Ruling: createDb devolve Db com $client (pool) para fechar conexões; truncateAll exportado em @nexo/db/test; globalSetup cria nexo_test e aplica migrations — custo baixo
+- Task 4: Ruling: cadastro só com convite pendente ou SUPERADMIN_EMAIL (hook user.create.before) — a v1 não tem cadastro público (SPEC F1) — custo: convite precisa existir antes do cadastro.
+- Task 4: Ruling: /api/me devolve { user, organization, membership, impersonating } (contrato da interface) em vez de { email, role } — custo nenhum.
+- Task 4: Ruling: colunas extras da organização (timezone, plan, limit_overrides, settings) ficam na tabela organization gerada pelo CLI (additionalFields), não num organizations.ts separado; ids são text do Better Auth, então RLS compara text, não uuid — custo baixo.
+- Task 4: Ruling: seed do superadmin cria com senha aleatória descartada e dispara "Redefinir senha" — nenhuma senha em env ou log — custo nenhum.
+- Task 6: Ruling: superusuário ignora RLS, então o Postgres local (e o de produção, Task 32) usa superusuário só para administração e o app conecta como papel "nexo" sem superusuário, dono das tabelas, com FORCE ROW LEVEL SECURITY — se esquecido em produção, o RLS não protege nada.
+- Task 6: Ruling: policy compara organization_id como text (ids do Better Auth), via função nexo_enable_rls(regclass) chamada por cada migration nova — custo nenhum.
+- Task 6: Ruling: sessão nova recebe activeOrganizationId da associação mais recente (hook session.create.before) — custo: quem é membro de várias organizações entra na mais recente.
+- Task 7: Ruling: organização e convite criados direto no banco (não via auth.api.createOrganization) para o superadmin não virar membro e não contar no limite de usuários; "entrar como" troca activeOrganizationId da sessão do superadmin (não usa impersonateUser do plugin admin); adicionada POST /api/superadmin/leave — custo: o aceite do convite depende do formato da tabela invitation do Better Auth (testado).
+- Task 7: Ruling: telas do superadmin ficam com o agente da interface (ramo ui) — custo: integração no merge.
+- Task 8: Ruling: coluna member.active (additionalFields do Better Auth); membro inativo não entra na organização e as sessões abertas nela perdem o acesso; reativar também checa o limite; admin não desativa nem rebaixa a si mesmo (409); adicionado POST /api/org/invitations/:id/cancel; GET /api/org/members devolve { members, invitations } — custo: contrato a conferir com a interface.
+- Task 8: Ruling: tela Configurações › Time/Organização fica com o agente da interface — custo: integração no merge.
+- Task 9: Ruling: CI falhou por corrida na criação do banco de teste entre pacotes — criação tolerante (42P04/23505) e turbo test --concurrency=1 — custo: testes um pouco mais lentos.
+- Task 10: Ruling: webhook/set no formato aninhado { webhook: { enabled, url, byEvents, base64, events } } (v2.2+; a doc v2.1 mostra plano) — validar no teste manual com nexo-dev; createInstance aceita hash string ou { apikey } — custo: ajuste de uma linha se a VPS usar o formato antigo.
+- Task 11: Ruling: modo "link" só lê a instância (fetchInstances + connectionState) e nunca chama webhook/set — protege o webhook da Ana na be-essence; modo "create" só aponta webhook se EVOLUTION_PUBLIC_WEBHOOK_URL existir — custo nenhum.
+- Task 11: Ruling: encrypt/decrypt via createCipher(APP_ENCRYPTION_KEY) decorado como app.cipher (não funções globais lendo env), para teste com chave fixa — custo nenhum.
+- Task 11: Ruling: tela Conexões fica com o agente da interface — custo: integração no merge.
+- Task 12: Ruling: BullMQ 6 exige cliente ioredis construído em ESM — uma conexão Redis compartilhada pelas filas; jobId = id do webhook_event (enfileirar de novo o mesmo evento não duplica); payload inválido ou apikey divergente → 200 e descarte com log (Evolution não fica reenviando) — custo baixo.
+- Task 13: Ruling: worker com concorrência 1 e sem relançar erro (grava error + attempts; reprocesso manual pela tela de saúde) — custo: evento com falha transitória não tenta de novo sozinho; jobId de reprocesso = <id>-r<timestamp> porque o BullMQ não aceita ":" — custo baixo.
+- Task 13: Ruling: WS sem sessão é aceito e fechado com 4401 logo após o upgrade; o teste usa servidor real (injectWS não entrega o close) — custo baixo.
+- Task 13: Ruling: Step 3 (instância nexo-dev na Evolution da VPS + túnel + QR) adiado para sessão com o Matheus — exige ação na VPS e o celular dele — custo: fluxo ponta a ponta com WhatsApp real ainda não validado.
+- Task 14: Ruling: armazenamento em packages/storage (não apps/api/src/storage/r2.ts) — o worker grava e a API assina; driver local com URL HMAC (GET /api/media, anexo + CSP sandbox fora de imagem/áudio/vídeo) quando faltam as R2_* — serve de plano B se a conta R2 não sair até o go-live — custo baixo.
+- Task 14: Ruling: cliente da Evolution movido para packages/evolution (worker baixa mídia) — custo nenhum.
+- Task 14: Ruling: timeline type "mensagem" (português, como "atribuicao" da Task 16 e a SPEC), um resumo por conversa e dia no fuso da organização (dedupe_key), não uma linha por mensagem — SPEC pede "resumo por conversa" — custo: painel que precise contar mensagens usa a tabela messages.
+- Task 14: Ruling: contacts.phone aceita nulo (contato só @lid, sem remoteJidAlt) com índice único (org, wa_jid) onde phone é nulo; telefone vem de remoteJid, remoteJidAlt ou senderPn — custo: contato @lid e o mesmo número depois podem virar dois contatos (mesclar é v1.1).
+- Task 14: Ruling: fromMe de MESSAGES_UPSERT grava autor team_phone e zera unread; nome do perfil só de mensagem recebida e só substitui nome provisório — refinado na Task 15 — custo baixo.
+- Task 14: Ruling: conversations.ai_handling e last_message_preview criados já nesta migration (Task 16 consome) — custo nenhum.
+- Task 14: Ruling: foto do contato (avatarUrl) não é buscada ainda — fica para quando tratarmos CONTACTS_UPDATE — custo: lista sem foto na v1 se não voltarmos a isso.
+- Task 14: Ruling: banco de teste padrão vira nexo_test_<pasta> (DATABASE_URL_TEST continua mandando; CI segue com nexo_test) — 1ª execução do task-done teve timeout na limpeza do rls.test com o worktree da UI usando o mesmo banco — custo nenhum.
+- Task 15: Ruling: tabela agents criada aqui (colunas da Task 23: name, pipelineId sem FK até a Task 19, stageMap, fieldMap, active, lastEventAt, lastError) — a regra de autoria precisa de "agente ativo" — custo nenhum.
+- Task 15: Ruling: SEND_MESSAGE usa o mesmo handler do MESSAGES_UPSERT (normalizador marca source "api"); team_phone já gravado vira agent:<id> quando o SEND_MESSAGE chega depois; agent e user nunca são rebaixados — custo baixo.
+- Task 15: Ruling: eco de envio do CRM sem waMessageId casa com a mensagem pendente (mesma conversa, user:*, enviando, mesmo tipo e texto, últimos 5 min) — evita duplicar na corrida com a Task 16 — custo: duas mensagens idênticas enviadas em sequência pela caixa podem casar fora de ordem (o texto é o mesmo).
+- Task 15: Ruling: MESSAGES_UPDATE aceita nome (v2) e número (v1); estado só avança (enviada < entregue < lida), falhou só antes de entregue; atualização de mensagem recebida é ignorada — custo baixo.
+- Task 15: Ruling: Step 2 (validar autoria com nexo-dev e celular do Matheus) adiado para a sessão com ele, junto da Task 13 Step 3 — custo: autoria real Ana × celular ainda não confirmada na Evolution de produção.
+- Task 16: Ruling: rotas da caixa seguem o CONTRATOS.md da interface (além do PLANO: /counts, GET /:id com conexão, POST /:id/read, autor como objeto com nome, mídia com URL assinada, filtro "aguardando") — é contra ele que a tela foi feita — custo baixo.
+- Task 16: Ruling: envio síncrono — grava "enviando", chama a Evolution e responde 201 já com "enviada" ou "falhou" (o CONTRATOS diz 201 "enviando"; a tela deve aceitar qualquer estado) — mantém a ordem e encurta a corrida com o eco do SEND_MESSAGE — custo: arquivo grande segura a requisição alguns segundos.
+- Task 16: Ruling: coluna conversations.awaiting_since (recebida liga se vazia; qualquer envio desliga); "aguardando" = aberta com awaiting_since e sem ai_handling, sem o corte de 15 min (esse fica para o cartão do painel, Task 30) — custo baixo.
+- Task 16: Ruling: limite de envio 30/min por usuário em memória (plugins/rate-limit.ts), sem @fastify/rate-limit — a v1 roda uma instância da API — custo: com duas instâncias o limite vira por instância.
+- Task 16: Ruling: lista limitada a 200 conversas por filtro (busca acha as mais antigas); resolver zera unread; atribuir a quem não é membro ativo → 422 invalid_assignee; multipart lê o campo text só se vier antes do arquivo — custo baixo.
+- Task 16: Ruling: helpers de conversa/linha do tempo (messagePreview, recordMessageTimeline com contagem por autor) movidos para @nexo/db; API e worker usam os mesmos — custo nenhum.
+- Task 16: Ruling: ao gravar o waMessageId, a API apaga a linha-eco duplicada criada pelo worker (mesmo waMessageId, autor não user:) — complementa o casamento da Task 15 — custo baixo.
+- Task 17: Ruling: telas da caixa ficam com o agente da interface (worktree ui); o e2e caixa.spec.ts roda depois do merge ui → v1 — custo: a caixa ponta a ponta só é verificada na integração.
+- Task 18: Ruling: aqui só a API (GET/PATCH /api/org/contacts/:id no formato ContactDetail do CONTRATOS.md, com deal/ai/appointments vazios até as Tasks 19/25/27); side-panel.tsx é do agente da interface — custo baixo.
+- Task 18: Ruling: PATCH aceita também fields (módulo IA), juntando com os existentes; timeline edicao lista os campos que mudaram (fields.<chave>) e só grava se algo mudou — custo baixo.
+- Task 19: Ruling: pipelines, stages e deals num arquivo só (schema/pipelines.ts) em vez de três — as referências cruzadas ficam juntas — custo baixo.
+- Task 19: Ruling: assertPlanLimit(org, key, needed) recebe o total desejado (como allows), não a contagem atual; serve a funis (+1) e etapas (tamanho da lista) — custo baixo.
+- Task 19: Ruling: só leitura = funis ativos além do limite; o padrão fica sempre editável, depois os mais antigos (o mock só ordena por data); garante o card automático no padrão — custo baixo.
+- Task 19: Ruling: funil só leitura aceita PATCH só com archivedAt (arquivar é como a org volta a caber), como o mock — custo baixo.
+- Task 19: Ruling: isDefault:false no padrão e tornar padrão um arquivado → 409 default_pipeline; o padrão muda escolhendo outro — custo baixo.
+- Task 19: Ruling: card automático só em mensagem recebida (autor contact) e só se o contato não tem nenhum card (como o mock); quem volta depois de ganho/perdido não ganha card novo — custo médio se a Be essence quiser card a cada retorno (troca simples em ensureAutoDeal).
+- Task 19: Ruling: GET /api/org/deals não tem paginação no contrato → teto de 2000 cards por consulta, por última interação — custo médio com base grande (carga da Task 26).
+- Task 19: Ruling: PUT etapas também bloqueia mudar a chave de etapa mapeada por agente (409 stage_in_use), não só removê-la — custo baixo.
+- Task 19: Ruling: Deal.handoff e nextAppointment ficam null até as Tasks 25/27; caixa e ficha passam a mostrar o card mais recente do contato — custo baixo.
+- Task 19: Ruling: mover card para etapa ganho/perda desliga aiHandling da conversa (como o mock) — custo baixo.
+- Task 19: Ruling: funil novo nasce com Novo/Ganho/Perdido (CONTRATOS nota 11); o primeiro da org nasce padrão. RA-15 usa tipos e cores do seed da interface (Pós-atendimento = ganho; Não compareceu e Inativo = perda) — custo baixo.
+- Task 19: Ruling: os testes do pacote db (seed, card automático, só leitura) foram escritos logo após o código e passaram de primeira; os da API (10) e do worker falharam antes da implementação — custo baixo.
+- Task 19: Ruling: a primeira rodada da suíte completa foi interrompida porque carregou arquivos da Task 22 no meio da edição (4 falhas que não se repetem isoladas); a suíte foi refeita depois do commit da Task 22, sem edições durante a rodada — custo baixo.
+- Task 22: Ruling: aqui só a API; as telas (contatos.tsx, contatos.$id.tsx, timeline.tsx) são do agente da interface — custo baixo.
+- Task 22: Ruling: POST /contacts/:id/conversations reabre a conversa mais recente (resolvida → aberta) ou cria na conexão conectada mais antiga; sem conexão → 409 no_connection; a conversa criada pelo CRM também chama ensureAutoDeal (como o mock) — custo baixo.
+- Task 22: Ruling: o resumo de mensagens na linha do tempo vale pelo lastAt; byAuthor usa o primeiro nome do contato e "Celular da empresa" para team_phone (o mock diz "Celular da clínica", próprio da Be essence) — custo baixo.
+- Task 22: Ruling: TimelineType ganha handoff e sistema; o tipo antigo "sync" aparece como "sistema" — custo baixo.
+- Task 22: Ruling: contato cadastrado à mão fica com origin null quando não informado e não grava evento na linha do tempo; linha do tempo limitada a 500 eventos (contrato sem paginação) — custo baixo.
+- Task 23: Ruling: aqui só a API; a tela organizacoes.$id.agentes.tsx é do agente da interface. agents.ts já existia (Task 15); só api_keys é nova — custo baixo.
+- Task 23: Ruling: PATCH /api/superadmin/organizations/:id/agents/:agentId (nome, funil, mapas, active) não está no contrato, mas a Task 24 exige "agente inativo → 403" e sem ele não há como desativar — custo baixo.
+- Task 23: Ruling: o mapa de etapas é validado contra as chaves do funil do agente (422 se apontar para etapa inexistente); stageMap omitido = mapa padrão da Ana — custo baixo.
+- Task 23: Ruling: gerar chave também exige agentApi no plano atual; Agent.pipeline vira null se o funil sumir (o contrato o declara obrigatório) — custo baixo.
+- Task 24: Ruling: campos opcionais do evento aceitam null (nullish) e atualizado_em aceita fuso (-03:00), porque o n8n manda assim; o schema do PLANO dizia só optional/datetime — custo baixo.
+- Task 24: Ruling: /api/docs devolve o documento OpenAPI 3.1 em JSON gerado com z.toJSONSchema, sem @fastify/swagger (evita duas dependências novas); sem tela interativa — custo baixo.
+- Task 24: Ruling: zod entra como dependência de @nexo/shared (já usado na API) para o schema servir à API e ao worker — custo baixo.
+- Task 24: Ruling: agente inativo → 403 { error: "agent_inactive" }; plano sem agentApi → 403 plan_limit (formato do contrato) — custo baixo.
+- Task 24: Ruling: a primeira suíte da Task 24 falhou num teste da Task 19 (db/pipelines, funis só leitura) que criava os funis numa transação só: created_at empatava e o desempate pelo id aleatório variava. Teste corrigido (uma transação por funil, como na API); 5 rodadas seguidas verdes — custo baixo.
+- Task 25: Ruling: conversations.ai_handling já existia (Task 14); deals ganhou handoff, agent_updated_at e last_agent_event_id na migration 0013 (só adições) e webhook_events ganhou índice em agent_id — custo baixo.
+- Task 25: Ruling: erro de negócio (payload, telefone, status sem etapa, etapa inexistente) grava error no evento e lastError no agente, sem processedAt e sem relançar (vai para a lista de reprocessamento, não para retentativas do BullMQ); evento repetido ou mais velho fica processado sem erro — custo baixo.
+- Task 25: Ruling: sem em_handoff (false ou ausente) o handoff vira null (o selo sai); "desde" mantém o início do handoff enquanto ele continua ativo — custo baixo.
+- Task 25: Ruling: campos do evento (procedimento, unidade, temperatura, origem, campanha, pre_reserva, opt_in_followup, status_funil e campos.*) entram no card com o nome do fieldMap ou o próprio nome; pre_reserva sempre também em fields.pre_reserva — custo baixo.
+- Task 25: Ruling: o card procurado é o do contato no funil do agente; se a equipe moveu o card para outro funil, o agente cria outro no dele (como pede o brief) — custo médio se a Be essence mover cards da Ana para outros funis.
+- Task 25: Ruling: nome do contato vindo do evento só substitui quando o nome atual é o telefone (contato criado sem nome) — custo baixo.
+- Task 25: Ruling: a nota da etapa diz "{nome do agente} moveu para {etapa}" (brief: "Ana moveu para…"), para servir a outros agentes — custo baixo.
+- Task 25: Ruling: os apresentadores (handoff em Deal e ConversationSummary, ai em ContactDetail) foram escritos antes do teste de API que os cobre, que passou de primeira; os 6 testes do worker falharam antes da implementação — custo baixo.
+- Task 26: Ruling: os Steps 1 e 2 (duplicar o workflow da Ana no n8n, apontar para nexo-dev, mandar mensagem do celular do Matheus) são manuais, com o Matheus e acesso ao n8n; ficam pendentes junto das validações manuais das Tasks 13 e 15. Só o Step 3 foi feito aqui — custo baixo.
+- Task 26: Ruling: script em apps/api/scripts/ (onde já está seed-superadmin) e não em scripts/ na raiz, para usar o tsx e o @nexo/shared do pacote; roda com pnpm --filter @nexo/api import:ana — custo baixo.
+- Task 26: Ruling: as colunas de estado_lead não estão documentadas; o script lê linhas já com os nomes do AgentLeadEventSchema (o guia explica a exportação) e cria event_id "carga-<telefone>-<atualizado_em>" quando falta — custo médio se a exportação real vier com outros nomes (ajuste de cabeçalho no CSV).
+- Task 26: Ruling: contato e card novos criados por evento de agente levam created_at = atualizado_em (limitado a agora), na API em tempo real e na carga — custo baixo.
+- Task 26: Ruling: o teste do script usa um fetch que entra direto no app de teste (inject) e confere a ordem de chegada; a data original no contato/card é testada no worker — custo baixo.
+- Task 27: Ruling: telas da agenda (apps/web) ficam com o agente da interface no ramo ui; aqui só API, schema e testes — custo: integração no merge.
+- Task 27: Ruling: fora do funcionamento devolve 409 { error: "fora_do_horario", openingHours } (contrato da interface, decisão 12) em vez de 409 outside_hours / warning do plano; nada é gravado até vir confirmOutsideHours: true — custo baixo.
+- Task 27: Ruling: próximo agendamento do card é calculado na leitura (pré-reservado ou confirmado, ainda por vir, por contato, como o mock) em vez de gravar deals.next_appointment_at — evita valor velho quando o horário passa; custo: uma consulta a mais por lista de cards.
+- Task 27: Ruling: sem date-fns/date-fns-tz na API; o fuso usa Intl.DateTimeFormat (Node 24) — custo baixo.
+- Task 27: Ruling: o horário só é conferido quando início, duração ou unidade mudam de verdade (o formulário inteiro reenviado para trocar só o estado não dá 409); cancelado nunca confere — custo baixo.
+- Task 27: Ruling: unidade é arquivada (archived_at), nunca apagada; DELETE dá 409 location_in_use com agendamento futuro não cancelado; profissional e unidade sem cascade no FK — custo baixo.
+- Task 27: Ruling: sem dealId, o agendamento liga ao card mais recente do contato; dealId informado precisa ser do mesmo contato (422) — custo baixo.
+- Task 28: Ruling: sem a dependência googleapis (pacote enorme); novo pacote @nexo/google com fetch puro (OAuth, calendarList), testável com fetch falso, reaproveitado pelo worker na Task 29 — custo baixo: endpoints REST estáveis e documentados.
+- Task 28: Ruling: vínculo Google por (organização, usuário), com RLS como toda tabela de negócio, em vez de um por usuário global — custo: quem está em duas organizações conecta duas vezes.
+- Task 28: Ruling: e-mail da conta vem do id do calendário principal (calendarList/primary), sem pedir o escopo email/openid — custo baixo.
+- Task 28: Ruling: google_events_cache criada já na Task 28 (o teste "desconectar apaga cache" depende dela), apagada por cascade junto com o vínculo; a Task 29 só a preenche — custo nenhum.
+- Task 28: Ruling: tela Minha conta fica com o agente da interface (ramo ui); callback volta para /configuracoes/minha-conta?google=conectado|erro (contrato); state inválido/vencido/de outra pessoa → 400 invalid_state; Google fora do ar → 502 google_error; sem GOOGLE_CLIENT_ID → 409 google_not_configured — custo: a tela precisa tratar google_not_configured.
+- Task 28: Ruling: Step 3 (Google Cloud com o Matheus) fica pendente para a validação manual; GOOGLE_* só no .env do servidor — custo: sem as variáveis, o Google fica desligado e a agenda segue funcionando.
+- Task 29: Ruling: uma leitura agendada (upsertJobScheduler, 5 min) percorre todos os vínculos em vez de um job repetível por vínculo; conectar ou trocar de calendário enfileira a leitura daquele vínculo na hora — custo baixo.
+- Task 29: Ruling: eventos do CRM são reconhecidos por extendedProperties.private.nexoAppointmentId além de appointments.google_event_id (evita a corrida entre leitura e criação) — custo nenhum.
+- Task 29: Ruling: blocos do Google: evento privado/confidencial vira "Ocupado", evento "transparente" (livre) e cancelado saem; dia inteiro vira meia-noite local no fuso da organização; cache guarda só o que termina a partir de 7 dias atrás — custo baixo.
+- Task 29: Ruling: conectar o Google (ou trocar de calendário) leva os agendamentos futuros não cancelados do profissional; desconectar zera google_event_id/sync dos agendamentos dele (sem token não há como apagar os eventos antigos) — custo: eventos já criados ficam no Google da pessoa após desconectar.
+- Task 29: Ruling: o evento leva assunto, nome e telefone do contato, unidade, estado e observações; pré-reservado vai como "tentative" — custo: dados do paciente no calendário pessoal do profissional (é o objetivo do sync).
+- Task 29: Ruling: telas (blocos hachurados, estado do sync) ficam com o agente da interface; GOOGLE_CLIENT_ID/SECRET precisam estar no .env da API e do worker — custo: sem elas no worker o sync fica "pendente".
+- Task 30: Ruling: "aguardando" = conversa aberta, contato falou por último há mais de 15 min e a IA não está atendendo; a mesma regra vale para o filtro e a contagem da Caixa (SPEC F8 + decisão 4 da interface) em vez das condições do plano (handoff, sem card, mensagem de usuário) — custo: conversas recém-chegadas somem do filtro por 15 min.
+- Task 30: Ruling: o registro de etapa passa a gravar fromStageId/toStageId em data; o funil e o valor ganho usam esses ids; a linha do tempo da API esconde os ids (contrato da interface intacto) — custo: eventos antigos sem ids não entram no funil (base nova, sem histórico).
+- Task 30: Ruling: "resposta humana" conta autores user:* e team_phone — custo: mensagem do celular da equipe conta como atendimento humano.
+- Task 30: Ruling: o painel é aberto a qualquer membro (é a página inicial; o mock usa a rota "org") — custo: atendentes veem números da clínica inteira.
+- Task 30: Ruling: sem views SQL (sem migração 0012_dashboard_views); as consultas ficam em apps/api/src/dashboard/queries.ts — custo: nenhum para o banco; consultas vivem no código.
+- Task 30: Ruling: sem pipelineId o painel usa o funil padrão (ou o primeiro ativo); valor ganho é desse funil; o card de agendamentos exclui cancelados; leads por dia preenche dias vazios com zero — custo: quem tem vários funis precisa escolher no filtro.
+- Task 32: Ruling: um Dockerfile na raiz com alvos api, worker, web e backup (em vez de três Dockerfiles); o serviço web é o próprio Caddy (estáticos + proxy de /api, /ws, /webhooks), sem serviço caddy separado — custo: nenhum funcional; uma instalação de dependências só.
+- Task 32: Ruling: api e worker rodam o TypeScript com tsx em produção (os pacotes exportam src/*.ts), imagem node:24-slim, usuário node — custo: partida de ~50 s no Docker Desktop; healthcheck e deploy toleram 150 s.
+- Task 32: Ruling: deploy só manual (Run workflow ou tag prod-*), ambiente "production" no GitHub; migrações antes de subir os serviços; token do ghcr.io só durante o job, pela entrada padrão; known_hosts fixo em secret — custo: um clique a mais por deploy.
+- Task 32: Ruling: papel "nexo" criado por script de init com NEXO_DB_PASSWORD (senhas em hex por causa da URL); backup como superusuário postgres com rclone para o R2, às 3h de Brasília, 30 dias, prefixo backups/ no mesmo bucket — custo: mídia e backup no mesmo bucket.
+- Integração: Ruling: GET /api/org/members vira Member[] e os convites ganham GET/DELETE próprios e prévia pública /api/invitations/:id (contrato da interface); POST /:id/cancel sai — custo: nenhum cliente além da interface usava.
+- Integração: Ruling: envio de mensagem responde 201 "enviando" e entrega em segundo plano (o resultado chega por message.updated); o retry continua síncrono — custo: erro da Evolution aparece só pelo tempo real, não na resposta do POST.
+- Integração: Ruling: aiHandling segue a SPEC/PLANO (card no pipeline do agente, etapa aberta, sem handoff), sem o "sem humano" do contrato: na v1 o CRM não silencia a Ana, então liberar o compositor quando alguém responde pelo celular deixaria IA e equipe respondendo juntas — custo: quem responde pelo celular durante o atendimento da Ana não libera o compositor da caixa.
+- Integração: Ruling: logo guardado no armazenamento com chave nova a cada envio e servido por GET /api/org/logo?v= com a sessão (SVG com CSP sandbox); PATCH /api/org deixa de aceitar logo por URL — custo: o logo não aparece fora da sessão (tela de login).
+- Integração: Ruling: painel com pipelineId de funil arquivado mostra esse funil (só id inexistente/não-UUID cai no padrão) — dado histórico é legítimo e o seletor só oferece ativos — se errado, um link antigo mostra funil arquivado em vez do padrão.
+- Integração: Ruling: callback do Google com state inválido redireciona para ?google=erro (antes 400 JSON) e registra aviso — é navegação do navegador, JSON cru seria página quebrada; nada é gravado nem chamado no Google — se errado, perde-se o código 400 só visível em log.
+- Integração: Ruling: facetas de contatos ignoram origem vazia ('') além de nula; empate de contagem ordena pelo nome na collation do banco — se errado, uma origem vazia some do filtro.
+- Integração: Ruling: filtro de unidade do painel vale só para os números da agenda; o menu diz "Unidade · filtra os números da agenda" (item 19) — conversas e funil não têm unidade confiável na v1 — se errado, quem filtrar por unidade espera ver conversas da unidade e vê de todas.
+- Integração: Ruling: "Mostrar mais" dos contatos busca páginas de 50 por offset (useInfiniteQuery) em vez de subir o limit; teto de 200 da API mantido (item 5) — evita 422 e não puxa a lista inteira de novo — se errado, só o custo de várias chamadas pequenas.
+- Integração: Ruling: card do funil manda só a chave alterada em fields e null para limpar; a API guarda a chave com null (não apaga) (item 17) — merge raso já existente — se errado, sobra chave nula no JSON do card, invisível na tela.
+- Integração: Ruling: erro de validação em campo que o formulário não mostra vira erro geral (formErrors), e errorMessage mostra a 1ª mensagem do 422 (itens 18 e 25) — a API já escreve mensagens em português — se errado, alguma mensagem técnica do zod aparece ao usuário.
+- Integração: Ruling: plan_limit com requiredPlan nulo abre "Limite do plano atingido · falar com o suporte do Nexo" (item 22) — não há plano acima; só ajuste da conta resolve — sem preço, como a SPEC manda.
+- Integração: Ruling: padrão do nome de instância mora em @nexo/shared (INSTANCE_NAME_PATTERN), usado pela API e pela tela; instance_taken e google_not_configured têm frase própria em errorMessage (itens 21 e 28) — uma regra só nos dois lados — se errado, nada além do texto.
+- Integração: Ruling: WebSocket é refeito quando a organização ativa muda e não abre sem organização (item 14) — o servidor fixa a organização na conexão — se errado, superadmin sem organização fica sem tempo real (não usa).
+- Integração: Ruling: conversa com connection nula conta como desconectada no compositor (item 29) — número removido não envia — se errado, nada (o envio falharia na API).
+- Integração: Ruling: item 24 ("Ver todas as N" usa cards.awaitingHuman.value) entrou sem teste automatizado — troca a fonte de um número exibido; o mock não passa de 20 aguardando — se errado, o link mostra o tamanho da lista (até 20) em vez do total.
+- Tasks 5/17/20/21/31: Ruling: a interface (ramo ui, feito sobre mocks) foi verificada contra a API real por apps/web/e2e-real (servidor de teste com banco de teste, Evolution falsa e controle :3001); a "mensagem inserida via API de teste" da Task 17 entra pelo controle do servidor (grava como o worker e publica no tempo real), não pelo webhook — o processamento do webhook já é coberto pelos testes do worker — se errado, a ligação webhook→worker→tela não tem um e2e único.
+- Tasks 5/17/20/21/31: Ruling: as cinco tarefas de tela foram registradas com uma única execução do e2e real (um cenário por tarefa) em vez de cinco execuções iguais de 3 min — mesma prova — custo nenhum.
+- Task 31: Ruling: no e2e real o Painel não exige que "Novos contatos" mude ao trocar para 7 dias (a semente cria tudo agora, os dois períodos dão o mesmo número); o e2e com mocks cobre a mudança — se errado, nada.
+- Final: Ruling: revisão final feita antes das Tasks 32–33 (dependem da VPS do Matheus), em três revisores paralelos no Opus por área (API+db+shared; worker+integrações+deploy; web), sobre a6a86a3..ed073fc — o diff de 3,4 MB não cabe num revisor — se errado, as Tasks 32–33 entram sem revisão própria e pedem uma revisão curta depois.
+- Final: Ruling: A1 — /api/auth/* passou a ter lista de rotas permitidas (entrar, cadastrar, sair, sessão, pedir/redefinir senha + GET do link, aceitar convite); todo o resto do Better Auth (organização, membros, convites, admin/impersonação) devolve 404 porque o Nexo tem rotas próprias com checagem de plano e papel — custo se errado: alguma tela futura que use o cliente do Better Auth direto recebe 404 e precisa entrar na lista.
+- Final: Ruling: A4 — chave inválida (401) não grava evento, só log: sem organização a quem atribuir, gravar abriria escrita anônima no banco; recusas com chave válida (403/422) gravam "lead.rejected" com erro e processed_at e marcam agents.last_error — custo se errado: tentativa com chave errada só aparece no log do servidor, não na Saúde.
+- Final: Ruling: A4 — evento "lead.rejected" não é reprocessável (409 not_reprocessable), porque reprocessar pularia as checagens de agente ativo e plano — custo se errado: o botão Reprocessar aparece nesses eventos e mostra erro genérico.
+- Final: Ruling: A5 — cursor de mensagens virou o id da mensagem mais antiga (opaco), comparando (sent_at, id) com os valores exatos do banco; data ISO antiga ainda é aceita; desempate da ordem passou de created_at para id — custo se errado: mensagens com o mesmo sent_at aparecem em ordem de id (estável, sem significado).
+- Final: Ruling: A9 — a checagem do papel do banco entra na API agora e no worker só depois do merge (o agente de worker reescreveu apps/worker/src/index.ts) — custo se errado: nenhum, se o merge incluir a chamada.
+- Final: Ruling: A10 — seed:ra15 é idempotente pelo funil ativo chamado "Atendimento Ana" — custo se errado: renomeado o funil, rodar de novo cria um segundo.
+- Final: Ruling: A12 — mensagens do zod com z.locales.pt(), que é português de Portugal ("Demasiado pequeno…"); melhor que o inglês de hoje e sem tradução própria — custo se errado: alguns 422 soam lusitanos na tela.
+- Final: Ruling: testes locais da passada de correção rodam com hookTimeout/testTimeout de 120 s e um arquivo com banco por vez: com os dois agentes e o Docker, a máquina ficou sem memória (57 MB livres, CPU 100%) e os hooks de 30 s estouravam sem defeito no código; a suíte inteira roda no fim, com a máquina livre — custo se errado: nenhum no código; o CI continua com os tempos padrão.
+- Final: Ruling: U1 (agente web) — useCreateDeal espera o refetch de deals, contact e conversation antes de terminar, para o "Criar card" não reabilitar sem o card na tela — custo se errado: "Novo card" no funil fica um pouco mais em "Criando".
+- Final: Ruling: U2 (agente web) — ressincroniza a cada volta à aba visível, sem limite de frequência, e nunca no modo mock (barramento em memória não perde eventos) — custo se errado: quem troca muito de aba gera refetch extra das consultas ativas.
+- Final: Ruling: U3 (agente web) — faixa "conectando" diz que aguarda a leitura do QR; subtítulo do superadmin passou a "com WhatsApp fora do ar" — custo se errado: reconexão curta da própria Evolution mostra a dica do QR sem precisar.
+- Final: Ruling: U4 (agente web) — marcar como lida exige a janela em foco — custo se errado: quem deixa o CRM visível num segundo monitor, com foco em outro programa, só zera o não lido ao clicar no CRM.
+- Final: Ruling: U6 (agente web) — a tela de erro em pt-BR é o padrão de todas as rotas, inclusive erro de renderização dentro da página, sem tratamento especial de 401 (o "Tentar de novo" refaz a checagem de sessão) — custo se errado: falha de uma página aparece dentro da moldura do app como "Não deu para abrir esta página".
+- Final: Ruling: U8 (agente web) — "1.500" vale 1500 e "1.50" vale 1,5; negativo, "1e3" e "R$ 10" são recusados — custo se errado: quem digita "1.500" querendo 1,5 grava 1500.
+- Final: Ruling: U9 (agente web) — além do diálogo de novo contato, a ficha do contato (contatos.$id.tsx) tinha o mesmo erro mudo e foi corrigida junto; CONTRATOS.md itens 46, 62 e 69 atualizados — custo se errado: nenhum.
+- Final: Ruling: e2e com mocks do agente web — 5 testes estouraram 30 s na rodada completa (máquina sem memória) e passaram ao rodar de novo sozinhos com 1 worker; a rodada completa repete no fim, com a máquina livre — custo se errado: um teste instável real fica escondido até essa rodada.
+- Final: Ruling: W12 (agente worker) — apikey do webhook não é obrigatória: aceita null e confere quando vem; quem autentica é o segredo da URL (a Evolution v2 só manda apikey com AUTHENTICATION_EXPOSE_IN_FETCH_INSTANCES) — custo se errado: webhook com o segredo certo e sem apikey é aceito, como já era.
+- Final: Ruling: W3 (agente worker) — falha passageira = SQLSTATE 40001, 40P01, 23505, 57P01, 57P03, classe 08* e ECONNREFUSED/ECONNRESET/ETIMEDOUT/EPIPE; com insert sem conflito, o 23505 restante só vem de corrida — custo se errado: um 23505 de verdade é tentado 5 vezes antes de virar erro na Saúde.
+- Final: Ruling: W1 (agente worker) — a varredura age após 2 min e devolve cada evento no máximo uma vez a cada 5 min (jobId <id>-s<janela>), com proteção por processed_at; jobs de reprocessar (-r<ts>) ficam fora — custo se errado: um evento roda duas vezes, segurado pela proteção e pelos handlers idempotentes.
+- Final: Ruling: W1 (agente worker) — migração 0017 só cria índices parciais (aditiva), para a varredura não ler a tabela inteira — custo se errado: nenhum (sem outra 0017 no merge).
+- Final: Ruling: W14 (agente worker) — id do evento no Google = uuid do agendamento sem hífens (prefixo "nexo" é inválido em base32hex); 409 vira PATCH e, se o evento sumiu, cria com id novo — custo se errado: só o caso raro de id preso a evento apagado cria um evento novo.
+- Final: Ruling: W4 (agente worker) — o eco casa com mensagem "falhou" mexida nos últimos 5 min (a pendente tem preferência) e o deliver.ts não sobrescreve mensagem que já tem waMessageId — custo se errado: eco atrasado do mesmo texto pode marcar como enviada uma falha recente.
+- Final: Ruling: W8 (agente worker) — NEXO_TAG obrigatório (:?) com o alias dc que lê deployed.env; o compose para em vez de subir outra versão — custo se errado: quem rodar docker compose sem o alias recebe "defina NEXO_TAG" (documentado).
+- Final: Ruling: W5 (agente worker) — o @lid sobrescreve o wa_jid do contato achado pelo número, para a próxima mensagem só com @lid achá-lo — custo se errado: perde-se o JID antigo, que não é usado para enviar.
+- Final: Ruling: merge de fix/web e fix/worker no v1 — conflitos em server.ts (dois imports), inbox.test.ts e superadmin-health.test.ts (testes novos dos dois lados) resolvidos mantendo os dois lados; a checagem do papel do banco entrou no worker e o seed:ra15 entrou em docs/operacao.md junto com o merge — custo se errado: nenhum.
+- Final: Ruling: U5 — o som passou a vir dos eventos (message.created "in" e handoff.started) e saiu do aumento de não lidas, para não tocar em dobro — custo se errado: mensagem que chega com o socket caído não toca (a tela ressincroniza, mas sem som).
+- Final: Ruling: a correção do CI instável desativa os dois botões enquanto a lista carrega, em vez de só fazer o e2e esperar — o mesmo erro acontecia com gente clicando rápido — custo se errado: o botão fica cinza por uma fração de segundo ao abrir a página.
+
+## Pontos menores adiados (revisão final)
+
+Achados da revisão final classificados como menores: não corrigidos na v1, ficam para depois.
+
+- API M4 publish antes do commit (contato)
+- API M5 corridas check-then-insert devolvem 500
+- API M6 e-mail de convite enviado antes do commit
+- API M8 impersonação sem auditoria (rota bloqueada pela lista do A1)
+- API M10 número estrangeiro sem +
+- API M12 WebSocket de membro desativado continua aberto
+- API M13 importação quebra numa linha ruim
+- API M14 mediana da 1ª resposta varre tudo
+- API api_keys sem created_by
+- Worker filtros redundantes de organização
+- Worker unread de mensagem antiga
+- Worker data futura trava o card
+- Worker índice de event_id
+- Worker leitura do Google
+- Worker mensagem editada
+- Worker ruído de instância alheia
+- Deploy permissões / CI verde / health sem banco
+- Backup recebe o .env inteiro
+- Mídia e backup no mesmo bucket
+- Web /api/me não atualiza após mudança de plano
+- Web mídia assinada expira em 15 min
+- Web rascunho sobrescreve
+- Web "clínica" × "empresa" no texto
+- Web Agent.pipeline nulo
+- Web link da Agenda no contato
+- Web redirect /
+- Web lista de conversas limitada a 200
+- Web aba "aguardando"
+- Web chip de etapa
+- Web renomear contato
+- Web contagens do superadmin
