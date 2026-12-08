@@ -9,6 +9,7 @@
     "test": "vitest run",
     "seed:superadmin": "tsx --env-file-if-exists=../../.env scripts/seed-superadmin.ts",
     "import:ana": "tsx scripts/import-ana-leads.ts",
+    "seed:ra15": "tsx --env-file-if-exists=../../.env scripts/seed-ra15.ts",
     "e2e:server": "tsx test/e2e-server.ts"
   },
   "dependencies": {
