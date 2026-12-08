@@ -86,6 +86,18 @@ describe("funis", () => {
     });
   });
 
+  it("funis criados ao mesmo tempo não passam do limite do plano", async () => {
+    const res = await Promise.all(
+      ["A", "B", "C", "D", "E"].map((name) => req("POST", "/api/org/pipelines", { name })),
+    );
+    expect(res.filter((r) => r.statusCode === 201)).toHaveLength(2);
+    const refused = res.filter((r) => r.statusCode !== 201);
+    expect(refused).toHaveLength(3);
+    for (const r of refused) expect(r.json()).toMatchObject({ error: "plan_limit" });
+    const active = await schema.withOrg(ctx.db, orgId, (tx) => tx.select().from(schema.pipelines));
+    expect(active.filter((p) => !p.archivedAt)).toHaveLength(2);
+  });
+
   it("arquivado não conta no limite; desarquivar além do limite → 403", async () => {
     await createPipeline("A");
     const b = await createPipeline("B");

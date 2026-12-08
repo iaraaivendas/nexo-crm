@@ -7,6 +7,7 @@ import { z } from "zod";
 import { audit } from "../../lib/audit.ts";
 import { Conflict, NotFound, PlanLimitError } from "../../lib/errors.ts";
 import { invitationMail } from "../../lib/mail-templates.ts";
+import { lockPlanLimit } from "../../lib/plan-guard.ts";
 import { requireOrg, requireRole } from "../../plugins/org-context.ts";
 
 const inviteBody = z.object({
@@ -20,7 +21,10 @@ const patchBody = z.object({
 const idParams = z.object({ id: z.string().min(1) });
 
 /** Membros ativos + convites pendentes válidos: é o que conta no limite de usuários. */
-export async function countSeats(db: schema.Db, organizationId: string): Promise<number> {
+export async function countSeats(
+  db: schema.Db | schema.Tx,
+  organizationId: string,
+): Promise<number> {
   const [members] = await db
     .select({ n: count() })
     .from(schema.member)
@@ -122,44 +126,50 @@ export const memberRoutes: FastifyPluginAsync = async (app) => {
     const user = request.user;
     if (!user) throw NotFound();
 
-    const [existingMember] = await db
-      .select({ id: schema.member.id })
-      .from(schema.member)
-      .innerJoin(schema.user, eq(schema.user.id, schema.member.userId))
-      .where(and(eq(schema.member.organizationId, org.id), eq(schema.user.email, body.email)));
-    if (existingMember) throw Conflict("already_member");
-    const [existingInvite] = await db
-      .select({ id: schema.invitation.id })
-      .from(schema.invitation)
-      .where(
-        and(
-          eq(schema.invitation.organizationId, org.id),
-          eq(schema.invitation.email, body.email),
-          eq(schema.invitation.status, "pending"),
-          gt(schema.invitation.expiresAt, new Date()),
-        ),
-      );
-    if (existingInvite) throw Conflict("already_invited");
+    // Conferir e gravar sob a trava de pessoas da organização: convites simultâneos contariam
+    // o mesmo total e passariam todos do limite do plano.
+    const invitation = await db.transaction(async (tx) => {
+      await lockPlanLimit(tx, org.id, "users");
+      const [existingMember] = await tx
+        .select({ id: schema.member.id })
+        .from(schema.member)
+        .innerJoin(schema.user, eq(schema.user.id, schema.member.userId))
+        .where(and(eq(schema.member.organizationId, org.id), eq(schema.user.email, body.email)));
+      if (existingMember) throw Conflict("already_member");
+      const [existingInvite] = await tx
+        .select({ id: schema.invitation.id })
+        .from(schema.invitation)
+        .where(
+          and(
+            eq(schema.invitation.organizationId, org.id),
+            eq(schema.invitation.email, body.email),
+            eq(schema.invitation.status, "pending"),
+            gt(schema.invitation.expiresAt, new Date()),
+          ),
+        );
+      if (existingInvite) throw Conflict("already_invited");
 
-    const needed = (await countSeats(db, org.id)) + 1;
-    if (!allows(org.limits, "users", needed)) {
-      throw new PlanLimitError("users", requiredPlanFor("users", needed));
-    }
+      const needed = (await countSeats(tx, org.id)) + 1;
+      if (!allows(org.limits, "users", needed)) {
+        throw new PlanLimitError("users", requiredPlanFor("users", needed));
+      }
 
-    const [invitation] = await db
-      .insert(schema.invitation)
-      .values({
-        id: randomUUID(),
-        organizationId: org.id,
-        email: body.email,
-        role: body.role,
-        status: "pending",
-        expiresAt: new Date(Date.now() + 7 * 86_400_000),
-        inviterId: user.id,
-        createdAt: new Date(),
-      })
-      .returning(invitationColumns);
-    if (!invitation) throw new Error("falha ao criar convite");
+      const [created] = await tx
+        .insert(schema.invitation)
+        .values({
+          id: randomUUID(),
+          organizationId: org.id,
+          email: body.email,
+          role: body.role,
+          status: "pending",
+          expiresAt: new Date(Date.now() + 7 * 86_400_000),
+          inviterId: user.id,
+          createdAt: new Date(),
+        })
+        .returning(invitationColumns);
+      if (!created) throw new Error("falha ao criar convite");
+      return created;
+    });
     await app.sendMail(
       invitationMail(body.email, org.name, `${app.config.baseUrl}/convite/${invitation.id}`),
     );
@@ -185,19 +195,23 @@ export const memberRoutes: FastifyPluginAsync = async (app) => {
     if (target.userId === user.id && (body.active === false || body.role === "usuario")) {
       throw Conflict("self");
     }
-    if (body.active === true && !target.active) {
-      const needed = (await countSeats(db, request.org.id)) + 1;
-      if (!allows(request.org.limits, "users", needed)) {
-        throw new PlanLimitError("users", requiredPlanFor("users", needed));
+    await db.transaction(async (tx) => {
+      // Reativar ocupa uma vaga: mesma trava dos convites, para não passar do plano junto com eles.
+      if (body.active === true && !target.active) {
+        await lockPlanLimit(tx, request.org.id, "users");
+        const needed = (await countSeats(tx, request.org.id)) + 1;
+        if (!allows(request.org.limits, "users", needed)) {
+          throw new PlanLimitError("users", requiredPlanFor("users", needed));
+        }
       }
-    }
-    await db
-      .update(schema.member)
-      .set({
-        ...(body.active !== undefined && { active: body.active }),
-        ...(body.role !== undefined && { role: body.role }),
-      })
-      .where(eq(schema.member.id, id));
+      await tx
+        .update(schema.member)
+        .set({
+          ...(body.active !== undefined && { active: body.active }),
+          ...(body.role !== undefined && { role: body.role }),
+        })
+        .where(eq(schema.member.id, id));
+    });
     if (body.active === false) {
       // Sessões abertas nessa organização perdem o acesso na próxima requisição.
       await db

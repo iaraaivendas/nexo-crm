@@ -62,6 +62,50 @@ describe("Configurações › Time", () => {
     });
   });
 
+  it("convites simultâneos não passam do limite de pessoas do plano", async () => {
+    // Essencial: 2 pessoas; a admin ocupa uma.
+    const org = await seedOrganization(ctx.db, { plan: "essencial" });
+    const { cookie } = await memberSession(ctx, org.id, "dona@exemplo.com", "admin");
+    const res = await Promise.all(
+      [1, 2, 3, 4, 5, 6, 7, 8].map((i) => invite(cookie, `p${i}@exemplo.com`)),
+    );
+    expect(res.filter((r) => r.statusCode === 201)).toHaveLength(1);
+    const refused = res.filter((r) => r.statusCode !== 201);
+    expect(refused).toHaveLength(7);
+    for (const r of refused) expect(r.json()).toMatchObject({ error: "plan_limit" });
+  });
+
+  it("reativar membro e convidar ao mesmo tempo não passam do limite", async () => {
+    const org = await seedOrganization(ctx.db, { plan: "essencial" });
+    const admin = await memberSession(ctx, org.id, "dona@exemplo.com", "admin");
+    const user = await memberSession(ctx, org.id, "inativo@exemplo.com", "usuario");
+    await ctx.db
+      .update(schema.member)
+      .set({ active: false })
+      .where(eq(schema.member.userId, user.userId));
+    const [m] = await ctx.db
+      .select()
+      .from(schema.member)
+      .where(eq(schema.member.userId, user.userId));
+    if (!m) throw new Error("sem membro");
+
+    const [reactivate, ...invited] = await Promise.all([
+      ctx.app.inject({
+        method: "PATCH",
+        url: `/api/org/members/${m.id}`,
+        headers: { cookie: admin.cookie },
+        payload: { active: true },
+      }),
+      ...[1, 2, 3, 4, 5].map((i) => invite(admin.cookie, `novo${i}@exemplo.com`)),
+    ]);
+    const all = [reactivate, ...invited];
+    const ok = all.filter((r) => r.statusCode < 300);
+    const refused = all.filter((r) => r.statusCode >= 300);
+    expect(ok).toHaveLength(1);
+    expect(refused).toHaveLength(5);
+    for (const r of refused) expect(r.json()).toMatchObject({ error: "plan_limit" });
+  });
+
   it("convite repetido para o mesmo e-mail dá 409", async () => {
     const org = await seedOrganization(ctx.db, { plan: "premium" });
     const { cookie } = await memberSession(ctx, org.id, "admin@exemplo.com", "admin");

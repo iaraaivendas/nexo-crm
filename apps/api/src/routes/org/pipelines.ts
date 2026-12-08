@@ -3,7 +3,7 @@ import { count, eq, inArray, isNull } from "drizzle-orm";
 import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { Conflict, Forbidden, Invalid, NotFound } from "../../lib/errors.ts";
-import { assertPlanLimit } from "../../lib/plan-guard.ts";
+import { assertPlanLimit, lockPlanLimit } from "../../lib/plan-guard.ts";
 import { findPipeline, presentPipeline, presentPipelines } from "../../pipelines/present.ts";
 import { orgTx, requireOrg, requireRole } from "../../plugins/org-context.ts";
 
@@ -69,6 +69,8 @@ export const pipelineRoutes: FastifyPluginAsync = async (app) => {
   app.post("/api/org/pipelines", admin, async (request, reply) => {
     const body = createBody.parse(request.body);
     const pipeline = await orgTx(request, async (tx) => {
+      // Contar e criar sob a trava de funis da organização (pedidos simultâneos passariam do plano).
+      await lockPlanLimit(tx, request.org.id, "pipelines");
       assertPlanLimit(request.org, "pipelines", (await activeCount(tx)) + 1);
       const [current] = await tx
         .select({ id: schema.pipelines.id })
@@ -101,6 +103,7 @@ export const pipelineRoutes: FastifyPluginAsync = async (app) => {
           if (pipeline.isDefault) throw Conflict("default_pipeline");
           patch.archivedAt = new Date();
         } else if (body.archivedAt === null && pipeline.archivedAt) {
+          await lockPlanLimit(tx, request.org.id, "pipelines");
           assertPlanLimit(request.org, "pipelines", (await activeCount(tx)) + 1);
           patch.archivedAt = null;
         }
