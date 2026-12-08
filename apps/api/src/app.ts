@@ -3,6 +3,7 @@ import { createEvolutionClient, type EvolutionClient } from "@nexo/evolution";
 import { createGoogleClient, type GoogleClient } from "@nexo/google";
 import { createStorage, type Storage } from "@nexo/storage";
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from "fastify";
+import { z } from "zod";
 import { type Auth, createAuth } from "./auth.ts";
 import type { AppConfig } from "./config.ts";
 import { registerErrorHandler } from "./lib/errors.ts";
@@ -32,6 +33,9 @@ import { superadminHealthRoutes } from "./routes/superadmin/health.ts";
 import { superadminOrganizationRoutes } from "./routes/superadmin/organizations.ts";
 import { agentLeadRoutes } from "./routes/v1/agent-leads.ts";
 import { evolutionWebhookRoutes } from "./routes/webhooks/evolution.ts";
+
+// Mensagens de validação (422) em português: a tela mostra a primeira.
+z.config(z.locales.pt());
 
 declare module "fastify" {
   interface FastifyInstance {
