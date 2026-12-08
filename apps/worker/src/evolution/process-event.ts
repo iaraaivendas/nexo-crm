@@ -2,6 +2,7 @@ import * as schema from "@nexo/db";
 import { type Db, withOrg, withSuperadmin } from "@nexo/db";
 import type { MediaJob, RealtimeEvent } from "@nexo/shared";
 import { eq, sql } from "drizzle-orm";
+import { isTransientDbError } from "../lib/transient-error.ts";
 import { handleConnectionUpdate, handleQrcodeUpdated } from "./handlers/connection.ts";
 import { handleMessagesUpdate } from "./handlers/messages-update.ts";
 import { handleMessagesUpsert } from "./handlers/messages-upsert.ts";
@@ -29,8 +30,9 @@ export interface ProcessDeps {
 }
 
 /**
- * Processa um webhook_event da Evolution. Nunca relança: falha vira `error` no evento
- * (lista de reprocessamento da tela Saúde) e o worker segue.
+ * Processa um webhook_event da Evolution. Falha vira `error` no evento (lista de
+ * reprocessamento da tela Saúde) e o worker segue; só a falha passageira do banco é
+ * relançada, para a fila tentar de novo (o sucesso depois limpa o erro).
  */
 export async function processEvolutionEvent(deps: ProcessDeps, eventId: string): Promise<void> {
   const [event] = await withSuperadmin(deps.db, (tx) =>
@@ -92,6 +94,7 @@ export async function processEvolutionEvent(deps: ProcessDeps, eventId: string):
           .where(eq(schema.whatsappConnections.id, event.connectionId));
       }
     });
+    if (isTransientDbError(error)) throw error;
     return;
   }
 

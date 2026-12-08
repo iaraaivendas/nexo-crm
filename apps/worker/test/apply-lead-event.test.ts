@@ -3,7 +3,14 @@ import * as schema from "@nexo/db";
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { applyAgentLeadEvent } from "../src/agent/apply-lead-event.ts";
-import { fakePublisher, seedConnection, testDb } from "./helpers.ts";
+import {
+  fakePublisher,
+  flakyDb,
+  pgError,
+  seedConnection,
+  testDb,
+  waitForLockWait,
+} from "./helpers.ts";
 
 const db: Db = testDb();
 afterAll(() => db.$client.end());
@@ -45,7 +52,8 @@ beforeEach(async () => {
 });
 
 let seq = 0;
-async function send(overrides: Record<string, unknown> = {}) {
+/** Grava o evento como a API grava (sem aplicar). */
+async function insertEvent(overrides: Record<string, unknown> = {}) {
   seq += 1;
   const payload = {
     event_id: `exec-${seq}`,
@@ -70,14 +78,19 @@ async function send(overrides: Record<string, unknown> = {}) {
       })
       .returning(),
   );
-  await applyAgentLeadEvent({ db, publish: pub.publish }, row?.id ?? "");
-  const [after] = await all((tx) =>
-    tx
-      .select()
-      .from(schema.webhookEvents)
-      .where(eq(schema.webhookEvents.id, row?.id ?? "")),
-  );
-  return after;
+  if (!row) throw new Error("sem evento");
+  return row;
+}
+
+const reloadEvent = async (id: string) =>
+  (
+    await all((tx) => tx.select().from(schema.webhookEvents).where(eq(schema.webhookEvents.id, id)))
+  )[0];
+
+async function send(overrides: Record<string, unknown> = {}) {
+  const row = await insertEvent(overrides);
+  await applyAgentLeadEvent({ db, publish: pub.publish }, row.id);
+  return reloadEvent(row.id);
 }
 
 const deals = () => all((tx) => tx.select().from(schema.deals));
@@ -220,5 +233,61 @@ describe("carga inicial", () => {
     const [deal] = await deals();
     expect(contact?.createdAt.toISOString()).toBe("2026-10-15T09:00:00.000Z");
     expect(deal?.createdAt.toISOString()).toBe("2026-10-15T09:00:00.000Z");
+  });
+});
+
+describe("corridas e falhas passageiras", () => {
+  it("contato criado ao mesmo tempo pela fila da Evolution: o evento usa o mesmo contato", async () => {
+    const ev = await insertEvent();
+    let applying: Promise<void> | undefined;
+    try {
+      // Outra transação (a fila da Evolution) grava o mesmo telefone e ainda não confirmou.
+      await schema.withOrg(db, orgId, async (tx) => {
+        await tx.insert(schema.contacts).values({
+          organizationId: orgId,
+          name: "Joana (WhatsApp)",
+          phone: "+5551996233390",
+          origin: "whatsapp",
+        });
+        applying = applyAgentLeadEvent({ db, publish: pub.publish }, ev.id);
+        await waitForLockWait(db);
+      });
+    } finally {
+      await applying;
+    }
+
+    const after = await reloadEvent(ev.id);
+    expect(after?.error).toBeNull();
+    expect(after?.processedAt).toBeInstanceOf(Date);
+    const contacts = await all((tx) => tx.select().from(schema.contacts));
+    expect(contacts).toHaveLength(1);
+    const [deal] = await deals();
+    expect(deal?.contactId).toBe(contacts[0]?.id);
+  });
+
+  it("falha passageira do banco grava o erro e relança para a fila; a nova tentativa limpa o erro", async () => {
+    const ev = await insertEvent();
+    // 1ª transação lê o evento; a 2ª (aplicar) cai com deadlock.
+    const flaky = flakyDb(db, 2, pgError("40P01", "deadlock detected"));
+
+    await expect(applyAgentLeadEvent({ db: flaky, publish: pub.publish }, ev.id)).rejects.toThrow();
+    const failed = await reloadEvent(ev.id);
+    expect(failed?.error).toBeTruthy();
+    expect(failed?.processedAt).toBeNull();
+    expect(await deals()).toHaveLength(0);
+
+    await applyAgentLeadEvent({ db, publish: pub.publish }, ev.id);
+    const retried = await reloadEvent(ev.id);
+    expect(retried?.error).toBeNull();
+    expect(retried?.processedAt).toBeInstanceOf(Date);
+    expect(await deals()).toHaveLength(1);
+    const [agent] = await all((tx) => tx.select().from(schema.agents));
+    expect(agent?.lastError).toBeNull();
+  });
+
+  it("erro de regra de negócio continua gravado sem relançar", async () => {
+    const ev = await insertEvent({ status_funil: "desconhecido" });
+    await expect(applyAgentLeadEvent({ db, publish: pub.publish }, ev.id)).resolves.toBeUndefined();
+    expect((await reloadEvent(ev.id))?.error).toBe("status sem etapa mapeada: desconhecido");
   });
 });

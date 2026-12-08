@@ -31,8 +31,8 @@ export async function upsertContactFromMessage(
     ? and(eq(c.organizationId, organizationId), eq(c.phone, msg.phone))
     : and(eq(c.organizationId, organizationId), eq(c.waJid, msg.remoteJid), isNull(c.phone));
 
-  const [existing] = await tx.select().from(c).where(where).limit(1);
-  if (existing) {
+  const find = async () => (await tx.select().from(c).where(where).limit(1))[0];
+  const complete = async (existing: Contact) => {
     const provisional = existing.name === existing.phone || existing.name === PLACEHOLDER_NAME;
     const patch: Partial<Contact> = {};
     if (profileName && provisional) patch.name = profileName;
@@ -40,7 +40,10 @@ export async function upsertContactFromMessage(
     if (Object.keys(patch).length === 0) return existing;
     const [updated] = await tx.update(c).set(patch).where(eq(c.id, existing.id)).returning();
     return updated ?? existing;
-  }
+  };
+
+  const existing = await find();
+  if (existing) return complete(existing);
 
   const [created] = await tx
     .insert(c)
@@ -51,9 +54,13 @@ export async function upsertContactFromMessage(
       waJid: msg.remoteJid,
       origin: "whatsapp",
     })
+    .onConflictDoNothing()
     .returning();
-  if (!created) throw new Error("falha ao criar contato");
-  return created;
+  if (created) return created;
+  // Outra fila (a da Ana) ou a API gravou o mesmo contato agora há pouco: usa o dela.
+  const raced = await find();
+  if (!raced) throw new Error("falha ao criar contato");
+  return complete(raced);
 }
 
 /**
@@ -73,11 +80,15 @@ export async function upsertConversation(
   const cv = schema.conversations;
   const inbound = !input.msg.fromMe;
   const preview = messagePreview(input.msg);
-  const [existing] = await tx
-    .select()
-    .from(cv)
-    .where(and(eq(cv.contactId, input.contactId), eq(cv.connectionId, input.connectionId)))
-    .limit(1);
+  const find = async () =>
+    (
+      await tx
+        .select()
+        .from(cv)
+        .where(and(eq(cv.contactId, input.contactId), eq(cv.connectionId, input.connectionId)))
+        .limit(1)
+    )[0];
+  let existing = await find();
 
   if (!existing) {
     const [created] = await tx
@@ -92,9 +103,12 @@ export async function upsertConversation(
         lastMessageAt: input.msg.sentAt,
         lastMessagePreview: preview,
       })
+      .onConflictDoNothing()
       .returning();
-    if (!created) throw new Error("falha ao criar conversa");
-    return created;
+    if (created) return created;
+    // A equipe abriu a mesma conversa pela API agora há pouco: segue como conversa existente.
+    existing = await find();
+    if (!existing) throw new Error("falha ao criar conversa");
   }
 
   const isLatest = !existing.lastMessageAt || input.msg.sentAt >= existing.lastMessageAt;

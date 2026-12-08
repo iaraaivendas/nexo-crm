@@ -8,6 +8,7 @@ import {
 } from "@nexo/shared";
 import { and, desc, eq, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import type { Publish } from "../evolution/types.ts";
+import { isTransientDbError } from "../lib/transient-error.ts";
 
 type Tx = schema.Tx;
 type AgentRow = typeof schema.agents.$inferSelect;
@@ -102,13 +103,21 @@ async function apply(tx: Tx, event: EventRow, outbox: RealtimeEvent[]): Promise<
   const at = new Date(ev.atualizado_em);
   // Contato e card novos levam a data do evento: a carga inicial não conta como "novo" hoje.
   const createdAt = new Date(Math.min(at.getTime(), Date.now()));
-  let [contact] = await tx.select().from(schema.contacts).where(eq(schema.contacts.phone, phone));
+  const findContact = () =>
+    tx.select().from(schema.contacts).where(eq(schema.contacts.phone, phone));
+  let [contact] = await findContact();
+  let created = false;
   if (!contact) {
     [contact] = await tx
       .insert(schema.contacts)
       .values({ organizationId: orgId, name: ev.nome || phone, phone, origin: "agent", createdAt })
+      .onConflictDoNothing()
       .returning();
-  } else if (ev.nome && contact.name === contact.phone) {
+    created = Boolean(contact);
+    // A fila da Evolution gravou o mesmo telefone agora há pouco: usa o contato dela.
+    if (!contact) [contact] = await findContact();
+  }
+  if (contact && !created && ev.nome && contact.name === contact.phone) {
     [contact] = await tx
       .update(schema.contacts)
       .set({ name: ev.nome })
@@ -245,7 +254,10 @@ async function apply(tx: Tx, event: EventRow, outbox: RealtimeEvent[]): Promise<
   return null;
 }
 
-/** Processa um evento `agent_api`. Nunca relança: falha vira `error` no evento e no agente. */
+/**
+ * Processa um evento `agent_api`. Falha vira `error` no evento e no agente; só a falha
+ * passageira do banco é relançada, para a fila tentar de novo (sucesso depois limpa o erro).
+ */
 export async function applyAgentLeadEvent(
   deps: { db: Db; publish: Publish },
   eventId: string,
@@ -283,6 +295,7 @@ export async function applyAgentLeadEvent(
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     await withOrg(deps.db, event.organizationId, (tx) => finish(tx, message.slice(0, 4000), false));
+    if (isTransientDbError(error)) throw error;
     return;
   }
 
