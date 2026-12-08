@@ -43,6 +43,8 @@ export function createAuth({ db, config, sendMail }: AuthDeps) {
     emailAndPassword: {
       enabled: true,
       minPasswordLength: 8,
+      // quem redefine a senha derruba as sessões abertas (inclusive de quem cadastrou antes)
+      revokeSessionsOnPasswordReset: true,
       async sendResetPassword({ user, url }) {
         await sendMail({
           to: user.email,
@@ -73,7 +75,15 @@ export function createAuth({ db, config, sendMail }: AuthDeps) {
           // Sem cadastro público: só entra quem tem convite pendente ou é o superadmin.
           async before(user) {
             const email = user.email.toLowerCase();
-            if (config.superadminEmail && email === config.superadminEmail) return;
+            // o e-mail do superadmin só entra sem convite enquanto não existe superadmin (seed)
+            if (config.superadminEmail && email === config.superadminEmail) {
+              const [existing] = await db
+                .select({ id: schema.user.id })
+                .from(schema.user)
+                .where(eq(schema.user.role, "superadmin"))
+                .limit(1);
+              if (!existing) return;
+            }
             const [pending] = await db
               .select({ id: schema.invitation.id })
               .from(schema.invitation)
@@ -106,6 +116,7 @@ export function createAuth({ db, config, sendMail }: AuthDeps) {
         roles: orgRoles,
         creatorRole: "admin",
         allowUserToCreateOrganization: false,
+        disableOrganizationDeletion: true,
         invitationExpiresIn: 60 * 60 * 24 * 7,
         schema: {
           member: {
@@ -115,10 +126,16 @@ export function createAuth({ db, config, sendMail }: AuthDeps) {
           },
           organization: {
             additionalFields: {
-              timezone: { type: "string", required: true, defaultValue: "America/Sao_Paulo" },
-              plan: { type: "string", required: true, defaultValue: "essencial" },
-              limitOverrides: { type: "json", required: false },
-              settings: { type: "json", required: false },
+              // plano, limites e fuso só mudam pelas rotas do Nexo (superadmin / admin validado)
+              timezone: {
+                type: "string",
+                required: true,
+                defaultValue: "America/Sao_Paulo",
+                input: false,
+              },
+              plan: { type: "string", required: true, defaultValue: "essencial", input: false },
+              limitOverrides: { type: "json", required: false, input: false },
+              settings: { type: "json", required: false, input: false },
             },
           },
         },

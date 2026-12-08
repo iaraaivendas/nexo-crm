@@ -10,10 +10,18 @@ import type { FastifyInstance } from "fastify";
 export async function seedSuperadmin(app: FastifyInstance, email: string) {
   const normalized = email.toLowerCase();
   const [existing] = await app.db
-    .select({ id: schema.user.id })
+    .select({ id: schema.user.id, role: schema.user.role })
     .from(schema.user)
     .where(eq(schema.user.email, normalized))
     .limit(1);
+  if (existing?.role === "superadmin") return { created: false, role: "superadmin" as const };
+  // Conta comum com este e-mail (cadastrada antes do seed): não promove, porque a senha
+  // dela é de quem a criou. Use outro e-mail ou trate essa conta antes.
+  if (existing) {
+    throw new Error(
+      `Já existe uma conta ${normalized} que não é superadmin. Use outro e-mail para o superadmin.`,
+    );
+  }
 
   let created = false;
   if (!existing) {

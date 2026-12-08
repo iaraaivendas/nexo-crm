@@ -111,6 +111,26 @@ export async function loadOrgContext(
   };
 }
 
+/**
+ * Rotas do Better Auth abertas ao navegador: só as que a tela usa. Organização, membros,
+ * convites e admin passam pelas rotas do Nexo, que checam plano, papel e membro ativo.
+ */
+const PUBLIC_AUTH_ROUTES = new Set([
+  "POST sign-in/email",
+  "POST sign-up/email",
+  "POST sign-out",
+  "GET get-session",
+  "POST request-password-reset",
+  "POST reset-password",
+  "POST organization/accept-invitation",
+]);
+
+export function isPublicAuthRoute(method: string, path: string): boolean {
+  // link do e-mail de redefinição: GET /api/auth/reset-password/<token>?callbackURL=...
+  if (method === "GET" && /^reset-password\/[^/]+$/.test(path)) return true;
+  return PUBLIC_AUTH_ROUTES.has(`${method} ${path}`);
+}
+
 export const authPlugin = fp<{ auth: Auth; db: schema.Db }>(async (app, opts) => {
   app.decorate("auth", opts.auth);
   app.decorate("db", opts.db);
@@ -122,6 +142,10 @@ export const authPlugin = fp<{ auth: Auth; db: schema.Db }>(async (app, opts) =>
     url: "/api/auth/*",
     async handler(request, reply) {
       const url = new URL(request.url, `http://${request.headers.host ?? "localhost"}`);
+      const path = url.pathname.slice("/api/auth/".length).replace(/\/+$/, "");
+      if (!isPublicAuthRoute(request.method, path)) {
+        return reply.code(404).send({ error: "not_found" });
+      }
       const req = new Request(url, {
         method: request.method,
         headers: fromNodeHeaders(request.headers),
