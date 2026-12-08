@@ -9,6 +9,7 @@ import { createServer } from "node:http";
 import * as schema from "@nexo/db";
 import type { EvolutionClient } from "@nexo/evolution";
 import { eq, sql } from "drizzle-orm";
+import prepareTestDatabase from "../../../packages/db/test/global-setup.ts";
 import { createTestApp, memberSession, seedOrganization } from "./helpers.ts";
 
 export const E2E_ADMIN = { email: "admin@exemplo.com", name: "Admin Teste" };
@@ -28,6 +29,8 @@ const fakeEvolution = {
   },
 } as unknown as EvolutionClient;
 
+// cria o banco de teste e aplica as migrations, como a preparação do vitest
+await prepareTestDatabase();
 const ctx = await createTestApp({ evolution: fakeEvolution, withRealtime: true });
 const org = await seedOrganization(ctx.db, { name: "Clínica E2E" });
 await memberSession(ctx, org.id, E2E_ADMIN.email, "admin");
