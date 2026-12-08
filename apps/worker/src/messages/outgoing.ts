@@ -2,6 +2,7 @@ import type { MessageAuthor, Tx } from "@nexo/db";
 import * as schema from "@nexo/db";
 import { and, asc, eq, gt, isNull, like, sql } from "drizzle-orm";
 import type { NormalizedMessage } from "../evolution/normalize-message.ts";
+import { contactLookup } from "./ingest.ts";
 
 const m = schema.messages;
 
@@ -50,18 +51,12 @@ export async function attachPendingCrmMessage(
 ) {
   const { msg } = input;
   const c = schema.contacts;
+  const { where, order } = contactLookup(input.organizationId, msg);
   const [contact] = await tx
     .select({ id: c.id })
     .from(c)
-    .where(
-      msg.phone
-        ? and(eq(c.organizationId, input.organizationId), eq(c.phone, msg.phone))
-        : and(
-            eq(c.organizationId, input.organizationId),
-            eq(c.waJid, msg.remoteJid),
-            isNull(c.phone),
-          ),
-    )
+    .where(where)
+    .orderBy(...order)
     .limit(1);
   if (!contact) return null;
   const cv = schema.conversations;

@@ -210,6 +210,48 @@ describe("messages.upsert", () => {
   });
 });
 
+describe("@lid de contato já conhecido pelo número", () => {
+  /** Mesma pessoa, mesmo @lid, sem o número alternativo (o WhatsApp nem sempre manda). */
+  const lidOnly = (id: string, remoteJid = "112233445566778@lid") => {
+    const base = structuredClone(fixture("messages.upsert.lid")) as {
+      data: { key: Record<string, unknown> };
+    };
+    base.data.key = { remoteJid, fromMe: false, id };
+    return { data: base.data };
+  };
+
+  it("@lid com número e depois o mesmo @lid sem número: um contato e uma conversa", async () => {
+    await run("messages.upsert.lid");
+    await run("messages.upsert.lid", lidOnly("3EB0LID0002"));
+
+    const contacts = await all((tx) => tx.select().from(schema.contacts));
+    expect(contacts).toHaveLength(1);
+    expect(contacts[0]).toMatchObject({ phone: "+5551900000002", waJid: "112233445566778@lid" });
+    const conversations = await all((tx) => tx.select().from(schema.conversations));
+    expect(conversations).toHaveLength(1);
+    expect(await all((tx) => tx.select().from(schema.messages))).toHaveLength(2);
+  });
+
+  it("contato que já escrevia pelo número aprende o @lid e continua o mesmo", async () => {
+    const viaPhone = structuredClone(fixture("messages.upsert.text")) as {
+      data: { key: Record<string, unknown> };
+    };
+    viaPhone.data.key = {
+      remoteJid: "5551900000002@s.whatsapp.net",
+      fromMe: false,
+      id: "3EB0NUM0001",
+    };
+    await run("messages.upsert.text", { data: viaPhone.data });
+    await run("messages.upsert.lid");
+    await run("messages.upsert.lid", lidOnly("3EB0LID0002"));
+
+    const contacts = await all((tx) => tx.select().from(schema.contacts));
+    expect(contacts).toHaveLength(1);
+    expect(contacts[0]).toMatchObject({ phone: "+5551900000002", waJid: "112233445566778@lid" });
+    expect(await all((tx) => tx.select().from(schema.conversations))).toHaveLength(1);
+  });
+});
+
 describe("corrida com outras filas", () => {
   /** Processa o evento enquanto `hold` mantém outra transação aberta (sem commit). */
   async function runWhileHeld(name: string, hold: (tx: schema.Tx) => Promise<unknown>) {
