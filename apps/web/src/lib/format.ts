@@ -71,6 +71,26 @@ export function formatMoney(n: number | null | undefined): string {
   return n === null || n === undefined ? "—" : moneyFmt.format(n).replace(NBSP, " ");
 }
 
+/** 1.500 · 1.500,50 (milhar com ponto) */
+const MONEY_GROUPED = /^\d{1,3}(\.\d{3})+(,\d{1,2})?$/;
+/** 1500 · 1500,50 */
+const MONEY_PLAIN = /^\d+(,\d{1,2})?$/;
+/** 1500.50 · 1500.5: um ponto só, com 1 ou 2 casas no fim, é decimal */
+const MONEY_DOT_DECIMAL = /^\d+\.\d{1,2}$/;
+
+/**
+ * Valor digitado num campo de dinheiro, no jeito brasileiro ("1.500,50", "1500,50", "1500") ou
+ * com ponto decimal ("1500.50"). Vazio vira `null` (limpa o valor); o resto é inválido.
+ */
+export function parseMoney(text: string): { ok: true; value: number | null } | { ok: false } {
+  const t = text.trim();
+  if (!t) return { ok: true, value: null };
+  if (MONEY_GROUPED.test(t) || MONEY_PLAIN.test(t))
+    return { ok: true, value: Number(t.replace(/\./g, "").replace(",", ".")) };
+  if (MONEY_DOT_DECIMAL.test(t)) return { ok: true, value: Number(t) };
+  return { ok: false };
+}
+
 /** R$ 46,8 mil · R$ 1,2 mi · R$ 950 */
 export function formatMoneyShort(n: number | null | undefined): string {
   if (n === null || n === undefined) return "—";

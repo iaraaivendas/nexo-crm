@@ -5,6 +5,8 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
+import { useEffect } from "react";
+import { usePageAttention } from "../../hooks/use-page-attention.ts";
 import { apiFetch, qs } from "../../lib/api.ts";
 import type {
   ConversationCounts,
@@ -77,6 +79,19 @@ export function useMarkRead() {
       void qc.invalidateQueries({ queryKey: ["conversation-counts"] });
     },
   });
+}
+
+/**
+ * Zera o contador da conversa aberta quando há mensagem não lida e alguém está olhando (aba
+ * visível e janela em foco); se a mensagem chega com a página de lado, espera a pessoa voltar.
+ */
+export function useMarkReadWhenSeen(id: string, unread: number) {
+  const markRead = useMarkRead();
+  const seen = usePageAttention();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: mutate é estável o bastante; só reage ao id, ao contador e à atenção
+  useEffect(() => {
+    if (seen && unread > 0) markRead.mutate(id);
+  }, [id, unread, seen]);
 }
 
 export function useSendMessage(id: string) {

@@ -17,6 +17,12 @@ test("Painel: abre em /, o período vai para a URL e os cartões abrem a lista f
   await expect(page.getByRole("tab", { name: "7 dias" })).toHaveAttribute("aria-selected", "true");
   await expect(novos).not.toHaveAttribute("aria-label", antes ?? "");
 
+  // a lista segue a regra da Caixa: aberta, sem a Ana, mais de 15 min sem resposta da equipe
+  await expect(
+    page.getByText("Contatos sem resposta da equipe há mais de 15 min", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText(/passou o bastão e ninguém respondeu/)).toHaveCount(0);
+
   await page.getByRole("link", { name: /^Aguardando humano/ }).click();
   await expect(page).toHaveURL(/\/caixa\?filter=aguardando/);
   await expect(page.getByRole("heading", { level: 1, name: "Caixa" })).toBeVisible();

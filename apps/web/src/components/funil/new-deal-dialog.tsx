@@ -1,6 +1,7 @@
 import { type FormEvent, useId, useState } from "react";
 import { useCreateDeal } from "../../features/deals/api.ts";
 import type { Pipeline } from "../../features/pipelines/types.ts";
+import { parseMoney } from "../../lib/format.ts";
 import { ContactPicker } from "../contact-picker.tsx";
 import { handlePlanLimit } from "../plan-limit-dialog.tsx";
 import { errorMessage } from "../states.tsx";
@@ -43,13 +44,13 @@ export function NewDealDialog({
       setError("Escolha o contato do card.");
       return;
     }
-    const n = value.trim() ? Number(value.replace(/\./g, "").replace(",", ".")) : null;
-    if (n !== null && !Number.isFinite(n)) {
+    const parsed = parseMoney(value);
+    if (!parsed.ok) {
       setError("Valor inválido. Use só números, como 1500 ou 1500,50.");
       return;
     }
     create.mutate(
-      { pipelineId: pipeline.id, stageId: stage?.id, contactId, value: n },
+      { pipelineId: pipeline.id, stageId: stage?.id, contactId, value: parsed.value },
       {
         onSuccess: (d) => {
           toast(`Card de ${d.contact.name} criado em ${stage?.name ?? "Novo"}.`);

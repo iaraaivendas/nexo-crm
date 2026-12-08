@@ -17,6 +17,7 @@ import {
 import { type ReactNode, useEffect, useRef } from "react";
 import { useSession, useSignOut } from "../features/auth/api.ts";
 import { useConnections } from "../features/connections/api.ts";
+import { downConnection } from "../features/connections/status.ts";
 import { useConversationCounts } from "../features/conversations/api.ts";
 import { formatAgo, formatPhone } from "../lib/format.ts";
 import { playPing, setTitleCount } from "../lib/notify.ts";
@@ -102,24 +103,29 @@ function ConnectionCard() {
   );
 }
 
-/** Faixa fixa quando um número que já funcionou caiu. */
+/** Faixa fixa quando um número que já funcionou está fora do ar (caiu ou aguarda o QR). */
 function ConnectionBanner({ isAdmin }: { isAdmin: boolean }) {
   const { data } = useConnections();
-  const down = data?.find((c) => c.phone && c.status === "disconnected" && !c.readOnly);
+  const down = downConnection(data);
   if (!down) return null;
+  const waitingQr = down.status === "connecting";
   return (
     <div className="conn-banner" role="alert">
       <TriangleAlert aria-hidden="true" />
       <span>
-        WhatsApp desconectado ({formatPhone(down.phone)}). As mensagens não estão saindo nem
-        chegando.
+        {waitingQr
+          ? `WhatsApp conectando (${formatPhone(down.phone)}): aguardando a leitura do QR code.`
+          : `WhatsApp desconectado (${formatPhone(down.phone)}).`}{" "}
+        As mensagens não estão saindo nem chegando.
       </span>
       {isAdmin ? (
         <Link to="/configuracoes/conexoes" className="link">
-          Reconectar
+          {waitingQr ? "Ver QR code" : "Reconectar"}
         </Link>
       ) : (
-        <span>Peça a um admin para reconectar.</span>
+        <span>
+          {waitingQr ? "Peça a um admin para ler o QR code." : "Peça a um admin para reconectar."}
+        </span>
       )}
     </div>
   );

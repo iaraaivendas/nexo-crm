@@ -25,7 +25,12 @@ async function abrirSecao(page: Page, secao: string) {
 }
 
 test.afterEach(async ({ page }) => {
-  await page.evaluate(() => localStorage.removeItem("nexoMockPlan")).catch(() => undefined);
+  await page
+    .evaluate(() => {
+      localStorage.removeItem("nexoMockPlan");
+      localStorage.removeItem("nexoMockConnection");
+    })
+    .catch(() => undefined);
 });
 
 test("Essencial: Novo pipeline abre o aviso do plano e a lista continua com 2", async ({
@@ -158,6 +163,28 @@ test("Time e Conexões: convida, cancela convite e lê o QR do número", async (
   });
   await page.getByRole("button", { name: "Concluir" }).click();
   await expect(numero).toContainText("Conectado");
+});
+
+test("Conexões: a faixa do WhatsApp continua enquanto o QR não é lido", async ({ page }) => {
+  await page.goto("/login");
+  await page.evaluate(() => localStorage.setItem("nexoMockConnection", "disconnected"));
+  await page.reload();
+  await login(page);
+  const faixa = page.locator(".conn-banner");
+  await expect(faixa).toContainText("WhatsApp desconectado");
+
+  await abrirSecao(page, "Conexões");
+  const numero = page.getByRole("listitem").filter({ hasText: "aurora-principal" });
+  await numero.getByRole("button", { name: "Conectar" }).click();
+  const qr = page.getByRole("dialog", { name: "Conectar WhatsApp" });
+  await expect(qr.getByRole("img", { name: "QR code para conectar o WhatsApp" })).toBeVisible();
+  await qr.getByText("Fechar", { exact: true }).click();
+  await expect(qr).toBeHidden();
+
+  // conectando: nada sai nem chega até ler o QR, então a faixa continua
+  await expect(faixa).toContainText("aguardando a leitura do QR code");
+  await expect(faixa.getByRole("link", { name: "Ver QR code" })).toBeVisible();
+  await expect(numero).toContainText("Conectando");
 });
 
 test("Agenda e unidades, Minha conta e Organização", async ({ page }) => {

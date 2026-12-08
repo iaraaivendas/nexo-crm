@@ -67,7 +67,8 @@ function ContactCard({ contact }: { contact: ContactDetail }) {
         <BlurField
           label="Nome"
           value={contact.name}
-          onSave={(name) => name && save({ id: contact.id, name })}
+          validate={(name) => (name ? null : "Informe o nome.")}
+          onSave={(name) => save({ id: contact.id, name })}
         />
         <div className="field">
           <span className="field-label">Telefone</span>
