@@ -37,7 +37,7 @@ import { Tooltip } from "../../components/ui/tooltip.tsx";
 import { useSession } from "../../features/auth/api.ts";
 import {
   useConversation,
-  useMarkRead,
+  useMarkReadWhenSeen,
   useMessages,
   useRetryMessage,
   useUpdateConversation,
@@ -61,16 +61,13 @@ function ConversationPage() {
   const { id } = Route.useParams();
   const search = Route.useSearch();
   const conv = useConversation(id);
-  const markRead = useMarkRead();
   const inlinePanel = useMedia(PANEL_INLINE);
   const [panelOpen, setPanelOpen] = useState(false);
   const unread = conv.data?.unread ?? 0;
 
-  // abrir a conversa zera o contador; mensagens que chegam com ela aberta também
-  // biome-ignore lint/correctness/useExhaustiveDependencies: mutate é estável o bastante; só reage ao id e ao contador
-  useEffect(() => {
-    if (unread > 0) markRead.mutate(id);
-  }, [id, unread]);
+  // abrir a conversa zera o contador; mensagens que chegam com ela aberta também, quando
+  // alguém está olhando
+  useMarkReadWhenSeen(id, unread);
 
   if (conv.isError && !conv.data) {
     const notFound = isApiError(conv.error) && conv.error.status === 404;
