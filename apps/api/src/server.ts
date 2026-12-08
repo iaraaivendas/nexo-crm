@@ -1,11 +1,14 @@
-import { createDb } from "@nexo/db";
+import { assertRlsEnforced, createDb } from "@nexo/db";
 import { buildApp } from "./app.ts";
 import { loadConfig } from "./config.ts";
+import { installShutdown } from "./lib/shutdown.ts";
 import { createQueues } from "./queues.ts";
 import { createRealtimeHub } from "./realtime/hub.ts";
 
 const config = loadConfig();
 const db = createDb(config.databaseUrl);
+// Superusuário ou BYPASSRLS ignoraria o isolamento entre organizações: não parte.
+await assertRlsEnforced(db);
 const queues = config.redisUrl ? createQueues(config.redisUrl) : null;
 const realtime = config.redisUrl ? createRealtimeHub(config.redisUrl) : null;
 const app = await buildApp({ db, config, queues, realtime }, { logger: true, trustProxy: true });
@@ -18,6 +21,7 @@ app.addHook("onClose", async () => {
 const port = Number(process.env.PORT ?? 3000);
 try {
   await app.listen({ port, host: "0.0.0.0" });
+  installShutdown(app);
 } catch (error) {
   app.log.error(error);
   process.exit(1);

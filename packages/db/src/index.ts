@@ -17,6 +17,7 @@ export {
   type StageRef,
   type StageSeed,
 } from "./pipelines.ts";
+export { assertRlsEnforced } from "./role-guard.ts";
 export * from "./schema/index.ts";
 export { RA15_STAGES, seedPipelineRa15 } from "./seeds/pipeline-ra15.ts";
 export { type Tx, withOrg, withSuperadmin } from "./with-org.ts";
