@@ -2,6 +2,7 @@ import * as schema from "@nexo/db";
 import { type Db, withOrg, withSuperadmin } from "@nexo/db";
 import type { MediaJob, RealtimeEvent } from "@nexo/shared";
 import { eq, sql } from "drizzle-orm";
+import { isTransientDbError } from "../lib/transient-error.ts";
 import { handleConnectionUpdate, handleQrcodeUpdated } from "./handlers/connection.ts";
 import { handleMessagesUpdate } from "./handlers/messages-update.ts";
 import { handleMessagesUpsert } from "./handlers/messages-upsert.ts";
@@ -29,14 +30,16 @@ export interface ProcessDeps {
 }
 
 /**
- * Processa um webhook_event da Evolution. Nunca relança: falha vira `error` no evento
- * (lista de reprocessamento da tela Saúde) e o worker segue.
+ * Processa um webhook_event da Evolution. Falha vira `error` no evento (lista de
+ * reprocessamento da tela Saúde) e o worker segue; só a falha passageira do banco é
+ * relançada, para a fila tentar de novo (o sucesso depois limpa o erro).
  */
 export async function processEvolutionEvent(deps: ProcessDeps, eventId: string): Promise<void> {
   const [event] = await withSuperadmin(deps.db, (tx) =>
     tx.select().from(schema.webhookEvents).where(eq(schema.webhookEvents.id, eventId)).limit(1),
   );
-  if (!event) return;
+  // Já processado: a fila e a varredura (maintenance/sweep.ts) podem entregar o mesmo evento.
+  if (!event || event.processedAt) return;
   const orgId = event.organizationId;
   const name = normalizeEventName(event.event);
   const handler = { ...DEFAULT_HANDLERS, ...deps.handlers }[name];
@@ -92,6 +95,7 @@ export async function processEvolutionEvent(deps: ProcessDeps, eventId: string):
           .where(eq(schema.whatsappConnections.id, event.connectionId));
       }
     });
+    if (isTransientDbError(error)) throw error;
     return;
   }
 

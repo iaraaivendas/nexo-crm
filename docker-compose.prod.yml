@@ -1,6 +1,10 @@
 # Produção do Nexo na VPS (/opt/nexo). Desenvolvimento usa docker-compose.yml.
 # Segredos ficam no .env ao lado deste arquivo, na VPS, nunca no repositório (modelo em docs/operacao.md).
-# Imagens: publicadas pelo workflow Deploy no GitHub (ghcr.io); NEXO_TAG escolhe a versão.
+# Imagens: publicadas pelo workflow Deploy no GitHub (ghcr.io), só com o hash do commit (sem
+# "latest"). NEXO_TAG escolhe a versão; o deploy anota a que está no ar em /opt/nexo/deployed.env,
+# que o alias dc (docs/operacao.md) lê. Sem NEXO_TAG o compose para, em vez de baixar outra imagem.
+# Postgres e Redis com versão fixa (o Caddy, no Dockerfile): trocar de versão é decisão, não efeito
+# de um pull. O Redis 7.4 ainda recebe as correções 7.4.x.
 name: nexo
 
 x-logging: &logging
@@ -27,7 +31,7 @@ x-node: &node
 
 services:
   web:
-    image: ghcr.io/iaraaivendas/nexo-crm/web:${NEXO_TAG:-latest}
+    image: ghcr.io/iaraaivendas/nexo-crm/web:${NEXO_TAG:?defina NEXO_TAG (alias dc de docs/operacao.md)}
     restart: unless-stopped
     ports:
       - "80:80"
@@ -44,7 +48,7 @@ services:
 
   api:
     <<: *node
-    image: ghcr.io/iaraaivendas/nexo-crm/api:${NEXO_TAG:-latest}
+    image: ghcr.io/iaraaivendas/nexo-crm/api:${NEXO_TAG:?defina NEXO_TAG (alias dc de docs/operacao.md)}
     healthcheck:
       test:
         [
@@ -60,10 +64,10 @@ services:
 
   worker:
     <<: *node
-    image: ghcr.io/iaraaivendas/nexo-crm/worker:${NEXO_TAG:-latest}
+    image: ghcr.io/iaraaivendas/nexo-crm/worker:${NEXO_TAG:?defina NEXO_TAG (alias dc de docs/operacao.md)}
 
   postgres:
-    image: postgres:16-alpine
+    image: postgres:16.16-alpine
     restart: unless-stopped
     environment:
       POSTGRES_USER: postgres
@@ -79,7 +83,7 @@ services:
     logging: *logging
 
   redis:
-    image: redis:7-alpine
+    image: redis:7.4-alpine
     restart: unless-stopped
     # Filas do BullMQ: persistência em disco e nunca descartar chaves por falta de memória.
     command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
@@ -92,7 +96,7 @@ services:
     logging: *logging
 
   backup:
-    image: ghcr.io/iaraaivendas/nexo-crm/backup:${NEXO_TAG:-latest}
+    image: ghcr.io/iaraaivendas/nexo-crm/backup:${NEXO_TAG:?defina NEXO_TAG (alias dc de docs/operacao.md)}
     restart: unless-stopped
     env_file: .env
     environment:

@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import { index, integer, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { orgColumns } from "./common.ts";
 import { whatsappConnections } from "./whatsapp-connections.ts";
@@ -27,5 +28,9 @@ export const webhookEvents = pgTable(
     index("webhook_events_connection_id_idx").on(t.connectionId),
     index("webhook_events_received_at_idx").on(t.receivedAt),
     index("webhook_events_agent_id_idx").on(t.agentId),
+    // Só os ainda não processados: varredura do worker e contagem da tela Saúde.
+    index("webhook_events_pending_idx")
+      .on(t.receivedAt)
+      .where(sql`${t.processedAt} is null and ${t.error} is null`),
   ],
 );

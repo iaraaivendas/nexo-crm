@@ -1,4 +1,10 @@
-import { createCipher, createDb, DEV_ENCRYPTION_KEY } from "@nexo/db";
+import {
+  assertRlsEnforced,
+  createCipher,
+  createDb,
+  DEV_ENCRYPTION_KEY,
+  type WebhookSource,
+} from "@nexo/db";
 import { createEvolutionClient } from "@nexo/evolution";
 import { createGoogleClient } from "@nexo/google";
 import {
@@ -15,6 +21,8 @@ import { applyAgentLeadEvent } from "./agent/apply-lead-event.ts";
 import { processEvolutionEvent } from "./evolution/process-event.ts";
 import { pollGoogleEvents } from "./google/poll-events.ts";
 import { syncAppointment } from "./google/sync-appointment.ts";
+import { checkConnectionStates } from "./maintenance/connection-state.ts";
+import { failStuckSends, requeueEvent, requeueStuckEvents } from "./maintenance/sweep.ts";
 import { downloadMedia, markMediaFailed } from "./media/download.ts";
 import { createPublisher } from "./publish.ts";
 
@@ -27,6 +35,8 @@ const encryptionKey = env.APP_ENCRYPTION_KEY || (isProduction ? null : DEV_ENCRY
 if (!encryptionKey) throw new Error("APP_ENCRYPTION_KEY é obrigatória em produção");
 
 const db = createDb(databaseUrl);
+// Superusuário ou BYPASSRLS ignoraria o isolamento entre organizações: não parte.
+await assertRlsEnforced(db);
 const connection = new Redis(redisUrl, { maxRetriesPerRequest: null });
 const publisher = new Redis(redisUrl);
 const publish = createPublisher(publisher);
@@ -141,6 +151,65 @@ mediaWorker.on("failed", (job, error) => {
   }
 });
 
+// Manutenção: a cada minuto, devolve à fila os eventos que ficaram sem job e marca como
+// falhos os envios presos em "enviando"; a cada 3 min, confere o estado das conexões na
+// Evolution (o aviso "WhatsApp desconectado" não depende só do webhook chegar).
+const MAINTENANCE_QUEUE = "maintenance";
+const eventQueueOptions = {
+  connection,
+  prefix: "nexo",
+  // As mesmas da API (apps/api/src/queues.ts).
+  defaultJobOptions: {
+    attempts: 5,
+    backoff: { type: "exponential", delay: 2_000 },
+    removeOnComplete: 1_000,
+    removeOnFail: 5_000,
+  },
+};
+const eventQueues: Record<WebhookSource, Queue<EventJob>> = {
+  evolution: new Queue<EventJob>(QUEUE_NAMES.evolutionEvents, eventQueueOptions),
+  agent_api: new Queue<EventJob>(QUEUE_NAMES.agentEvents, eventQueueOptions),
+};
+const maintenanceQueue = new Queue(MAINTENANCE_QUEUE, { connection, prefix: "nexo" });
+const maintenanceWorker = new Worker(
+  MAINTENANCE_QUEUE,
+  async (job) => {
+    if (job.name === "sweep") {
+      const requeued = await requeueStuckEvents({
+        db,
+        enqueue: (event) => requeueEvent(eventQueues[event.source], event.id),
+      });
+      const failed = await failStuckSends({ db, publish });
+      if (requeued || failed) {
+        console.log(
+          `[worker] varredura: ${requeued} evento(s) devolvido(s) à fila, ${failed} envio(s) preso(s) marcado(s) como falha`,
+        );
+      }
+    } else if (job.name === "connection-state" && evolution) {
+      const changed = await checkConnectionStates({ db, evolution, publish });
+      if (changed)
+        console.log(`[worker] estado de ${changed} conexão(ões) corrigido pela Evolution`);
+    }
+  },
+  { connection, prefix: "nexo", concurrency: 1 },
+);
+const scheduled = { removeOnComplete: 100, removeOnFail: 500 };
+maintenanceQueue
+  .upsertJobScheduler("sweep", { every: 60_000 }, { name: "sweep", data: {}, opts: scheduled })
+  .catch((error) => console.error("[worker] não agendou a varredura", error));
+if (evolution) {
+  maintenanceQueue
+    .upsertJobScheduler(
+      "connection-state",
+      { every: 3 * 60_000 },
+      { name: "connection-state", data: {}, opts: scheduled },
+    )
+    .catch((error) => console.error("[worker] não agendou a conferência das conexões", error));
+}
+maintenanceWorker.on("failed", (job, error) => {
+  console.error(`[worker] manutenção ${job?.name} falhou`, error);
+});
+
 googleSyncWorker.on("failed", (job, error) => {
   console.error(`[worker] Google: agendamento ${job?.data.appointmentId} falhou`, error.message);
 });
@@ -159,8 +228,15 @@ async function shutdown() {
     mediaWorker.close(),
     googleSyncWorker.close(),
     googlePollWorker.close(),
+    maintenanceWorker.close(),
   ]);
-  await Promise.all([mediaQueue.close(), googlePollQueue.close()]);
+  await Promise.all([
+    mediaQueue.close(),
+    googlePollQueue.close(),
+    maintenanceQueue.close(),
+    eventQueues.evolution.close(),
+    eventQueues.agent_api.close(),
+  ]);
   publisher.disconnect();
   connection.disconnect();
   await db.$client.end();

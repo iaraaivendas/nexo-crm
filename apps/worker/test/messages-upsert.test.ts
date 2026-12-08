@@ -4,7 +4,15 @@ import type { MediaJob } from "@nexo/shared";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { processEvolutionEvent } from "../src/evolution/process-event.ts";
-import { fakePublisher, fixture, seedConnection, seedEvent, testDb } from "./helpers.ts";
+import {
+  fakePublisher,
+  fixture,
+  reloadEvent,
+  seedConnection,
+  seedEvent,
+  testDb,
+  waitForLockWait,
+} from "./helpers.ts";
 
 const db: Db = testDb();
 afterAll(() => db.$client.end());
@@ -199,6 +207,110 @@ describe("messages.upsert", () => {
     expect(contacts).toHaveLength(2);
     expect(contacts.find((c) => c.waJid === "999000111@lid")).toMatchObject({ phone: null });
     expect(await all((tx) => tx.select().from(schema.conversations))).toHaveLength(2);
+  });
+});
+
+describe("@lid de contato já conhecido pelo número", () => {
+  /** Mesma pessoa, mesmo @lid, sem o número alternativo (o WhatsApp nem sempre manda). */
+  const lidOnly = (id: string, remoteJid = "112233445566778@lid") => {
+    const base = structuredClone(fixture("messages.upsert.lid")) as {
+      data: { key: Record<string, unknown> };
+    };
+    base.data.key = { remoteJid, fromMe: false, id };
+    return { data: base.data };
+  };
+
+  it("@lid com número e depois o mesmo @lid sem número: um contato e uma conversa", async () => {
+    await run("messages.upsert.lid");
+    await run("messages.upsert.lid", lidOnly("3EB0LID0002"));
+
+    const contacts = await all((tx) => tx.select().from(schema.contacts));
+    expect(contacts).toHaveLength(1);
+    expect(contacts[0]).toMatchObject({ phone: "+5551900000002", waJid: "112233445566778@lid" });
+    const conversations = await all((tx) => tx.select().from(schema.conversations));
+    expect(conversations).toHaveLength(1);
+    expect(await all((tx) => tx.select().from(schema.messages))).toHaveLength(2);
+  });
+
+  it("contato que já escrevia pelo número aprende o @lid e continua o mesmo", async () => {
+    const viaPhone = structuredClone(fixture("messages.upsert.text")) as {
+      data: { key: Record<string, unknown> };
+    };
+    viaPhone.data.key = {
+      remoteJid: "5551900000002@s.whatsapp.net",
+      fromMe: false,
+      id: "3EB0NUM0001",
+    };
+    await run("messages.upsert.text", { data: viaPhone.data });
+    await run("messages.upsert.lid");
+    await run("messages.upsert.lid", lidOnly("3EB0LID0002"));
+
+    const contacts = await all((tx) => tx.select().from(schema.contacts));
+    expect(contacts).toHaveLength(1);
+    expect(contacts[0]).toMatchObject({ phone: "+5551900000002", waJid: "112233445566778@lid" });
+    expect(await all((tx) => tx.select().from(schema.conversations))).toHaveLength(1);
+  });
+});
+
+describe("corrida com outras filas", () => {
+  /** Processa o evento enquanto `hold` mantém outra transação aberta (sem commit). */
+  async function runWhileHeld(name: string, hold: (tx: schema.Tx) => Promise<unknown>) {
+    const ev = await seedEvent(db, orgId, connId, fixture(name));
+    let processing: Promise<void> | undefined;
+    try {
+      await schema.withOrg(db, orgId, async (tx) => {
+        await hold(tx);
+        processing = processEvolutionEvent(
+          { db, publish: pub.publish, enqueueMedia: async (job) => void jobs.push(job) },
+          ev.id,
+        );
+        await waitForLockWait(db);
+      });
+    } finally {
+      await processing;
+    }
+    return reloadEvent(db, ev.id);
+  }
+
+  it("contato criado ao mesmo tempo pela fila da Ana: a primeira mensagem chega na caixa", async () => {
+    const ev = await runWhileHeld("messages.upsert.text", (tx) =>
+      tx.insert(schema.contacts).values({
+        organizationId: orgId,
+        name: "Paciente (Ana)",
+        phone: "+5551900000001",
+        origin: "agent",
+      }),
+    );
+    expect(ev?.error).toBeNull();
+    expect(ev?.processedAt).toBeInstanceOf(Date);
+    const contacts = await all((tx) => tx.select().from(schema.contacts));
+    expect(contacts).toHaveLength(1);
+    const messages = await all((tx) => tx.select().from(schema.messages));
+    expect(messages).toHaveLength(1);
+    const [conversation] = await all((tx) => tx.select().from(schema.conversations));
+    expect(conversation?.contactId).toBe(contacts[0]?.id);
+  });
+
+  it("conversa aberta ao mesmo tempo pela equipe: a mensagem entra nela e conta como não lida", async () => {
+    const [contact] = await schema.withOrg(db, orgId, (tx) =>
+      tx
+        .insert(schema.contacts)
+        .values({ organizationId: orgId, name: "Paciente Teste", phone: "+5551900000001" })
+        .returning(),
+    );
+    const ev = await runWhileHeld("messages.upsert.text", (tx) =>
+      tx.insert(schema.conversations).values({
+        organizationId: orgId,
+        connectionId: connId,
+        contactId: contact?.id ?? "",
+      }),
+    );
+    expect(ev?.error).toBeNull();
+    const conversations = await all((tx) => tx.select().from(schema.conversations));
+    expect(conversations).toHaveLength(1);
+    expect(conversations[0]).toMatchObject({ unread: 1, status: "aberta" });
+    const [message] = await all((tx) => tx.select().from(schema.messages));
+    expect(message?.conversationId).toBe(conversations[0]?.id);
   });
 });
 

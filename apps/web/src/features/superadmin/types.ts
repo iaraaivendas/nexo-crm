@@ -86,4 +86,6 @@ export interface Health {
     lastSyncAt: string | null;
     lastError: string | null;
   }[];
+  /** eventos ainda sem processar há mais de `olderThanMinutes` min: job perdido ou worker parado */
+  pendingEvents: { olderThanMinutes: number; count: number; oldestReceivedAt: string | null };
 }

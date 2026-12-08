@@ -50,6 +50,7 @@ describe("superadmin › saúde", () => {
       ],
       connections: [],
       googleLinks: [],
+      pendingEvents: { olderThanMinutes: 5, count: 0, oldestReceivedAt: null },
     });
 
     const re = await ctx.app.inject({
@@ -94,5 +95,42 @@ describe("superadmin › saúde", () => {
       tx.select().from(schema.webhookEvents),
     );
     expect(after?.error).toBe("agent_inactive");
+  });
+
+  it("conta os eventos parados há mais de 5 min (job perdido ou worker parado)", async () => {
+    const cookie = await superadminSession(ctx);
+    const org = await seedOrganization(ctx.db, { name: "Clínica A" });
+    const ago = (min: number) => new Date(Date.now() - min * 60_000);
+    const oldest = ago(30);
+    await schema.withOrg(ctx.db, org.id, (tx) =>
+      tx.insert(schema.webhookEvents).values(
+        [
+          { receivedAt: oldest },
+          { receivedAt: ago(10) },
+          { receivedAt: ago(1) },
+          { receivedAt: ago(20), processedAt: ago(19) },
+          { receivedAt: ago(20), error: "boom" },
+        ].map((v) => ({
+          organizationId: org.id,
+          source: "evolution" as const,
+          event: "messages.upsert",
+          instance: "x",
+          payload: {},
+          ...v,
+        })),
+      ),
+    );
+
+    const res = await ctx.app.inject({
+      method: "GET",
+      url: "/api/superadmin/health",
+      headers: { cookie },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().pendingEvents).toEqual({
+      olderThanMinutes: 5,
+      count: 2,
+      oldestReceivedAt: oldest.toISOString(),
+    });
   });
 });

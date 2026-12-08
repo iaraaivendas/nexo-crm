@@ -429,5 +429,7 @@
 
 - [ ] Equipe da Be essence convidada (admin + usuários); PWA instalado nos celulares; aviso sobre a tela do Google explicado ao Lucas; conta Google do Lucas conectada.
 - [ ] Teste real: paciente de teste (número do Matheus) manda mensagem → aparece na caixa em ≤ 3 s; Ana responde → chip "Ana"; handoff → selo e compositor liberado; resposta pela caixa chega no celular; card segue o funil; agendamento criado vira evento no Google em ≤ 30 s.
+- [ ] **Bloqueia o go-live:** R2 configurado, `dc run --rm backup now` com `backup ok` e esse backup restaurado num banco separado e conferido (`docs/operacao.md`, "Antes de pôr clientes no ar").
 - [ ] Backup diário conferido (`pg_dump` no R2 do dia); tela de Saúde sem erros; `docs/DIARIO.md` atualizado com o que ficou para a v1.1.
+- [ ] v1.1: retenção dos `webhook_events` já processados (guardam o corpo bruto, com mídia em base64 de até 64 MB); até lá, acompanhar o tamanho do banco.
 - [ ] Se algo atrasar: a **primeira coisa a cortar** é a leitura dos eventos do Google (Task 29, poll), mantendo só CRM → Google.

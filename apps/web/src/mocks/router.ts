@@ -1514,6 +1514,15 @@ on("GET", "/api/superadmin/health", "superadmin", ({ db }) => {
         lastError: g.lastError,
       };
     }),
+    pendingEvents: (() => {
+      const olderThanMinutes = 5;
+      const limit = new Date(Date.now() - olderThanMinutes * 60_000).toISOString();
+      const pending = db.webhookEvents
+        .filter((e) => !e.processedAt && !e.error && e.receivedAt < limit)
+        .map((e) => e.receivedAt)
+        .sort();
+      return { olderThanMinutes, count: pending.length, oldestReceivedAt: pending[0] ?? null };
+    })(),
   });
 });
 

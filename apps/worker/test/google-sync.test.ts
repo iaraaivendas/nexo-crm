@@ -21,7 +21,7 @@ interface Call {
 }
 let calls: Call[];
 /** Respostas por "MÉTODO caminho" (o primeiro que casar); padrão: 200 {}. */
-let routes: { match: string; status?: number; body: unknown; once?: boolean }[];
+let routes: { match: string; status?: number; body: unknown; once?: boolean; throws?: Error }[];
 
 const fakeFetch = (async (url: string | URL | Request, init?: RequestInit) => {
   const u = new URL(String(url));
@@ -32,6 +32,7 @@ const fakeFetch = (async (url: string | URL | Request, init?: RequestInit) => {
   const i = routes.findIndex((r) => key.startsWith(r.match) || key.includes(r.match));
   const route = routes[i];
   if (route?.once) routes.splice(i, 1);
+  if (route?.throws) throw route.throws;
   return new Response(route ? JSON.stringify(route.body) : "{}", {
     status: route?.status ?? 200,
     headers: { "content-type": "application/json" },
@@ -183,6 +184,48 @@ describe("sincronização CRM → Google", () => {
       syncStatus: "erro",
       syncError: "Google indisponível (500); tentando de novo",
       googleEventId: null,
+    });
+  });
+
+  it("cria com id fixo, derivado do agendamento: a nova tentativa não duplica o evento", async () => {
+    routes.push({ match: "POST /calendar/v3/calendars/", body: { id: "x" } });
+    const a = await seedAppointment();
+    await syncAppointment(deps(), job(a.id));
+    const id = a.id.replace(/-/g, "");
+    expect(calls[0]?.body?.id).toBe(id);
+    // Google aceita só 0-9 e a-v (base32hex), de 5 a 1024 caracteres.
+    expect(id).toMatch(/^[0-9a-v]{5,1024}$/);
+  });
+
+  it("tempo esgotado ao criar: marca erro com motivo e relança; a nova tentativa (409) altera o mesmo evento", async () => {
+    const timeout = new DOMException("The operation was aborted due to timeout", "TimeoutError");
+    routes.push({ match: "POST /calendar/v3/calendars/", body: {}, throws: timeout, once: true });
+    const a = await seedAppointment();
+    await expect(syncAppointment(deps(), job(a.id))).rejects.toThrow();
+    expect(await reload(a.id)).toMatchObject({
+      syncStatus: "erro",
+      syncError: "O Google não respondeu a tempo; tentando de novo",
+      googleEventId: null,
+    });
+
+    // O Google tinha criado o evento: o id fixo responde 409 e o CRM altera o que já existe.
+    calls = [];
+    const id = a.id.replace(/-/g, "");
+    routes.push({
+      match: "POST /calendar/v3/calendars/",
+      status: 409,
+      body: { error: { code: 409, errors: [{ reason: "duplicate" }] } },
+    });
+    routes.push({ match: "PATCH /calendar/v3/calendars/", body: { id } });
+    await syncAppointment(deps(), job(a.id));
+    expect(calls.map((c) => `${c.method} ${new URL(c.url).pathname}`)).toEqual([
+      "POST /calendar/v3/calendars/dra%40gmail.com/events",
+      `PATCH /calendar/v3/calendars/dra%40gmail.com/events/${id}`,
+    ]);
+    expect(await reload(a.id)).toMatchObject({
+      googleEventId: id,
+      syncStatus: "ok",
+      syncError: null,
     });
   });
 

@@ -1,0 +1,2 @@
+CREATE INDEX "messages_sending_idx" ON "messages" USING btree ("updated_at") WHERE "messages"."status" = 'enviando';--> statement-breakpoint
+CREATE INDEX "webhook_events_pending_idx" ON "webhook_events" USING btree ("received_at") WHERE "webhook_events"."processed_at" is null and "webhook_events"."error" is null;

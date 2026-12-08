@@ -1,7 +1,8 @@
 import type { MessageAuthor, Tx } from "@nexo/db";
 import * as schema from "@nexo/db";
-import { and, asc, eq, gt, isNull, like, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNull, like, sql } from "drizzle-orm";
 import type { NormalizedMessage } from "../evolution/normalize-message.ts";
+import { contactLookup } from "./ingest.ts";
 
 const m = schema.messages;
 
@@ -40,9 +41,11 @@ export async function outgoingAuthor(
 }
 
 /**
- * O eco do envio feito pela caixa pode chegar antes de a API gravar o waMessageId.
- * Casa com a mensagem pendente do CRM na mesma conversa (mesmo tipo e texto, últimos
- * 5 min) para não duplicar.
+ * O eco do envio feito pela caixa pode chegar antes de a API gravar o waMessageId, ou
+ * depois de a API dar o envio como falho (a Evolution estourou o tempo mas enviou). Casa
+ * com a mensagem do CRM na mesma conversa (mesmo tipo e texto, mexida nos últimos 5 min),
+ * pendente primeiro, e a deixa "enviada": não duplica nem vira mensagem da Ana, e some o
+ * "Tentar de novo" que mandaria de novo.
  */
 export async function attachPendingCrmMessage(
   tx: Tx,
@@ -50,18 +53,12 @@ export async function attachPendingCrmMessage(
 ) {
   const { msg } = input;
   const c = schema.contacts;
+  const { where, order } = contactLookup(input.organizationId, msg);
   const [contact] = await tx
     .select({ id: c.id })
     .from(c)
-    .where(
-      msg.phone
-        ? and(eq(c.organizationId, input.organizationId), eq(c.phone, msg.phone))
-        : and(
-            eq(c.organizationId, input.organizationId),
-            eq(c.waJid, msg.remoteJid),
-            isNull(c.phone),
-          ),
-    )
+    .where(where)
+    .orderBy(...order)
     .limit(1);
   if (!contact) return null;
   const cv = schema.conversations;
@@ -79,20 +76,25 @@ export async function attachPendingCrmMessage(
       and(
         eq(m.conversationId, conversation.id),
         isNull(m.waMessageId),
-        eq(m.status, "enviando"),
+        inArray(m.status, ["enviando", "falhou"]),
         like(m.author, "user:%"),
         eq(m.type, msg.type),
         msg.text === null ? isNull(m.text) : eq(m.text, msg.text),
-        gt(m.createdAt, sql`now() - interval '5 minutes'`),
+        gt(m.updatedAt, sql`now() - interval '5 minutes'`),
       ),
     )
-    .orderBy(asc(m.createdAt))
+    .orderBy(sql`${m.status} = 'enviando' desc`, asc(m.createdAt))
     .limit(1);
   if (!pending) return null;
 
   const [updated] = await tx
     .update(m)
-    .set({ waMessageId: msg.waMessageId, connectionId: input.connectionId, status: "enviada" })
+    .set({
+      waMessageId: msg.waMessageId,
+      connectionId: input.connectionId,
+      status: "enviada",
+      error: null,
+    })
     .where(eq(m.id, pending.id))
     .returning({ id: m.id, conversationId: m.conversationId, status: m.status });
   return updated ?? null;

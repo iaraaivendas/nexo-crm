@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import {
   index,
   integer,
@@ -62,5 +63,7 @@ export const messages = pgTable(
     index("messages_organization_id_idx").on(t.organizationId),
     index("messages_conversation_sent_idx").on(t.conversationId, t.sentAt.desc()),
     uniqueIndex("messages_connection_wa_id_uq").on(t.connectionId, t.waMessageId),
+    // Envios presos em "enviando" (varredura do worker).
+    index("messages_sending_idx").on(t.updatedAt).where(sql`${t.status} = 'enviando'`),
   ],
 );

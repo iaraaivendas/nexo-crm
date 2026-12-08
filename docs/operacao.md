@@ -6,8 +6,18 @@ Comandos rodam na VPS, na pasta `/opt/nexo`. Conexão: sempre pelo `ssh-servidor
 
 ## O que roda
 
-Tudo sobe com `docker compose -f docker-compose.prod.yml`. Abaixo, `dc` é esse comando; para usar o atalho na VPS:
-`alias dc='docker compose -f /opt/nexo/docker-compose.prod.yml'`.
+Tudo sobe com `docker compose -f docker-compose.prod.yml`. Abaixo, `dc` é esse comando com os dois
+arquivos de variáveis. Atalho na VPS (ponha no `~/.bashrc` de quem opera):
+
+```bash
+alias dc='docker compose -f /opt/nexo/docker-compose.prod.yml --env-file /opt/nexo/.env --env-file /opt/nexo/deployed.env'
+```
+
+O `.env` tem os segredos; o `deployed.env` tem só a versão no ar (`NEXO_TAG=<hash do commit>`),
+escrita pelo deploy. As imagens são publicadas só com o hash (não existe `latest`), então sem
+`NEXO_TAG` o compose para com "defina NEXO_TAG" em vez de subir uma versão qualquer. Um `NEXO_TAG=...`
+na frente do comando vale mais que os dois arquivos. Antes do primeiro deploy o `deployed.env` não existe
+e o atalho falha; o deploy cria o arquivo (no plano B, `touch /opt/nexo/deployed.env` na primeira vez).
 
 | Serviço | O que faz |
 |---|---|
@@ -16,7 +26,7 @@ Tudo sobe com `docker compose -f docker-compose.prod.yml`. Abaixo, `dc` é esse 
 | `worker` | Filas: processa mensagens recebidas, envia mensagens, sincroniza o Google Agenda |
 | `postgres` | Banco. O app entra como `nexo`, sem superusuário, para o isolamento entre clientes (RLS) valer |
 | `redis` | Filas e tempo real |
-| `backup` | `pg_dump` diário às 3h (horário de Brasília) para o R2, guarda 30 dias |
+| `backup` | `pg_dump` diário às 3h (horário de Brasília) para o R2, guarda 30 dias. Sem R2 configurado ele não sobe direito (fica reiniciando) |
 
 Imagens: `ghcr.io/iaraaivendas/nexo-crm/<serviço>`, publicadas pelo workflow **Deploy** do GitHub.
 
@@ -33,7 +43,12 @@ Imagens: `ghcr.io/iaraaivendas/nexo-crm/<serviço>`, publicadas pelo workflow **
 5. Rodar o workflow **Deploy** (abaixo). Ele copia o compose, sobe banco e Redis, aplica as migrações e sobe o resto.
 6. Criar o superadmin: `dc run --rm api node --import tsx apps/api/scripts/seed-superadmin.ts`
    (usa `SUPERADMIN_EMAIL`; chega um e-mail para criar a senha).
-7. Conferir: `https://crm.iaraautomacoes.com.br/api/health` responde `{"ok":true,...}`.
+7. Para cada organização que usa a Ana: criar a organização no superadmin e copiar o id dela, que é o fim do endereço
+   da página da organização (`/superadmin/organizacoes/<id>`),
+   e criar o funil "Atendimento Ana" (etapas RA-15, padrão, card automático):
+   `dc run --rm api node --import tsx apps/api/scripts/seed-ra15.ts <id da organização>`.
+   Rodar de novo não duplica: o comando avisa que o funil já existe.
+8. Conferir: `https://crm.iaraautomacoes.com.br/api/health` responde `{"ok":true,...}`.
 
 ### Modelo do `.env` de produção
 
@@ -78,9 +93,19 @@ No GitHub: **Actions → Deploy → Run workflow**, escolha a branch e confirme.
 
 A versão no ar fica anotada em `/opt/nexo/deployed.env`.
 
-**Plano B (sem GitHub Actions):** na VPS, `export NEXO_TAG=<hash>` e rode os mesmos passos à mão:
-`dc pull`, `dc up -d --wait postgres redis`,
-`dc run --rm --no-deps api node --import tsx packages/db/src/migrate.ts`, `dc up -d`.
+**Plano B (sem GitHub Actions):** as imagens do hash precisam já estar no ghcr.io (o job `images` do
+workflow publicou). Na VPS, com um token do GitHub só com `read:packages`:
+
+```bash
+cd /opt/nexo
+T=<hash do commit>
+docker login ghcr.io -u <usuário do GitHub>          # cola o token quando pedir
+NEXO_TAG=$T dc pull; docker logout ghcr.io
+NEXO_TAG=$T dc up -d --wait postgres redis
+NEXO_TAG=$T dc run --rm --no-deps api node --import tsx packages/db/src/migrate.ts
+NEXO_TAG=$T dc up -d --remove-orphans
+echo "NEXO_TAG=$T" > deployed.env                  # só depois que tudo subiu
+```
 
 ## Voltar uma versão
 
@@ -88,32 +113,82 @@ As migrações só acrescentam (nunca apagam), então a versão anterior roda no
 
 ```bash
 cd /opt/nexo
-NEXO_TAG=<hash anterior> dc up -d api worker web
+echo "NEXO_TAG=<hash anterior>" > deployed.env
+dc pull api worker web backup    # se reclamar de acesso: docker login ghcr.io (token read:packages) antes, docker logout depois
+dc up -d
 ```
 
-O hash anterior aparece no histórico do workflow Deploy.
+O hash anterior aparece no histórico do workflow Deploy. Gravar no `deployed.env` (e não só
+`NEXO_TAG=... dc up`) é o que impede o próximo `dc up` de voltar sem querer para a versão com problema.
 
 ## Ver o que está acontecendo
 
 - Estado dos serviços: `dc ps`
 - Logs: `dc logs -f --tail 200 api` (troque por `worker`, `web`, `backup`)
-- Reiniciar um serviço: `dc restart worker`
+- Reiniciar um serviço: `dc restart worker` (só reinicia; mudanças no `.env` pedem o comando de "Não fazer")
 - Tela **Saúde** (superadmin): instâncias do WhatsApp, filas e webhooks com erro.
   Um evento com erro pode ser **reprocessado** ali mesmo, depois de corrigir a causa.
+  "Eventos parados" são os que chegaram há mais de 5 min e ainda não foram processados: o worker
+  devolve esses eventos à fila sozinho a cada minuto. Se o número não baixar, o worker está parado
+  (`dc ps`, `dc logs --tail 200 worker`). Mensagens presas em "enviando" por mais de 2 min viram
+  "falhou" (com "tente de novo") pelo mesmo worker.
+- A tabela `webhook_events` guarda o corpo bruto de cada webhook, inclusive mídia em base64 (até
+  64 MB por evento). Ainda não há limpeza automática dos eventos já processados: acompanhe o tamanho
+  do banco e, se crescer demais, peça a rotina de retenção (pendência da v1.1 no `docs/PLANO.md`, Task 33; não apague à mão).
 
 ## Backup e restauração
 
-- Backup roda sozinho às 3h. Conferir: `dc logs backup` mostra `backup ok: ...`, e o arquivo
-  `backups/nexo-AAAA-MM-DD-0300.sql.gz` aparece no bucket do R2.
+- Backup roda sozinho às 3h. Conferir: `dc logs backup` mostra `backup ok: ... (N bytes)`, e o arquivo
+  `backups/nexo-AAAA-MM-DD-0300.sql.gz` aparece no bucket do R2. O script só apaga os backups com mais
+  de 30 dias depois que o do dia chegou inteiro (dump completo e mesmo tamanho no R2); se algo falha,
+  o log mostra `backup falhou` e nada antigo é apagado.
 - Backup na hora (antes de algo arriscado): `dc run --rm backup now`.
-- Restaurar (num banco **vazio**, nunca por cima do de produção sem decidir antes):
-  1. baixe o arquivo do R2;
-  2. `dc stop api worker`;
-  3. `gunzip -c nexo-....sql.gz | dc exec -T postgres psql -U postgres -d <banco vazio>`;
-  4. confira os dados, aponte o app para o banco restaurado e `dc up -d`.
+
+### Restaurar
+
+Sempre num banco **novo** ao lado do de produção; a troca é um passo separado e só depois de conferir.
+
+1. Baixe o arquivo do R2 para `/opt/nexo` (painel do Cloudflare ou `rclone`) e confira que abre:
+   `gunzip -t nexo-AAAA-MM-DD-HHMM.sql.gz`.
+2. Crie o banco vazio, com o dono certo (o app entra como `nexo`):
+
+   ```bash
+   dc exec -T postgres psql -U postgres -c "CREATE DATABASE nexo_restore OWNER nexo"
+   ```
+
+3. Restaure como `nexo` (assim as tabelas ficam dele e o RLS continua valendo). O dump liga o RLS
+   depois de carregar os dados, então a carga não é barrada; qualquer erro desfaz tudo:
+
+   ```bash
+   gunzip -c nexo-AAAA-MM-DD-HHMM.sql.gz \
+     | dc exec -T postgres psql -v ON_ERROR_STOP=1 --single-transaction -U nexo -d nexo_restore
+   ```
+
+4. Confira: `dc exec -T postgres psql -U postgres -d nexo_restore -c "select count(*) from organization"`
+   (e o que mais fizer sentido, como mensagens do último dia).
+5. Para trocar de verdade (com o app parado, alguns minutos fora do ar):
+
+   ```bash
+   dc stop api worker
+   dc exec -T postgres psql -U postgres -c "ALTER DATABASE nexo RENAME TO nexo_antigo"
+   dc exec -T postgres psql -U postgres -c "ALTER DATABASE nexo_restore RENAME TO nexo"
+   dc up -d api worker
+   ```
+
+   Guarde o `nexo_antigo` até ter certeza; para desfazer, renomeie de volta do mesmo jeito.
+
+## Antes de pôr clientes no ar (bloqueia o go-live)
+
+- **R2 configurado** no `.env` e um `dc run --rm backup now` terminando com `backup ok`. Sem R2,
+  o serviço de backup só reinicia, não há cópia do banco fora da VPS, e as mídias recebidas ficam só
+  no volume `nexo_data`, que também não tem backup.
+- **Uma restauração de verdade testada**: o backup do passo acima restaurado num banco separado
+  (seção "Restaurar", passos 1 a 4), conferido e depois apagado. Backup que nunca foi restaurado não
+  conta como backup.
 
 ## Não fazer
 
-- Não editar o `.env` com o app rodando sem reiniciar `api` e `worker` depois.
+- Não editar o `.env` e esquecer de recriar os serviços: `dc restart` **não** lê o `.env` de novo. Depois de
+  mudar, rode `dc up -d --force-recreate api worker` (e `backup`, se mexeu no R2).
 - Não trocar `APP_ENCRYPTION_KEY`: os tokens do WhatsApp e do Google ficam ilegíveis.
 - Não apagar volumes (`dc down -v`): apaga o banco.

@@ -2,7 +2,8 @@ import * as schema from "@nexo/db";
 import { eq } from "drizzle-orm";
 import type { Handler } from "../types.ts";
 
-const STATE: Record<string, schema.ConnectionStatus> = {
+/** Estado da Evolution (webhook CONNECTION_UPDATE e connectionState) → estado no CRM. */
+export const CONNECTION_STATUS: Record<string, schema.ConnectionStatus> = {
   open: "connected",
   close: "disconnected",
   connecting: "connecting",
@@ -10,7 +11,7 @@ const STATE: Record<string, schema.ConnectionStatus> = {
 
 export const handleConnectionUpdate: Handler = async ({ tx, connection, payload, emit }) => {
   const data = (payload.data ?? {}) as { state?: string; wuid?: string; profileName?: string };
-  const status = STATE[data.state ?? ""];
+  const status = CONNECTION_STATUS[data.state ?? ""];
   if (!status) return;
   const phone = data.wuid ? `+${data.wuid.split("@")[0]?.replace(/\D/g, "")}` : undefined;
   await tx

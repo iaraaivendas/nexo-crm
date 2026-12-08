@@ -2,6 +2,7 @@ import { assertRlsEnforced, createDb } from "@nexo/db";
 import { buildApp } from "./app.ts";
 import { loadConfig } from "./config.ts";
 import { installShutdown } from "./lib/shutdown.ts";
+import { loggerOptions } from "./logger.ts";
 import { createQueues } from "./queues.ts";
 import { createRealtimeHub } from "./realtime/hub.ts";
 
@@ -11,7 +12,10 @@ const db = createDb(config.databaseUrl);
 await assertRlsEnforced(db);
 const queues = config.redisUrl ? createQueues(config.redisUrl) : null;
 const realtime = config.redisUrl ? createRealtimeHub(config.redisUrl) : null;
-const app = await buildApp({ db, config, queues, realtime }, { logger: true, trustProxy: true });
+const app = await buildApp(
+  { db, config, queues, realtime },
+  { logger: loggerOptions, trustProxy: true },
+);
 app.addHook("onClose", async () => {
   await queues?.close();
   await realtime?.close();

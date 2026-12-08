@@ -4,7 +4,7 @@ import * as schema from "@nexo/db";
 import { createDb, type Db } from "@nexo/db";
 import { TEST_DATABASE_URL, truncateAll } from "@nexo/db/test";
 import type { RealtimeEvent } from "@nexo/shared";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { EvolutionPayload } from "../src/evolution/types.ts";
 
 export function testDb(): Db {
@@ -86,4 +86,42 @@ export function fixture(name: string): EvolutionPayload {
   return JSON.parse(
     readFileSync(new URL(`./fixtures/evolution/${name}.json`, import.meta.url), "utf8"),
   );
+}
+
+/** Espera alguma consulta deste banco ficar parada esperando lock (corrida entre transações). */
+export async function waitForLockWait(db: Db, timeoutMs = 25_000) {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    const { rows } = await db.execute<{ n: number }>(
+      sql`select count(*)::int as n from pg_stat_activity
+          where datname = current_database() and wait_event_type = 'Lock'`,
+    );
+    if ((rows[0]?.n ?? 0) > 0) return;
+    await new Promise((r) => setTimeout(r, 20));
+  }
+  throw new Error("nenhuma consulta ficou esperando lock");
+}
+
+/** Erro do Postgres como o drizzle entrega: DrizzleQueryError com o erro do pg em `cause`. */
+export function pgError(code: string, message = `erro ${code}`) {
+  return new Error("Failed query: ...", { cause: Object.assign(new Error(message), { code }) });
+}
+
+/**
+ * O mesmo banco, mas a transação de número `failOn` (1, 2, ...) falha com `error`
+ * antes de começar: simula queda ou deadlock no meio do processamento.
+ */
+export function flakyDb(db: Db, failOn: number, error: Error): Db {
+  let calls = 0;
+  return new Proxy(db, {
+    get(target, prop, receiver) {
+      const value = Reflect.get(target, prop, receiver);
+      if (prop !== "transaction" || typeof value !== "function") return value;
+      return (...args: unknown[]) => {
+        calls += 1;
+        if (calls === failOn) return Promise.reject(error);
+        return value.apply(receiver, args);
+      };
+    },
+  });
 }

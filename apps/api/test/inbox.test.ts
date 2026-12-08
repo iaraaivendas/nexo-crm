@@ -15,6 +15,8 @@ type Call = {
 };
 const calls: Call[] = [];
 let failNext = false;
+/** O eco do envio chega (o worker grava o waMessageId) e só depois a Evolution estoura o tempo. */
+let echoThenTimeout = false;
 let ctx: TestContext;
 
 async function statusOfLatestOut() {
@@ -30,6 +32,16 @@ async function statusOfLatestOut() {
 const fakeEvolution = {
   async sendText(_instance: string, to: string, text: string) {
     calls.push({ op: "sendText", to, text, rowStatus: await statusOfLatestOut() });
+    if (echoThenTimeout) {
+      echoThenTimeout = false;
+      await schema.withSuperadmin(ctx.db, (tx) =>
+        tx
+          .update(schema.messages)
+          .set({ waMessageId: "WA-ECO", status: "enviada" })
+          .where(eq(schema.messages.direction, "out")),
+      );
+      throw new DOMException("The operation was aborted due to timeout", "TimeoutError");
+    }
     if (failNext) {
       failNext = false;
       throw new EvolutionError(500, { message: "boom" });
@@ -100,6 +112,7 @@ beforeEach(async () => {
   if (ctx) await ctx.close();
   calls.length = 0;
   failNext = false;
+  echoThenTimeout = false;
   ctx = await createTestApp({ evolution: fakeEvolution });
   const org = await seedOrganization(ctx.db, { plan: "premium" });
   orgId = org.id;
@@ -503,6 +516,34 @@ describe("caixa: mensagens", () => {
 
     // A conexão dentro do limite continua enviando.
     expect((await send({ text: "oi" })).statusCode).toBe(201);
+  });
+
+  it("eco chega antes do tempo esgotar: fica enviada e não oferece 'Tentar de novo' (duplicaria)", async () => {
+    failNext = true;
+    const res = await send({ text: "Oi, tudo bem?" });
+    await vi.waitFor(
+      async () => {
+        const page = (await get(`/api/org/conversations/${conversationId}/messages`)).json();
+        expect(page.items.at(-1)).toMatchObject({ text: "Oi, tudo bem?", status: "falhou" });
+      },
+      { timeout: 30_000, interval: 100 },
+    );
+
+    echoThenTimeout = true;
+    const retry = await ctx.app.inject({
+      method: "POST",
+      url: `/api/org/messages/${res.json().id}/retry`,
+      headers: { cookie: me.cookie },
+    });
+    expect(retry.statusCode).toBe(200);
+    expect(retry.json()).toMatchObject({ status: "enviada", error: null });
+
+    const again = await ctx.app.inject({
+      method: "POST",
+      url: `/api/org/messages/${res.json().id}/retry`,
+      headers: { cookie: me.cookie },
+    });
+    expect(again.statusCode).toBe(409);
   });
 
   it("conversa que a Ana conduz → 409 ai_handling", async () => {
