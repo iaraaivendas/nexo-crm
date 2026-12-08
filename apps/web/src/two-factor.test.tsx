@@ -138,9 +138,9 @@ describe("segundo fator no login", { timeout: 20_000 }, () => {
     renderApp("/login");
     await submitPassword();
     await submitCode("123456");
-    expect(
-      await screen.findByText("O tempo para digitar o código acabou. Entre de novo."),
-    ).toBeInTheDocument();
+    const notice = await screen.findByText("O tempo para digitar o código acabou. Entre de novo.");
+    // a mensagem só fica visível com o contêiner em .is-error (transitions.css esconde .t-error-msg)
+    expect(notice.closest(".t-input-wrap")).toHaveClass("is-error");
     expect(screen.getByLabelText("Senha")).toBeInTheDocument();
     expect(screen.queryByLabelText("Código de verificação")).not.toBeInTheDocument();
   });

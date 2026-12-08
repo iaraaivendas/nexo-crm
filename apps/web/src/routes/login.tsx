@@ -1,5 +1,5 @@
 import { createFileRoute, Link, redirect, useNavigate, useRouter } from "@tanstack/react-router";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { AuthLayout } from "../components/auth-layout.tsx";
 import { Button } from "../components/ui/button.tsx";
 import { Input } from "../components/ui/input.tsx";
@@ -71,6 +71,12 @@ function PasswordStep({
   const signIn = useSignIn();
   const shake = useShake();
   const [error, setError] = useState(notice);
+  // Volta do passo do código com um aviso (prazo esgotado, muitas tentativas): a mensagem
+  // só aparece com o contêiner em erro, então liga o estado ao montar.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: só na montagem, com o aviso recebido
+  useEffect(() => {
+    if (notice) shake.show();
+  }, []);
 
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
