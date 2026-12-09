@@ -218,7 +218,7 @@ describe("superadmin › segundo fator", () => {
     expect(u?.twoFactorEnabled).toBe(false);
   });
 
-  it("sessão de superadmin com mais de 12 h é revogada: 401 e a linha some", async () => {
+  it("sessão de superadmin com mais de 24 h é revogada: 401 e a linha some", async () => {
     const cookie = await superadminSession(ctx);
     const [u] = await ctx.db
       .select()
@@ -237,22 +237,22 @@ describe("superadmin › segundo fator", () => {
         .from(schema.session)
         .where(eq(schema.session.token, sessionToken(cookie)));
 
-    await ageSession(11);
+    await ageSession(23);
     expect((await get(ORGS, cookie)).statusCode).toBe(200);
     expect(await thisSession()).toHaveLength(1);
 
-    await ageSession(13);
+    await ageSession(25);
     expect((await get(ORGS, cookie)).statusCode).toBe(401);
     // a sessão deste cookie some do banco (o cadastro abriu outra, que não foi usada)
     expect(await thisSession()).toHaveLength(0);
   });
 
-  it("sessão de membro com 13 h continua valendo", async () => {
+  it("sessão de membro com 25 h continua valendo", async () => {
     const org = await seedOrganization(ctx.db);
     const { cookie, userId } = await memberSession(ctx, org.id, "admin@a.exemplo.com", "admin");
     await ctx.db
       .update(schema.session)
-      .set({ createdAt: new Date(Date.now() - 13 * HOUR) })
+      .set({ createdAt: new Date(Date.now() - 25 * HOUR) })
       .where(eq(schema.session.userId, userId));
     expect((await get("/api/me", cookie)).statusCode).toBe(200);
   });

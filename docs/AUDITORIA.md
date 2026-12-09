@@ -59,7 +59,7 @@ Ninguém alterou código e nenhum teste foi rodado. Os caminhos são relativos �
    - **Onde:** `apps/api/src/routes/webhooks/evolution.ts:29` e `:33`, `apps/api/src/app.ts:76`, `infra/caddy/Caddyfile`.
    - **Problema:** o webhook aceita corpo de 64 MB e o lê e converte antes de conferir o segredo, e o Caddy não limita o tamanho. Algumas dezenas de envios grandes estouram a memória da API.
    - **Correção:** conferir o segredo antes de ler o corpo (hook `onRequest`) e limitar o corpo no Caddy.
-2. **[ALTO] Superadmin entra só com senha, sem segundo fator, com sessão de 30 dias.** ✅ Resolvido em `4c03261`, `1c8b7d7` e `d694db9`: app autenticador obrigatório, 10 códigos reserva, sessão de 12 h e auditoria das escritas dentro da organização.
+2. **[ALTO] Superadmin entra só com senha, sem segundo fator, com sessão de 30 dias.** ✅ Resolvido em `4c03261`, `1c8b7d7` e `d694db9`: app autenticador obrigatório, 10 códigos reserva, sessão de 24 h e auditoria das escritas dentro da organização.
    - **Onde:** `apps/api/src/auth.ts:56`, `apps/api/src/routes/superadmin/organizations.ts:137-153`.
    - **Problema:** com a senha vazada, o atacante "entra como" qualquer organização e lê pacientes, conversas e agenda de todas. A auditoria registra só a entrada.
    - **Correção:** segundo fator obrigatório (plugin `twoFactor` do Better Auth), sessão curta para o superadmin e auditoria das ações feitas dentro da organização.
