@@ -1,43 +1,48 @@
 /* Sistema visual do Nexo: base, tipografia, um par de botões, um card, chips, campos e estados. */
 
 /* ── Base ──────────────────────────────────────────────────────── */
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-  border-color: var(--line);
-}
-html,
-body {
-  margin: 0;
-}
-html {
-  -webkit-text-size-adjust: 100%;
-}
-body {
-  background: var(--paper);
-  color: var(--ink);
-  font-family: var(--font-text);
-  font-size: 14px;
-  line-height: 1.45;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}
-button,
-input,
-textarea,
-select {
-  font: inherit;
-  color: inherit;
-}
-a {
-  color: var(--accent);
-}
-h1,
-h2,
-h3,
-p {
-  margin: 0;
+/* Na camada base do Tailwind: assim as classes utilitárias (layout Pipefy)
+   vencem estes padrões. Fora da camada, `font: inherit` anulava text-[13px]
+   e `color: inherit` anulava text-white nos botões. */
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+    border-color: var(--line);
+  }
+  html,
+  body {
+    margin: 0;
+  }
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-text);
+    font-size: 14px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  button,
+  input,
+  textarea,
+  select {
+    font: inherit;
+    color: inherit;
+  }
+  a {
+    color: var(--accent);
+  }
+  h1,
+  h2,
+  h3,
+  p {
+    margin: 0;
+  }
 }
 /* Foco visível em tudo: anel de 2px no destaque, 2px fora do controle, sem transição. */
 :focus-visible {
@@ -884,6 +889,13 @@ select.input {
   display: flex;
   flex-direction: column;
 }
+/* Barra no topo (layout Pipefy): a página empilha barra e conteúdo */
+.app--top {
+  flex-direction: column;
+}
+.app--top .app-main {
+  min-height: calc(100dvh - 56px);
+}
 
 /* Navegação lateral (≥1024px) */
 .side-nav {
@@ -1657,10 +1669,15 @@ select.input {
 }
 
 /* ── Telas de altura fixa (caixa, funil) ───────────────────────── */
-.app-main--fixed {
-  height: 100dvh;
+.app-main--fixed,
+.app--top .app-main--fixed {
+  height: calc(100dvh - 56px);
   min-height: 0;
   overflow: hidden;
+}
+/* Em coluna, o flex: 1 venceria a altura fixa e a página inteira rolaria */
+.app--top .app-main--fixed {
+  flex: none;
 }
 .app-main--fixed .app-content {
   min-height: 0;

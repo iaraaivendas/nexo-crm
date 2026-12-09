@@ -163,7 +163,7 @@ function dealRef(db: Db, deal: DbDeal | undefined) {
     pipelineId: deal.pipelineId,
     stageId: deal.stageId,
     stageName: s?.name ?? "",
-    stageColor: s?.color ?? "#9FB1B1",
+    stageColor: s?.color ?? "#2F6FB0",
   };
 }
 

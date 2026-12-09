@@ -7,6 +7,7 @@ import {
   LayoutDashboard,
   LogOut,
   type LucideIcon,
+  MessageCircle,
   MoreHorizontal,
   Settings,
   ShieldCheck,
@@ -19,11 +20,10 @@ import { useSession, useSignOut } from "../features/auth/api.ts";
 import { useConnections } from "../features/connections/api.ts";
 import { downConnection } from "../features/connections/status.ts";
 import { useConversationCounts } from "../features/conversations/api.ts";
-import { formatAgo, formatPhone } from "../lib/format.ts";
+import { formatAgo, formatPhone, initials } from "../lib/format.ts";
 import { setTitleCount } from "../lib/notify.ts";
 import { useRealtimeInvalidation } from "../lib/realtime.ts";
 import { cn } from "../lib/utils.ts";
-import { Avatar } from "./avatar.tsx";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -77,27 +77,40 @@ function useSignOutAndLeave() {
     });
 }
 
-function ConnectionCard() {
+/** Estado do WhatsApp no topo: ícone com ponto colorido; o detalhe fica no título (passar o mouse). */
+function ConnectionDot() {
   const { data } = useConnections();
   const conn = data?.find((c) => c.phone) ?? data?.[0];
   if (!conn) return null;
   const color =
-    conn.status === "connected" ? "#4ADE80" : conn.status === "connecting" ? "#E8C34A" : "#F08A6B";
+    conn.status === "connected" ? "#1e7a46" : conn.status === "connecting" ? "#C9A227" : "#b3261e";
   const label =
     conn.status === "connected"
       ? "WhatsApp conectado"
       : conn.status === "connecting"
         ? "WhatsApp conectando"
         : "WhatsApp desconectado";
+  const detail = [
+    label,
+    conn.phone ? formatPhone(conn.phone) : null,
+    `último evento ${formatAgo(conn.lastEventAt)}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
   return (
-    <div className="nav-status" role="status">
-      <div style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 500 }}>
-        <span className="status-dot" style={{ background: color }} aria-hidden="true" />
-        {label}
-      </div>
-      {conn.phone ? <div className="mono">{formatPhone(conn.phone)}</div> : null}
-      <small>Último evento {formatAgo(conn.lastEventAt)}</small>
-    </div>
+    <span
+      role="status"
+      title={detail}
+      className="relative flex size-9 items-center justify-center rounded-full text-ink-2"
+    >
+      <MessageCircle size={20} aria-hidden="true" />
+      <span
+        className="absolute top-1.5 right-1.5 size-2.5 rounded-full ring-2 ring-white"
+        style={{ background: color }}
+        aria-hidden="true"
+      />
+      <span className="sr-only">{detail}</span>
+    </span>
   );
 }
 
@@ -156,79 +169,107 @@ export function AppShell({
   const moreActive = more.some(isActive) || pathname.startsWith("/superadmin");
 
   return (
-    <div className="app">
-      <nav className="side-nav on-dark" aria-label="Principal">
-        <div className="brand">
-          <div className="brand-mark" aria-hidden="true">
-            {org?.logoUrl ? <img src={org.logoUrl} alt="" /> : "n"}
-          </div>
-          <div style={{ minWidth: 0 }}>
-            <div className="brand-name">nexo</div>
-            <div className="brand-org ellipsis">{org?.name ?? "Sem organização"}</div>
-          </div>
-        </div>
-        {NAV_ITEMS.slice(0, 6).map((item) => (
-          <Link
-            key={item.to}
-            to={item.to}
-            className="nav-link"
-            aria-current={isActive(item) ? "page" : undefined}
-          >
-            <item.icon aria-hidden="true" />
-            <span className="nav-label">{item.label}</span>
-            {item.to === "/caixa" ? (
-              <span className="nav-badge-slot">
-                <NavBadge count={unread} />
-                {unread > 0 ? <span className="sr-only">{unread} com mensagem nova</span> : null}
-              </span>
-            ) : null}
-          </Link>
-        ))}
-        <div style={{ flex: 1 }} />
-        {session.isSuperadmin ? (
-          <Link
-            to="/superadmin/organizacoes"
-            className="nav-link"
-            aria-current={pathname.startsWith("/superadmin") ? "page" : undefined}
-          >
-            <ShieldCheck aria-hidden="true" />
-            <span className="nav-label">Superadmin</span>
-          </Link>
-        ) : null}
+    <div className="app app--top">
+      {/* Barra do topo no layout do Pipefy (clone em feat/ui-pipefy) */}
+      <header className="app-topbar flex h-14 shrink-0 items-center gap-6 border-b border-line-2 bg-white px-6">
         <Link
-          to="/configuracoes"
-          className="nav-link"
-          aria-current={pathname.startsWith("/configuracoes") ? "page" : undefined}
+          to="/"
+          className="flex items-center gap-2 text-[19px] font-bold tracking-tight text-ink"
         >
-          <Settings aria-hidden="true" />
-          <span className="nav-label">Configurações</span>
+          <span className="flex size-7 items-center justify-center rounded-lg bg-nav text-sm font-bold text-[#7fd1c3]">
+            N
+          </span>
+          nexo
         </Link>
-        {org ? <ConnectionCard /> : null}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <button type="button" className="nav-user" aria-label={`Conta de ${session.user.name}`}>
-              <Avatar name={session.user.name} size={30} tone="nav" />
-              <span style={{ lineHeight: 1.2, minWidth: 0 }}>
-                <strong className="ellipsis">{session.user.name}</strong>
-                <span>{roleLabel}</span>
-              </span>
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent side="top" align="start" label="Conta">
-            <DropdownMenuItem asChild>
-              <Link to="/configuracoes/minha-conta">
-                <UserRound aria-hidden="true" />
-                Minha conta
-              </Link>
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={signOut}>
-              <LogOut aria-hidden="true" />
-              Sair
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </nav>
+        <nav aria-label="Principal" className="hidden h-full items-center gap-1 lg:flex">
+          {NAV_ITEMS.slice(0, 6).map((item) => (
+            <Link
+              key={item.to}
+              to={item.to}
+              aria-current={isActive(item) ? "page" : undefined}
+              className={cn(
+                "flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-medium transition-colors",
+                isActive(item) ? "bg-line-2 text-ink" : "text-ink-2 hover:text-ink",
+              )}
+            >
+              {item.label}
+              {item.to === "/caixa" && unread > 0 ? (
+                <span className="num rounded-full bg-primary px-1.5 text-[11px] leading-4 text-white">
+                  {unread > 99 ? "99+" : unread}
+                  <span className="sr-only"> com mensagem nova</span>
+                </span>
+              ) : null}
+            </Link>
+          ))}
+          {session.isSuperadmin ? (
+            <Link
+              to="/superadmin/organizacoes"
+              aria-current={pathname.startsWith("/superadmin") ? "page" : undefined}
+              className={cn(
+                "rounded-full px-3 py-1.5 text-[13px] font-medium transition-colors",
+                pathname.startsWith("/superadmin")
+                  ? "bg-line-2 text-ink"
+                  : "text-ink-2 hover:text-ink",
+              )}
+            >
+              Superadmin
+            </Link>
+          ) : null}
+        </nav>
+        <div className="ml-auto flex min-w-0 items-center gap-1">
+          {/* a empresa à vista: o superadmin que "entra como" sabe onde está mexendo */}
+          {org ? (
+            <span
+              className="mr-2 hidden max-w-[220px] truncate text-[13px] font-medium text-ink-2 md:block"
+              title={org.name}
+            >
+              {org.name}
+            </span>
+          ) : null}
+          {org ? <ConnectionDot /> : null}
+          <Link
+            to="/configuracoes"
+            aria-label="Configurações"
+            title="Configurações"
+            aria-current={pathname.startsWith("/configuracoes") ? "page" : undefined}
+            className="flex size-9 items-center justify-center rounded-full text-ink-2 hover:bg-chip aria-[current=page]:bg-line-2 aria-[current=page]:text-ink"
+          >
+            <Settings size={20} aria-hidden="true" />
+          </Link>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                aria-label={`Conta de ${session.user.name}`}
+                title={session.user.name}
+                className="ml-1 flex size-9 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--color-primary)_14%,white)] text-[13px] font-semibold text-primary"
+              >
+                {initials(session.user.name)}
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" label="Conta">
+              <div className="px-2 py-1.5 text-[13px] leading-5">
+                <strong className="block">{session.user.name}</strong>
+                <span className="text-ink-2">
+                  {org?.name ?? "Sem organização"} · {roleLabel}
+                </span>
+              </div>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem asChild>
+                <Link to="/configuracoes/minha-conta">
+                  <UserRound aria-hidden="true" />
+                  Minha conta
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={signOut}>
+                <LogOut aria-hidden="true" />
+                Sair
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      </header>
 
       <div
         className={cn(

@@ -285,7 +285,7 @@ describe("linha do tempo", () => {
         data: {
           pipelineName: "Vendas",
           from: null,
-          to: { name: "Novo", color: "#9FB1B1" },
+          to: { name: "Novo", color: "#2F6FB0" },
           fromPipelineName: null,
           note: null,
         },

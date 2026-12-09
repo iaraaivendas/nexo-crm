@@ -102,6 +102,10 @@
   --color-surface: var(--surface);
   --color-ink: var(--ink);
   --color-ink-2: var(--ink-2);
+  /* tons do layout de referência do Pipefy (components/pipefy) */
+  --color-ink-3: #8a9799;
+  --color-chip: #eeeae1;
+  --color-primary-hover: #0b5a51;
   --color-muted-ink: var(--muted-ink);
   --color-nav: var(--nav);
   --color-line: var(--line);
