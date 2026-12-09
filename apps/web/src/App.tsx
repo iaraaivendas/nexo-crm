@@ -1,9 +1,13 @@
-import { APP_NAME } from "@nexo/shared";
+import { AppTopbar } from "./components/app-topbar.tsx";
+import { FunilPage } from "./components/funil/funil-page.tsx";
 
 export default function App() {
   return (
-    <main>
-      <h1>{APP_NAME}</h1>
-    </main>
+    <div className="flex h-dvh flex-col bg-white text-ink">
+      <AppTopbar active="Funil" />
+      <main className="flex min-h-0 flex-1 flex-col">
+        <FunilPage />
+      </main>
+    </div>
   );
 }

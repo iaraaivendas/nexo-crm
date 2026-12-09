@@ -1,3 +1,34 @@
+@import "tailwindcss";
+
+/* Paleta do Nexo (PLANO.md, Task 5) aplicada sobre o layout de referência do Pipefy. */
+@theme {
+  --font-sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --color-ink: #1b2a2e;
+  --color-ink-2: #56676a;
+  --color-ink-3: #8a9799;
+  --color-paper: #f6f4ef;
+  --color-paper-2: #efebe2;
+  --color-line: #e2ddd2;
+  --color-line-2: #ece8df;
+  --color-chip: #eeeae1;
+  --color-primary: #0e6e63;
+  --color-primary-hover: #0b5a51;
+  --color-nav: #14262b;
+  --color-ana: #0f8f7c;
+  --color-team: #c26a0e;
+  --color-danger: #b4443a;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
 body {
   margin: 0;
+  font-family: var(--font-sans);
+  color: var(--color-ink);
+  background: #fff;
+  -webkit-font-smoothing: antialiased;
 }
