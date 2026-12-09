@@ -2626,6 +2626,7 @@ textarea.input.composer-input {
   min-height: 0;
   display: flex;
   flex-direction: column;
+  background: var(--surface);
 }
 .funil-head {
   flex: none;
@@ -2635,7 +2636,7 @@ textarea.input.composer-input {
   padding: 10px 20px;
   min-height: 56px;
   border-bottom: 1px solid var(--line);
-  background: var(--paper);
+  background: var(--surface);
   flex-wrap: wrap;
 }
 .funil-title {
@@ -2804,13 +2805,13 @@ textarea.input.composer-input {
   flex: 1;
   min-height: 0;
   display: flex;
-  gap: 14px;
+  gap: 10px;
   width: max-content;
   min-width: 100%;
 }
 .kcol {
   flex: none;
-  width: 264px;
+  width: 284px;
   min-height: 0;
   display: flex;
   flex-direction: column;
@@ -2822,32 +2823,29 @@ textarea.input.composer-input {
   scrollbar-width: thin;
 }
 .kcol-stage {
+  --stage: var(--accent);
   position: relative;
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  border-radius: var(--r-lg);
-  padding: 6px;
-  margin: -6px;
-  transition:
-    background-color var(--m-out) var(--m-ease),
-    box-shadow var(--m-out) var(--m-ease);
 }
 .kcol-stage--compact {
   flex: none;
-}
-.kcol-stage.is-over {
-  background: var(--accent-soft);
-  box-shadow: inset 0 0 0 1px var(--accent-line);
 }
 .kcol-head {
   flex: none;
   display: flex;
   flex-direction: column;
+  justify-content: center;
   gap: 2px;
-  padding: 0 4px;
+  min-height: 42px;
+  padding: 7px 10px 6px;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  box-shadow: inset 0 3px 0 0 var(--stage);
 }
 .kcol-title {
   display: flex;
@@ -2863,17 +2861,34 @@ textarea.input.composer-input {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  color: color-mix(in srgb, var(--stage) 80%, var(--ink));
+}
+.kcol-count {
+  flex: none;
+  font-size: 12px;
+  line-height: 18px;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--line-2);
+  color: var(--ink);
 }
 .kcol-kind {
-  margin-left: auto;
-  font-size: 12px;
+  flex: none;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   color: var(--muted-ink);
 }
 .kcol-sum {
+  margin-left: auto;
+  flex: none;
   font-family: var(--font-num);
   font-size: 12px;
   color: var(--ink-2);
-  padding-left: 18px;
+}
+.kcol-sum:empty {
+  display: none;
 }
 .kcol-list {
   flex: 1;
@@ -2881,24 +2896,29 @@ textarea.input.composer-input {
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 2px 2px 8px;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 6px;
+  background: var(--paper);
   scrollbar-width: thin;
+  transition: background-color var(--m-out) var(--m-ease);
 }
 .kcol-stage--compact .kcol-list {
   overflow: visible;
 }
-.kcol-sum-none {
-  font-family: var(--font-text);
-  color: var(--muted-ink);
+.kcol-stage.is-over .kcol-list {
+  background: color-mix(in srgb, var(--stage) 8%, var(--paper));
+  outline: 2px dashed color-mix(in srgb, var(--stage) 45%, white);
+  outline-offset: -2px;
 }
 .kcol-empty {
   border: 1px dashed var(--line-strong);
-  border-radius: var(--r-lg);
+  border-radius: 6px;
   padding: 14px;
   font-size: 12px;
   color: var(--muted-ink);
   text-align: center;
+  background: var(--paper-2);
 }
 .kcard-skel {
   height: 96px;
@@ -2911,8 +2931,11 @@ textarea.input.composer-input {
   flex: none;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 12px;
+  gap: 10px;
+  padding: 12px 12px 10px;
+  border-color: transparent;
+  border-radius: 6px;
+  box-shadow: 0 1px 2px rgb(27 42 46 / 0.06);
   transition:
     transform var(--m-out) var(--m-ease),
     border-color var(--m-out) var(--m-ease),
@@ -3029,11 +3052,6 @@ textarea.input.composer-input {
   background: var(--line-2);
   color: var(--ink);
 }
-.kcard-sub {
-  display: flex;
-  min-width: 0;
-  font-size: 13px;
-}
 .kcard-pre {
   position: relative;
   z-index: 1;
@@ -3070,25 +3088,86 @@ textarea.input.composer-input {
   justify-content: space-between;
   gap: 8px;
   font-size: 12px;
-  color: var(--muted-ink);
+  color: var(--ink-2);
   min-width: 0;
 }
-.kfoot-who {
+.kfoot-time,
+.kfoot-temp {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   min-width: 0;
 }
-.kfoot-end {
+.kfoot-time svg {
+  width: 14px;
+  height: 14px;
   flex: none;
-  display: inline-flex;
-  align-items: baseline;
-  gap: 8px;
 }
-.kcard-value {
-  font-family: var(--font-num);
+.kfoot-temp {
+  color: var(--muted-ink);
+}
+
+/* Campos do card (padrão Pipefy): ícone, rótulo miúdo em caixa-alta e valor */
+.kfields {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.kfield {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  align-items: start;
+  min-width: 0;
+}
+.kfield-icon {
+  padding-top: 3px;
+  color: var(--ink-2);
+}
+.kfield-icon svg {
+  width: 15px;
+  height: 15px;
+}
+.kfield-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.kfield-label {
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+.kfield-value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 16px;
   color: var(--ink);
-  font-weight: 500;
+}
+.kfield-value > .num {
+  font-family: var(--font-text);
+  font-variant-numeric: tabular-nums;
+}
+.kfield-chip {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--line-2);
+  color: var(--ink);
+}
+.kfield-muted {
+  color: var(--muted-ink);
 }
 @media (prefers-reduced-motion: reduce) {
   .kcard,

@@ -1,13 +1,13 @@
 import { useDraggable } from "@dnd-kit/core";
 import { Link } from "@tanstack/react-router";
-import { CalendarClock, Hand, Sparkles } from "lucide-react";
+import { CalendarClock, Clock, Hand, Sparkles } from "lucide-react";
 import { memo } from "react";
 import type { Deal } from "../../features/deals/types.ts";
 import type { Pipeline } from "../../features/pipelines/types.ts";
-import { firstName, formatAgoShort, formatMoney } from "../../lib/format.ts";
+import { formatAgoShort } from "../../lib/format.ts";
 import { cn } from "../../lib/utils.ts";
-import { Avatar } from "../avatar.tsx";
-import { dealBadge, dealSubtitle, TEMPERATURE } from "./deal-meta.ts";
+import { CardFields } from "./card-fields.tsx";
+import { dealBadge, TEMPERATURE } from "./deal-meta.ts";
 import { MoveDealMenu, type MoveTarget } from "./move-deal-menu.tsx";
 
 interface CardProps {
@@ -60,7 +60,6 @@ export const DealCardBody = memo(function DealCardBody({
   overlay?: boolean;
 }) {
   const badge = dealBadge(deal);
-  const sub = dealSubtitle(deal);
   const temp = deal.fields.temperatura ? TEMPERATURE[deal.fields.temperatura] : null;
   const pre =
     typeof deal.fields.pre_reserva === "string" && deal.fields.pre_reserva && !deal.nextAppointment
@@ -114,15 +113,6 @@ export const DealCardBody = memo(function DealCardBody({
         )}
       </div>
 
-      {sub ? (
-        <div className="kcard-sub">
-          <span className="ellipsis">
-            {sub.main}
-            {sub.muted ? <span className="muted"> · {sub.muted}</span> : null}
-          </span>
-        </div>
-      ) : null}
-
       {badge || deal.tags.length ? (
         <div className="kcard-tags">
           {badge ? (
@@ -144,6 +134,8 @@ export const DealCardBody = memo(function DealCardBody({
           ) : null}
         </div>
       ) : null}
+
+      <CardFields deal={deal} />
 
       {pre ? (
         <div className="kcard-pre">
@@ -168,32 +160,16 @@ export const DealCardBody = memo(function DealCardBody({
       ) : null}
 
       <div className="kfoot">
-        <span className="kfoot-who">
-          {temp ? (
-            <span
-              className="temp"
-              style={{ background: temp.color }}
-              role="img"
-              aria-label={`Lead ${temp.label}`}
-            />
-          ) : null}
-          {deal.assignedTo ? (
-            <>
-              <Avatar name={deal.assignedTo.name} size={18} tone="nav" />
-              <span className="ellipsis">{firstName(deal.assignedTo.name)}</span>
-            </>
-          ) : (
-            <span className="ellipsis">{deal.contact.origin ?? "Sem responsável"}</span>
-          )}
+        <span className="kfoot-time num">
+          <Clock aria-hidden="true" />
+          {formatAgoShort(deal.lastInteractionAt ?? deal.enteredStageAt, now)}
         </span>
-        <span className="kfoot-end">
-          {deal.value !== null ? (
-            <span className="num kcard-value">{formatMoney(deal.value)}</span>
-          ) : null}
-          <span className="num">
-            {formatAgoShort(deal.lastInteractionAt ?? deal.enteredStageAt, now)}
+        {temp ? (
+          <span className="kfoot-temp">
+            <span className="temp" style={{ background: temp.color }} aria-hidden="true" />
+            Lead {temp.label}
           </span>
-        </span>
+        ) : null}
       </div>
     </article>
   );
