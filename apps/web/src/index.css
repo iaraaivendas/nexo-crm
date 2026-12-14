@@ -4,8 +4,6 @@
 @import "@fontsource/ibm-plex-sans/400-italic.css";
 @import "@fontsource/ibm-plex-sans/500.css";
 @import "@fontsource/ibm-plex-sans/600.css";
-@import "@fontsource/fraunces/500.css";
-@import "@fontsource/fraunces/600.css";
 @import "@fontsource/ibm-plex-mono/400.css";
 @import "@fontsource/ibm-plex-mono/500.css";
 @import "./styles/transitions.css";
@@ -52,7 +50,7 @@
   --r-xl: 16px;
 
   --font-text: "IBM Plex Sans", system-ui, sans-serif;
-  --font-title: "Fraunces", "Iowan Old Style", Georgia, serif;
+  --font-title: var(--font-text);
   --font-num: "IBM Plex Mono", ui-monospace, monospace;
 
   /* micro-interações (design system): passo do botão, elevação do card */

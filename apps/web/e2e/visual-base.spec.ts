@@ -189,3 +189,14 @@ test.describe("janelas no formato do clone", () => {
     expect(p.backgroundColor).toBe("rgb(255, 255, 255)");
   });
 });
+
+test("títulos usam a mesma fonte do corpo", async ({ page }) => {
+  await open(page, "/contatos");
+  const body = await page.evaluate(() => getComputedStyle(document.body).fontFamily);
+  for (const cls of ["page-title", "section-title", "brand-name", "serif"]) {
+    const p = await probe(page, `<h2 class="${cls}">Título</h2>`);
+    expect(p.fontFamily, cls).toBe(body);
+  }
+  const title = await probe(page, '<h1 class="page-title">Contatos</h1>');
+  expect(title.fontWeight).toBe("600");
+});

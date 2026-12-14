@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { cn } from "../../lib/utils.ts";
 import { SoftText } from "../ui/motion-text.tsx";
 
-/** Bloco do painel: título em Fraunces, linha de apoio e um link "Abrir …" à direita. */
+/** Bloco do painel: título em IBM Plex Sans, linha de apoio e um link "Abrir …" à direita. */
 export function Widget({
   title,
   subtitle,
