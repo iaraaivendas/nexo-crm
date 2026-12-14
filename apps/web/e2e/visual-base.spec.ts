@@ -200,3 +200,33 @@ test("títulos usam a mesma fonte do corpo", async ({ page }) => {
   const title = await probe(page, '<h1 class="page-title">Contatos</h1>');
   expect(title.fontWeight).toBe("600");
 });
+
+test.describe("abas com o sublinhado do clone", () => {
+  test("aba ativa com o sublinhado do clone", async ({ page }) => {
+    await open(page, "/funil");
+    const under = await ref(page, "[role=tab][aria-selected=true]", "::after");
+    const label = await ref(page, "[role=tab][aria-selected=true]");
+    await page.goto("/caixa");
+    const bar = await ref(page, ".t-tabs");
+    const pill = await ref(page, ".t-tabs-pill");
+    const active = await ref(page, ".t-tab[aria-selected=true]");
+    expect(bar.backgroundColor).toBe("rgba(0, 0, 0, 0)");
+    expect(pill.height).toBe("2px");
+    expect(pill.backgroundColor).toBe(under.backgroundColor);
+    expect(active.color).toBe(label.color);
+  });
+
+  test("abas rolam no celular", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open(page, "/caixa");
+    const bar = await ref(page, ".t-tabs");
+    expect(bar.overflowX).toBe("auto");
+  });
+
+  test("sublinhado sem animação com movimento reduzido", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await open(page, "/caixa");
+    const pill = await ref(page, ".t-tabs-pill");
+    expect(pill.transitionDuration).toBe("0s");
+  });
+});

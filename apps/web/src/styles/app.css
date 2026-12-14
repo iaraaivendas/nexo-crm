@@ -482,8 +482,12 @@ select.input {
 }
 
 /* ── Abas deslizantes: forma do layout (o movimento é o do snippet) ── */
+/* Abas do clone do Funil: texto sobre linha clara, sublinhado verde de 2px que desliza */
 .t-tabs {
-  border-radius: var(--r-md);
+  border-radius: 0;
+  padding: 0;
+  gap: 0;
+  border-bottom: 1px solid var(--line-2);
   max-width: 100%;
   overflow-x: auto;
   scrollbar-width: none;
@@ -491,15 +495,24 @@ select.input {
 .t-tabs::-webkit-scrollbar {
   display: none;
 }
-.t-tab,
-.t-tabs-pill {
-  border-radius: var(--r-sm);
-}
 .t-tab {
+  border-radius: 0;
+  height: 40px;
+  font-size: 13px;
   font-weight: 500;
   white-space: nowrap;
-  padding: 4px 10px;
+  padding: 0 12px;
   flex: none;
+}
+.t-tabs-pill {
+  top: auto;
+  bottom: 0;
+  height: 2px;
+  border-radius: calc(infinity * 1px);
+  /* recuo de 8px de cada lado, como o after:inset-x-2 do clone */
+  padding: 0 8px;
+  box-sizing: border-box;
+  background-clip: content-box;
 }
 .t-tab:not([aria-selected="true"]):hover {
   color: var(--ink);

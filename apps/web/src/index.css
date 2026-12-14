@@ -80,10 +80,10 @@
   --radius: 12px;
 
   /* transitions-dev: cores dos componentes ajustadas ao tema */
-  --tabs-bar-bg: var(--line-2);
-  --tabs-pill-bg: var(--ink);
+  --tabs-bar-bg: transparent;
+  --tabs-pill-bg: var(--accent);
   --tabs-text-muted: var(--ink-2);
-  --tabs-text-active: #ffffff;
+  --tabs-text-active: var(--ink);
   --tt-bg: var(--ink);
   --tt-fg: #ffffff;
   --shimmer-base: #0a554c;
