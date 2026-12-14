@@ -282,10 +282,7 @@ export function AppShell({
         <div className="app-content">{children}</div>
       </div>
 
-      <nav
-        className={cn("bottom-nav", hideBottomNav && "is-hidden")}
-        aria-label="Principal"
-      >
+      <nav className={cn("bottom-nav", hideBottomNav && "is-hidden")} aria-label="Principal">
         {NAV_ITEMS.slice(0, 5).map((item) => (
           <Link
             key={item.to}
