@@ -283,7 +283,7 @@ export function AppShell({
       </div>
 
       <nav
-        className={cn("bottom-nav on-dark", hideBottomNav && "is-hidden")}
+        className={cn("bottom-nav", hideBottomNav && "is-hidden")}
         aria-label="Principal"
       >
         {NAV_ITEMS.slice(0, 5).map((item) => (

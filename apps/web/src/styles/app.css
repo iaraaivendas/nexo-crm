@@ -898,7 +898,7 @@ select.input {
   font-weight: 600;
   line-height: 18px;
   text-align: center;
-  box-shadow: 0 0 0 2px var(--nav);
+  box-shadow: 0 0 0 2px #ffffff;
 }
 
 /* ══ Casca do app ═══════════════════════════════════════════════════ */
@@ -1103,9 +1103,10 @@ select.input {
     right: 0;
     bottom: 0;
     z-index: 30;
-    background: var(--nav);
+    /* branca como a barra de cima (clone do Funil) */
+    background: #ffffff;
     padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
-    border-top: 1px solid rgb(255 255 255 / 0.06);
+    border-top: 1px solid var(--line-2);
   }
   .bottom-nav.is-hidden {
     display: none;
@@ -1120,7 +1121,7 @@ select.input {
   min-height: 56px;
   min-width: 0;
   border-radius: 10px;
-  color: var(--nav-muted);
+  color: var(--ink-2);
   text-decoration: none;
   font-size: 11px;
   font-weight: 500;
@@ -1134,11 +1135,10 @@ select.input {
 }
 .bottom-link[aria-current="page"],
 .bottom-link.active {
-  color: #fff;
-  background: rgb(255 255 255 / 0.1);
+  color: var(--ink);
+  background: var(--line-2);
 }
 .bottom-link:focus-visible {
-  outline-color: #7fd1c4;
   outline-offset: -2px;
 }
 .bottom-icon {

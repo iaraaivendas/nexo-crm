@@ -230,3 +230,27 @@ test.describe("abas com o sublinhado do clone", () => {
     expect(pill.transitionDuration).toBe("0s");
   });
 });
+
+test.describe("barra inferior do celular branca", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open(page, "/contatos");
+  });
+
+  test("barra inferior com o fundo da barra de cima", async ({ page }) => {
+    const top = await ref(page, "header.app-topbar");
+    const nav = await ref(page, ".bottom-nav");
+    const active = await ref(page, ".bottom-link[aria-current=page]");
+    expect(nav.backgroundColor).toBe(top.backgroundColor);
+    expect(active.color).toBe("rgb(27, 42, 46)");
+  });
+
+  test("foco visível na barra branca", async ({ page }) => {
+    await page.keyboard.press("Tab");
+    const link = page.locator(".bottom-link").first();
+    await link.focus();
+    const outline = await link.evaluate((el) => getComputedStyle(el).outlineColor);
+    expect(outline).not.toBe("rgb(255, 255, 255)");
+    expect(outline).toBe("rgb(14, 110, 99)");
+  });
+});
