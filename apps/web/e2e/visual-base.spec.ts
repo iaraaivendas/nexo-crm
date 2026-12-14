@@ -112,3 +112,43 @@ test.describe("botões no formato do clone", () => {
     expect(off.opacity).toBe("0.55");
   });
 });
+
+test.describe("campo, chip e cartão no formato do clone", () => {
+  test("campo igual ao campo do clone", async ({ page }) => {
+    await openCreateForm(page);
+    const r = await ref(page, "[role=dialog] input");
+    const p = await probe(page, '<input class="input">');
+    same(p, r, ["borderRadius", "height", "borderTopColor", "fontSize"]);
+  });
+
+  test("campo no celular mantém 44px e 16px", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open(page, "/contatos");
+    const p = await probe(page, '<input class="input">');
+    expect(p.height).toBe("44px");
+    expect(p.fontSize).toBe("16px");
+  });
+
+  test("chip com o raio do chip do clone", async ({ page }) => {
+    await open(page, "/funil");
+    const r = await ref(page, "[data-deal-id] span.rounded.leading-4");
+    const p = await probe(page, '<span class="chip chip-ok">Confirmado</span>');
+    same(p, r, ["borderRadius", "fontSize"]);
+  });
+
+  test("chip longo corta com reticências", async ({ page }) => {
+    await open(page, "/contatos");
+    const p = await probe(
+      page,
+      '<span class="chip chip-mute" style="width:80px">texto bem comprido de exemplo</span>',
+    );
+    expect(p.textOverflow).toBe("ellipsis");
+  });
+
+  test("cartão com o raio do card do clone", async ({ page }) => {
+    await open(page, "/funil");
+    const r = await ref(page, "[data-deal-id]");
+    const p = await probe(page, '<div class="card">x</div>');
+    same(p, r, ["borderRadius"]);
+  });
+});
