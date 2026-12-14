@@ -577,9 +577,9 @@ select.input {
   max-height: calc(100dvh - 24px);
   overflow: auto;
   background: var(--surface);
-  border: 1px solid var(--line);
+  border: 0;
   border-radius: var(--r-lg);
-  box-shadow: 0 24px 64px rgb(20 38 43 / 0.22);
+  box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.25);
   padding: 20px;
   display: flex;
   flex-direction: column;
@@ -588,6 +588,19 @@ select.input {
 }
 .dialog--wide {
   width: min(640px, 100%);
+}
+/* No celular a janela ocupa a tela inteira, como o "Criar novo card" do clone */
+@media (max-width: 767px) {
+  .dialog-frame {
+    padding: 0;
+  }
+  .dialog,
+  .dialog--wide {
+    width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+  }
 }
 .dialog-close {
   position: absolute;
@@ -2534,9 +2547,9 @@ textarea.input.composer-input {
   width: min(380px, 100vw);
   display: flex;
   flex-direction: column;
-  background: var(--paper-2);
+  background: var(--surface);
   border-left: 1px solid var(--line);
-  box-shadow: -12px 0 32px rgb(20 38 43 / 0.12);
+  box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.25);
 }
 .sheet-head {
   flex: none;

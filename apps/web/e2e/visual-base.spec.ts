@@ -69,7 +69,15 @@ async function probe(page: Page, html: string, selector?: string): Promise<Style
 }
 
 function same(p: Style, r: Style, keys: (keyof Style)[]) {
-  const pick = (o: Style) => Object.fromEntries(keys.map((k) => [k, o[k]]));
+  // o Tailwind soma camadas de sombra vazias (anéis) antes da sombra real: elas não aparecem
+  const clean = (k: keyof Style, v: string) =>
+    k === "boxShadow"
+      ? v
+          .split(/,\s*(?![^()]*\))/)
+          .filter((x) => !x.startsWith("rgba(0, 0, 0, 0) 0px 0px 0px 0px"))
+          .join(", ")
+      : v;
+  const pick = (o: Style) => Object.fromEntries(keys.map((k) => [k, clean(k, o[k])]));
   expect(pick(p)).toEqual(pick(r));
 }
 
@@ -150,5 +158,34 @@ test.describe("campo, chip e cartão no formato do clone", () => {
     const r = await ref(page, "[data-deal-id]");
     const p = await probe(page, '<div class="card">x</div>');
     same(p, r, ["borderRadius"]);
+  });
+});
+
+test.describe("janelas no formato do clone", () => {
+  test("janela igual à janela do clone", async ({ page }) => {
+    await openCreateForm(page);
+    const r = await ref(page, '[class*="md:shadow-2xl"]');
+    const p = await probe(page, '<div class="dialog">x</div>');
+    same(p, r, ["borderRadius", "boxShadow", "backgroundColor", "borderTopWidth"]);
+  });
+
+  test("janela ocupa a tela no celular e rola", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open(page, "/contatos");
+    const p = await probe(
+      page,
+      '<div class="dialog-frame"><div class="dialog">x</div></div>',
+      ".dialog",
+    );
+    expect(p.width).toBe("390px");
+    expect(p.borderRadius).toBe("0px");
+    expect(p.overflowY).toBe("auto");
+    expect(p.maxHeight).toBe("844px");
+  });
+
+  test("painel lateral com fundo branco", async ({ page }) => {
+    await open(page, "/contatos");
+    const p = await probe(page, '<div class="sheet">x</div>');
+    expect(p.backgroundColor).toBe("rgb(255, 255, 255)");
   });
 });
