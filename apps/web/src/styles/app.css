@@ -150,17 +150,18 @@ button.link {
 }
 
 /* ── Botões: um primário e um secundário ───────────────────────── */
+/* Formato do clone do Funil: pílula de 40px, borda clara */
 .btn {
-  --btn-h: 36px;
+  --btn-h: 40px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   height: var(--btn-h);
   min-width: 0;
-  padding: 0 14px;
-  border-radius: var(--r-sm);
-  border: 1px solid var(--line-strong);
+  padding: 0 16px;
+  border-radius: calc(infinity * 1px);
+  border: 1px solid var(--line);
   background: var(--surface);
   color: var(--ink);
   font-weight: 500;
@@ -194,8 +195,8 @@ button.link {
   color: var(--danger);
 }
 .btn--sm {
-  --btn-h: 30px;
-  padding: 0 10px;
+  --btn-h: 32px;
+  padding: 0 12px;
   font-size: 13px;
 }
 .btn--icon {
@@ -215,8 +216,7 @@ button.link {
 }
 @media (hover: hover) and (pointer: fine) {
   .btn:not(:disabled):not([aria-disabled="true"]):hover {
-    background-color: color-mix(in srgb, var(--surface) 86%, var(--ink) 14%);
-    border-color: color-mix(in srgb, var(--line-strong) 70%, var(--ink) 30%);
+    background-color: var(--paper);
     transform: translateY(-1px);
     transition:
       background-color var(--m-in) var(--m-ease),
@@ -225,8 +225,8 @@ button.link {
       transform var(--m-in) var(--m-ease);
   }
   .btn--primary:not(:disabled):not([aria-disabled="true"]):hover {
-    background-color: color-mix(in srgb, var(--accent) 86%, var(--ink) 14%);
-    border-color: color-mix(in srgb, var(--accent) 86%, var(--ink) 14%);
+    background-color: var(--color-primary-hover);
+    border-color: var(--color-primary-hover);
   }
   .btn--ghost:not(:disabled):not([aria-disabled="true"]):hover {
     background-color: var(--line-2);

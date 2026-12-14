@@ -1,0 +1,114 @@
+import { expect, type Page, test } from "@playwright/test";
+
+/**
+ * Régua visual da fase 1: as peças de base (classes de app.css) têm de ficar iguais
+ * às peças do clone do Funil. O clone é medido na tela, então nenhum número é chutado.
+ */
+
+const PROPS = [
+  "borderRadius",
+  "height",
+  "width",
+  "backgroundColor",
+  "color",
+  "borderTopColor",
+  "borderTopWidth",
+  "fontFamily",
+  "fontSize",
+  "fontWeight",
+  "boxShadow",
+  "paddingLeft",
+  "textOverflow",
+  "overflowX",
+  "overflowY",
+  "maxHeight",
+  "outlineColor",
+  "opacity",
+  "transitionDuration",
+] as const;
+
+type Style = Record<(typeof PROPS)[number], string>;
+
+/** Abre o app já logado (sessão do mock), sem passar pelo formulário. */
+async function open(page: Page, path: string) {
+  await page.goto("/login");
+  await page.evaluate(() => localStorage.setItem("nexoMockSession", "u_rafael"));
+  await page.goto(path);
+  await page.locator(".app-content").first().waitFor();
+}
+
+/** Estilo computado do primeiro elemento que casa com o seletor (peça do clone). */
+async function ref(page: Page, selector: string, pseudo?: string): Promise<Style> {
+  const el = page.locator(selector).first();
+  await el.waitFor();
+  return el.evaluate(
+    (node, [props, ps]) => {
+      const cs = getComputedStyle(node, ps ?? null);
+      return Object.fromEntries((props as string[]).map((p) => [p, cs[p as never] as string]));
+    },
+    [PROPS as unknown as string[], pseudo] as const,
+  ) as Promise<Style>;
+}
+
+/** Injeta o HTML dentro do conteúdo da tela, lê o estilo do primeiro filho e remove. */
+async function probe(page: Page, html: string, selector?: string): Promise<Style> {
+  return page.evaluate(
+    ([markup, props, sel]) => {
+      const host = document.createElement("div");
+      host.style.cssText = "position:fixed;left:0;top:0;width:100vw;visibility:hidden;z-index:-1";
+      host.innerHTML = markup as string;
+      (document.querySelector(".app-content") ?? document.body).appendChild(host);
+      const node = (sel ? host.querySelector(sel as string) : host.firstElementChild) as Element;
+      const cs = getComputedStyle(node);
+      const out = Object.fromEntries((props as string[]).map((p) => [p, cs[p as never] as string]));
+      host.remove();
+      return out;
+    },
+    [html, PROPS as unknown as string[], selector ?? null] as const,
+  ) as Promise<Style>;
+}
+
+function same(p: Style, r: Style, keys: (keyof Style)[]) {
+  const pick = (o: Style) => Object.fromEntries(keys.map((k) => [k, o[k]]));
+  expect(pick(p)).toEqual(pick(r));
+}
+
+/** Abre o formulário "Criar novo card" do Funil (peças de referência do clone). */
+async function openCreateForm(page: Page) {
+  await open(page, "/funil");
+  await page.getByRole("button", { name: "Criar novo card" }).first().click();
+  await page.locator("[role=dialog]").first().waitFor();
+}
+
+test.describe("botões no formato do clone", () => {
+  test("primário igual ao botão principal do clone", async ({ page }) => {
+    await openCreateForm(page);
+    const r = await ref(page, "[role=dialog] button.bg-primary.rounded-full");
+    const p = await probe(page, '<button class="btn btn--primary">Salvar</button>');
+    same(p, r, ["borderRadius", "height", "backgroundColor", "color", "fontSize", "fontWeight"]);
+  });
+
+  test("padrão igual ao botão secundário do clone", async ({ page }) => {
+    await open(page, "/funil");
+    await page.locator("[data-deal-id]").first().click();
+    const r = await ref(page, "button.rounded-full.border-line");
+    const p = await probe(page, '<button class="btn">Cancelar</button>');
+    same(p, r, ["borderRadius", "borderTopColor", "color"]);
+    expect(p.height).toBe("40px");
+  });
+
+  test("pequeno é pílula de 32px", async ({ page }) => {
+    await open(page, "/contatos");
+    const p = await probe(page, '<button class="btn btn--sm">Filtrar</button>');
+    expect(p.height).toBe("32px");
+    expect(Number.parseFloat(p.borderRadius)).toBeGreaterThanOrEqual(16);
+  });
+
+  test("perigo e desabilitado continuam distinguíveis", async ({ page }) => {
+    await open(page, "/contatos");
+    const d = await probe(page, '<button class="btn btn--danger">Excluir</button>');
+    expect(d.color).toBe("rgb(179, 38, 30)");
+    const off = await probe(page, '<button class="btn btn--primary" disabled>Salvar</button>');
+    expect(off.opacity).toBe("0.55");
+  });
+});
