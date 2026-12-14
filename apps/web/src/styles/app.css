@@ -281,7 +281,7 @@ select.input {
 .input::placeholder {
   color: #6f7c80;
 }
-.input:hover:not(:disabled):not(:focus) {
+.input:hover {
   border-color: #cfc8ba;
 }
 .input:focus,
