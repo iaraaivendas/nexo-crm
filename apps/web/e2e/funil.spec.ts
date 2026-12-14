@@ -75,9 +75,15 @@ test("Funil: soma por fase, busca e filtro na URL", async ({ page }) => {
   await expect(fase(page, "Qualificado")).toContainText("R$");
 
   const busca = page.getByRole("searchbox", { name: "Procurar cards" });
-  await busca.fill("Camila Xavier");
-  await expect(page).toHaveURL(/q=Camila/);
-  await expect(page.locator("[data-deal-id]")).toHaveCount(1);
+  // os dados do modo demonstração variam com a hora: busca o nome do primeiro card visível
+  const nome = (
+    (await page.locator("[data-deal-id] span.font-semibold").first().textContent()) ?? ""
+  ).trim();
+  await busca.fill(nome);
+  await expect(page).toHaveURL(new RegExp(`q=${encodeURIComponent(nome.split(" ")[0] ?? "")}`));
+  const achados = page.locator("[data-deal-id]");
+  await expect(achados.first()).toContainText(nome);
+  for (const card of await achados.all()) await expect(card).toContainText(nome);
   await busca.fill("");
   await expect(page).not.toHaveURL(/q=/);
 
