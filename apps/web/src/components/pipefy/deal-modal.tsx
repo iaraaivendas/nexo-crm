@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { type ReactNode, useRef, useState } from "react";
+import type { PipefyPatch } from "./adapter.ts";
 import { formatBRL, formatDateTime, formatShortDate, parseBRL } from "./format.ts";
-import type { FunilAction } from "./funil-state.ts";
 import {
   IconActivity,
   IconArrowLeft,
@@ -24,7 +24,7 @@ import { MoveStageDialog, MoveStageList } from "./move-stage.tsx";
 import { Chip, inputClass, StageChip, stageVars, useDismiss, useEscape } from "./parts.tsx";
 import type { Deal, DealFields, Member, Pipeline, Temperatura } from "./types.ts";
 
-type UpdatePatch = Extract<FunilAction, { type: "update" }>["patch"];
+type UpdatePatch = PipefyPatch;
 
 const TEMPERATURAS: { value: Temperatura; label: string }[] = [
   { value: "fria", label: "Fria" },
