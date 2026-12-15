@@ -10,11 +10,12 @@ import {
   toPipefyHistory,
   toPipefyMembers,
   toPipefyPipeline,
+  undoPatch,
 } from "../../components/pipefy/adapter.ts";
 import { Board } from "../../components/pipefy/board.tsx";
 import { CreateDealForm } from "../../components/pipefy/create-deal-form.tsx";
 import type { CreateDealData } from "../../components/pipefy/create-deal-schema.ts";
-import { DealModal } from "../../components/pipefy/deal-modal.tsx";
+import { type ContactEdit, DealModal } from "../../components/pipefy/deal-modal.tsx";
 import { filterDeals } from "../../components/pipefy/funil-state.ts";
 import { FilterButton, PipelineSwitcher } from "../../components/pipefy/funil-toolbar.tsx";
 import {
@@ -35,7 +36,7 @@ import { toast } from "../../components/ui/toast.tsx";
 import { useLocations } from "../../features/agenda/api.ts";
 import { useAgents } from "../../features/agents/api.ts";
 import { useSession } from "../../features/auth/api.ts";
-import { useCreateContact, useTimeline } from "../../features/contacts/api.ts";
+import { useCreateContact, useTimeline, useUpdateContact } from "../../features/contacts/api.ts";
 import { useCreateDeal, useDeals, useUpdateDeal } from "../../features/deals/api.ts";
 import type { DealFilters, Deal as RealDeal } from "../../features/deals/types.ts";
 import { useMembers } from "../../features/members/api.ts";
@@ -95,6 +96,7 @@ function FunilPage() {
   const update = useUpdateDeal();
   const createDeal = useCreateDeal();
   const createContact = useCreateContact();
+  const updateContact = useUpdateContact();
   const [creatingIn, setCreatingIn] = useState<string | null>(null);
   const [query, setQuery] = useState(search.q ?? "");
   const now = useNow();
@@ -192,16 +194,42 @@ function FunilPage() {
     );
   };
 
-  const save = (dealId: string, patch: PipefyPatch) => {
+  // salva sozinho e oferece "Desfazer" por 5 s; desfazer não oferece desfazer de novo
+  const save = (deal: Deal, patch: PipefyPatch, undoing = false) => {
     if (readOnly) return blockReadOnly();
     const body = toDealPatch(patch);
     if (!Object.keys(body).length) return;
+    const back = undoPatch(deal, patch);
     update.mutate(
-      { id: dealId, ...body },
+      { id: deal.id, ...body },
       {
+        onSuccess: () => {
+          if (undoing) toast("Alteração desfeita");
+          else toast.undo("Salvo", () => save(deal, back, true));
+        },
         onError: (e) => {
           if (!handlePlanLimit(e)) toast.error(`O card não foi salvo. ${errorMessage(e)}`);
         },
+      },
+    );
+  };
+
+  // nome e telefone moram no contato; o card mostra o que o contato tem
+  const saveContact = (deal: Deal, patch: ContactEdit, undoing = false) => {
+    if (readOnly) return blockReadOnly();
+    if (!deal.contactId) return;
+    const back: ContactEdit = {};
+    if (patch.name !== undefined) back.name = deal.contactName;
+    if (patch.phone !== undefined) back.phone = phoneToE164(deal.phone);
+    updateContact.mutate(
+      { id: deal.contactId, ...patch },
+      {
+        onSuccess: () => {
+          void qc.invalidateQueries({ queryKey: ["deals"] });
+          if (undoing) toast("Alteração desfeita");
+          else toast.undo("Salvo", () => saveContact(deal, back, true));
+        },
+        onError: (e) => toast.error(`O contato não foi salvo. ${errorMessage(e)}`),
       },
     );
   };
@@ -428,7 +456,8 @@ function FunilPage() {
           unidades={unidades}
           onClose={() => setSearch({ card: undefined })}
           onMove={(toStage) => move(openDeal.id, toStage)}
-          onUpdate={(patch) => save(openDeal.id, patch)}
+          onUpdate={(patch) => save(openDeal, patch)}
+          onUpdateContact={(patch) => saveContact(openDeal, patch)}
         />
       )}
 

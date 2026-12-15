@@ -37,6 +37,8 @@ const CODE_MESSAGES: Record<string, string> = {
   instance_taken: "Essa instância já está ligada a outra organização.",
   google_not_configured:
     "A integração com o Google ainda não foi ativada no Nexo. Fale com o suporte.",
+  phone_locked: "Este número é o da conversa no WhatsApp e não muda por aqui.",
+  duplicate: "Já existe um contato com este telefone.",
 };
 
 export function errorMessage(error: unknown): string {

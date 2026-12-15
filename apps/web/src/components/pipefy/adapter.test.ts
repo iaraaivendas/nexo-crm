@@ -10,6 +10,7 @@ import {
   toPipefyHistory,
   toPipefyMembers,
   toPipefyPipeline,
+  undoPatch,
 } from "./adapter.ts";
 
 const stage = (
@@ -149,6 +150,41 @@ describe("adaptador do layout Pipefy", () => {
     expect(toDealPatch({ dueAt: null, fields: { unidade: "Centro" } })).toEqual({
       fields: { unidade: "Centro", vencimento: null },
     });
+  });
+
+  it("apagar um campo no card vai como null (a API mescla e o vazio precisa chegar)", () => {
+    expect(toDealPatch({ fields: { procedimento: undefined, temperatura: undefined } })).toEqual({
+      fields: { procedimento: null, temperatura: null },
+    });
+  });
+
+  it("desfazer devolve os valores de antes só das chaves editadas", () => {
+    const d = toPipefyDeal(deal);
+    expect(
+      undoPatch(d, {
+        title: "Outro",
+        value: 9,
+        assignedTo: null,
+        tags: [],
+        dueAt: null,
+        fields: { procedimento: "Botox", unidade: "Centro" },
+      }),
+    ).toStrictEqual({
+      title: "Bianca Moura",
+      value: 1200,
+      assignedTo: "u1",
+      tags: ["VIP"],
+      dueAt: "2026-12-10T21:00:00.000Z",
+      fields: { procedimento: "Preenchimento labial", unidade: undefined },
+    });
+    expect(undoPatch(d, { fields: { temperatura: "quente" } })).toEqual({
+      fields: { temperatura: "morna" },
+    });
+  });
+
+  it("telefone travado quando o card já tem conversa no WhatsApp", () => {
+    expect(toPipefyDeal(deal).phoneLocked).toBe(true);
+    expect(toPipefyDeal({ ...deal, conversationId: null }).phoneLocked).toBe(false);
   });
 
   it("pedido de pré-reserva da Ana só aparece enquanto não há agendamento", () => {

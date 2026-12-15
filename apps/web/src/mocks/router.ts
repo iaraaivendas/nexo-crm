@@ -721,6 +721,19 @@ on("PATCH", "/api/org/contacts/:id", "org", ({ db, org, params, body, user }) =>
   const c = db.contacts.find((x) => x.id === params.id && x.orgId === org.id);
   if (!c) return notFound();
   const changed: string[] = [];
+  if (body.phone !== undefined) {
+    const phone = normalizePhone(str(body.phone) ?? "");
+    if (!phone) return invalid("phone", "Telefone inválido. Use DDD e número.");
+    if (phone !== c.phone) {
+      // como na API: o número de quem já conversa é o da conversa
+      if (db.conversations.some((x) => x.contactId === c.id))
+        return fail(409, { error: "phone_locked" });
+      const dup = db.contacts.find((x) => x.orgId === org.id && x.phone === phone);
+      if (dup) return fail(409, { error: "duplicate", existingId: dup.id });
+      c.phone = phone;
+      changed.push("telefone");
+    }
+  }
   if (body.name !== undefined) {
     const name = str(body.name)?.trim();
     if (!name) return invalid("name", "Informe o nome");

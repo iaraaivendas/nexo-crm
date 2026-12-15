@@ -20,11 +20,14 @@ import {
   IconUserPlus,
   IconX,
 } from "./icons.tsx";
+import { useInlineDraft } from "./inline-draft.ts";
 import { MoveStageDialog, MoveStageList } from "./move-stage.tsx";
 import { Chip, inputClass, StageChip, stageVars, useDismiss, useEscape } from "./parts.tsx";
 import type { Deal, DealFields, Member, Pipeline, Temperatura } from "./types.ts";
 
 type UpdatePatch = PipefyPatch;
+/** Edição do contato do card (nome e telefone moram no contato, não no card). */
+export type ContactEdit = { name?: string; phone?: string };
 
 const TEMPERATURAS: { value: Temperatura; label: string }[] = [
   { value: "fria", label: "Fria" },
@@ -75,34 +78,62 @@ function HeaderAction({
 function FieldRow({
   icon,
   label,
+  htmlFor,
+  required = false,
   children,
 }: {
   icon: ReactNode;
   label: string;
+  /** id do campo editável: o rótulo vira <label> e dá nome ao campo */
+  htmlFor?: string;
+  required?: boolean;
   children: ReactNode;
 }) {
+  const text = (
+    <>
+      {required && <span aria-hidden="true">* </span>}
+      {label}
+    </>
+  );
   return (
     <div className="grid grid-cols-[32px_minmax(0,1fr)] gap-y-1 py-2">
       <span className="pt-0.5 text-ink-2">{icon}</span>
       <div className="min-w-0">
-        <p className="text-sm font-medium text-ink">{label}</p>
+        {htmlFor ? (
+          <label htmlFor={htmlFor} className="block text-sm font-medium text-ink">
+            {text}
+          </label>
+        ) : (
+          <p className="text-sm font-medium text-ink">{text}</p>
+        )}
         <div className="mt-1.5 text-[13px] text-ink">{children}</div>
       </div>
     </div>
   );
 }
 
+const selectClass = `${inputClass} appearance-none bg-[url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='16'%20height='16'%20fill='none'%20stroke='%2356676a'%20stroke-width='1.75'%20viewBox='0%200%2024%2024'%3E%3Cpath%20d='m6%209%206%206%206-6'/%3E%3C/svg%3E")] bg-[position:right_12px_center] bg-no-repeat pr-9`;
+
 function HistoryPane({
   deal,
   pipeline,
   members,
+  onUpdate,
+  onUpdateContact,
 }: {
   deal: Deal;
   pipeline: Pipeline;
   members: Member[];
+  onUpdate: (patch: UpdatePatch, text?: string) => void;
+  onUpdateContact: (patch: ContactEdit) => void;
 }) {
   const [show, setShow] = useState({ dados: true, atividades: true });
-  const assignee = members.find((m) => m.id === deal.assignedTo);
+  const nome = useInlineDraft(deal.contactName, (name) => onUpdateContact({ name }), {
+    required: true,
+  });
+  const fone = useInlineDraft(deal.phone, (phone) => onUpdateContact({ phone }), {
+    required: true,
+  });
   const filters = [
     { key: "dados" as const, label: "Dados do card", icon: <IconText size={14} /> },
     { key: "atividades" as const, label: "Atividades", icon: <IconActivity size={14} /> },
@@ -132,12 +163,28 @@ function HistoryPane({
           <FieldRow icon={<IconCalendar size={16} />} label="Criado em">
             {formatDateTime(deal.createdAt)}
           </FieldRow>
-          <FieldRow icon={<IconUser size={16} />} label="* Nome">
-            {deal.contactName}
+          <FieldRow icon={<IconUser size={16} />} label="Nome" htmlFor="deal-nome" required>
+            <input id="deal-nome" className={inputClass} autoComplete="off" {...nome} />
           </FieldRow>
-          <FieldRow icon={<IconPhone size={16} />} label="* Telefone">
-            {deal.phone}
-          </FieldRow>
+          {deal.phoneLocked ? (
+            <FieldRow icon={<IconPhone size={16} />} label="Telefone" required>
+              {deal.phone}
+              <span className="mt-0.5 block text-xs text-ink-2">
+                Número da conversa no WhatsApp
+              </span>
+            </FieldRow>
+          ) : (
+            <FieldRow icon={<IconPhone size={16} />} label="Telefone" htmlFor="deal-fone" required>
+              <input
+                id="deal-fone"
+                type="tel"
+                inputMode="tel"
+                autoComplete="off"
+                className={inputClass}
+                {...fone}
+              />
+            </FieldRow>
+          )}
           <FieldRow icon={<IconPin size={16} />} label="Origem">
             {deal.origin === "agent"
               ? "Ana (API de agentes)"
@@ -145,8 +192,27 @@ function HistoryPane({
                 ? "Nova conversa no WhatsApp"
                 : "Criado manualmente"}
           </FieldRow>
-          <FieldRow icon={<IconUser size={16} />} label="Responsável">
-            {assignee?.name ?? <span className="text-ink-3">Sem responsável</span>}
+          <FieldRow icon={<IconUser size={16} />} label="Responsável" htmlFor="deal-resp">
+            <select
+              id="deal-resp"
+              className={selectClass}
+              value={deal.assignedTo ?? ""}
+              onChange={(e) => {
+                const id = e.currentTarget.value;
+                const m = members.find((x) => x.id === id);
+                onUpdate(
+                  { assignedTo: id || null },
+                  m ? `Responsável: ${m.name}` : "Responsável removido",
+                );
+              }}
+            >
+              <option value="">Sem responsável</option>
+              {members.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}
+                </option>
+              ))}
+            </select>
           </FieldRow>
         </div>
       )}
@@ -204,14 +270,27 @@ function CurrentPhasePane({
   onUpdate: (patch: UpdatePatch, text?: string) => void;
 }) {
   const stage = pipeline.stages.find((s) => s.id === deal.stageId);
-  const [valor, setValor] = useState(
-    deal.value === null ? "" : formatBRL(deal.value).replace(/^R\$\s/, ""),
-  );
   const [valorErro, setValorErro] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
   const setField = (patch: DealFields, label: string) =>
     onUpdate({ fields: patch }, `${label} atualizado`);
+
+  const procedimento = useInlineDraft(deal.fields.procedimento ?? "", (v) =>
+    setField({ procedimento: v || undefined }, "Procedimento"),
+  );
+  const observacoes = useInlineDraft(deal.fields.observacoes ?? "", (v) =>
+    setField({ observacoes: v || undefined }, "Observações"),
+  );
+  const valor = useInlineDraft(
+    deal.value === null ? "" : formatBRL(deal.value).replace(/^R\$\s/, ""),
+    (v) => {
+      const n = parseBRL(v);
+      if (Number.isNaN(n)) return setValorErro("Valor inválido (ex.: 1.200,00)");
+      setValorErro(null);
+      if (n !== deal.value) onUpdate({ value: n }, `Valor alterado para ${formatBRL(n)}`);
+    },
+  );
 
   return (
     <div className="px-5 py-4">
@@ -267,21 +346,12 @@ function CurrentPhasePane({
       <form className="mt-5 flex flex-col gap-5" onSubmit={(e) => e.preventDefault()}>
         <label className="flex flex-col gap-2">
           <span className="text-sm font-medium text-ink">Procedimento</span>
-          <input
-            className={inputClass}
-            placeholder="Digite aqui ..."
-            defaultValue={deal.fields.procedimento ?? ""}
-            onBlur={(e) => {
-              const v = e.currentTarget.value.trim();
-              if (v !== (deal.fields.procedimento ?? ""))
-                setField({ procedimento: v || undefined }, "Procedimento");
-            }}
-          />
+          <input className={inputClass} placeholder="Digite aqui ..." {...procedimento} />
         </label>
         <label className="flex flex-col gap-2">
           <span className="text-sm font-medium text-ink">Unidade</span>
           <select
-            className={`${inputClass} appearance-none bg-[url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='16'%20height='16'%20fill='none'%20stroke='%2356676a'%20stroke-width='1.75'%20viewBox='0%200%2024%2024'%3E%3Cpath%20d='m6%209%206%206%206-6'/%3E%3C/svg%3E")] bg-[position:right_12px_center] bg-no-repeat pr-9`}
+            className={selectClass}
             value={deal.fields.unidade ?? ""}
             onChange={(e) => setField({ unidade: e.currentTarget.value || undefined }, "Unidade")}
           >
@@ -319,15 +389,8 @@ function CurrentPhasePane({
             className={inputClass}
             inputMode="decimal"
             placeholder="0,00"
-            value={valor}
             aria-invalid={valorErro !== null}
-            onChange={(e) => setValor(e.currentTarget.value)}
-            onBlur={() => {
-              const n = parseBRL(valor);
-              if (Number.isNaN(n)) return setValorErro("Valor inválido (ex.: 1.200,00)");
-              setValorErro(null);
-              if (n !== deal.value) onUpdate({ value: n }, `Valor alterado para ${formatBRL(n)}`);
-            }}
+            {...valor}
           />
           {valorErro && <span className="text-xs text-danger">{valorErro}</span>}
         </label>
@@ -336,12 +399,7 @@ function CurrentPhasePane({
           <textarea
             className={`${inputClass} h-24 resize-y py-2`}
             placeholder="Digite aqui ..."
-            defaultValue={deal.fields.observacoes ?? ""}
-            onBlur={(e) => {
-              const v = e.currentTarget.value.trim();
-              if (v !== (deal.fields.observacoes ?? ""))
-                setField({ observacoes: v || undefined }, "Observações");
-            }}
+            {...observacoes}
           />
         </label>
       </form>
@@ -357,6 +415,7 @@ export function DealModal({
   onClose,
   onMove,
   onUpdate,
+  onUpdateContact,
 }: {
   deal: Deal;
   pipeline: Pipeline;
@@ -365,7 +424,11 @@ export function DealModal({
   onClose: () => void;
   onMove: (stageId: string) => void;
   onUpdate: (patch: UpdatePatch, text?: string) => void;
+  onUpdateContact: (patch: ContactEdit) => void;
 }) {
+  const titulo = useInlineDraft(deal.title, (title) => onUpdate({ title }, "Título alterado"), {
+    required: true,
+  });
   const [tab, setTab] = useState<"historico" | "fase">("fase");
   const [moveOpen, setMoveOpen] = useState(false);
   const [newTag, setNewTag] = useState("");
@@ -417,8 +480,13 @@ export function DealModal({
               </button>
             </div>
           </div>
-          <h2 id="deal-title" className="mt-2 text-xl font-bold leading-7 text-ink">
-            {deal.title}
+          <h2 id="deal-title" className="mt-2">
+            <input
+              aria-label="Título do card"
+              autoComplete="off"
+              className="-mx-1.5 h-9 w-[calc(100%+12px)] rounded border border-transparent bg-transparent px-1.5 text-xl font-bold leading-7 text-ink outline-none transition-colors hover:border-line focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/15"
+              {...titulo}
+            />
           </h2>
           <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
             <HeaderAction
@@ -543,7 +611,13 @@ export function DealModal({
             aria-label="Histórico"
             className={`h-full overflow-y-auto pb-24 lg:block lg:border-r lg:border-line lg:bg-[#fcfbf8] lg:pb-6 ${tab === "historico" ? "block" : "hidden"}`}
           >
-            <HistoryPane deal={deal} pipeline={pipeline} members={members} />
+            <HistoryPane
+              deal={deal}
+              pipeline={pipeline}
+              members={members}
+              onUpdate={onUpdate}
+              onUpdateContact={onUpdateContact}
+            />
           </section>
           <section
             aria-label="Fase atual"

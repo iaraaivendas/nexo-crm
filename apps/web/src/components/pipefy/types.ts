@@ -68,6 +68,8 @@ export interface Deal {
   history: TimelineEntry[];
   /** Contato do card no Nexo (abre a Agenda já com ele). */
   contactId?: string;
+  /** O contato já conversa no WhatsApp: o telefone é o da conversa e não muda no card. */
+  phoneLocked?: boolean;
   /** Pedido de pré-reserva que a Ana anotou e ainda não virou agendamento. */
   preReserva?: string | null;
 }

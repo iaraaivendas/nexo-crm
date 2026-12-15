@@ -68,6 +68,7 @@ export function toPipefyDeal(d: RealDeal, history: TimelineEntry[] = []): Deal {
     createdAt: d.createdAt,
     history,
     contactId: d.contact.id,
+    phoneLocked: d.conversationId !== null,
     // o pedido some quando o agendamento já existe
     preReserva: d.nextAppointment ? null : (text(d.fields.pre_reserva) ?? null),
   };
@@ -130,10 +131,33 @@ export function toDealPatch(patch: PipefyPatch): RealDealPatch {
   if (patch.assignedTo !== undefined) out.assignedTo = patch.assignedTo;
   if (patch.tags !== undefined) out.tags = patch.tags;
   if (patch.fields) {
-    const { temperatura, ...rest } = patch.fields;
-    out.fields = { ...rest, ...(temperatura ? { temperatura: TEMP_OUT[temperatura] } : {}) };
+    // chave presente com undefined = campo apagado: vai null, senão o JSON a descarta
+    const fields: Record<string, string | null> = {};
+    for (const [k, v] of Object.entries(patch.fields)) {
+      if (k === "temperatura") fields[k] = v ? TEMP_OUT[v as Temperatura] : null;
+      else fields[k] = (v as string | undefined) ?? null;
+    }
+    out.fields = fields;
   }
   if (patch.dueAt !== undefined) out.fields = { ...out.fields, vencimento: patch.dueAt };
+  return out;
+}
+
+/** Edição que desfaz `patch`: os valores de antes, só das chaves que ele muda. */
+export function undoPatch(deal: Deal, patch: PipefyPatch): PipefyPatch {
+  const out: PipefyPatch = {};
+  if (patch.title !== undefined) out.title = deal.title;
+  if (patch.value !== undefined) out.value = deal.value;
+  if (patch.assignedTo !== undefined) out.assignedTo = deal.assignedTo;
+  if (patch.tags !== undefined) out.tags = deal.tags;
+  if (patch.dueAt !== undefined) out.dueAt = deal.dueAt;
+  if (patch.fields) {
+    const before: DealFields = {};
+    for (const k of Object.keys(patch.fields) as (keyof DealFields)[]) {
+      Object.assign(before, { [k]: deal.fields[k] });
+    }
+    out.fields = before;
+  }
   return out;
 }
 

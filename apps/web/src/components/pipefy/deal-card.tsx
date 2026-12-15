@@ -57,6 +57,7 @@ export function DealCard({
       }}
       onDragEnd={onDragEnd}
       data-deal-id={deal.id}
+      data-has-conversation={deal.phoneLocked ? "" : undefined}
       className={`group relative block w-full cursor-grab rounded bg-white py-3 pr-3 pl-2 text-left outline-none transition-[box-shadow,opacity] duration-150 hover:shadow-[0_2px_8px_rgba(27,42,46,0.12)] focus-visible:ring-2 focus-visible:ring-primary/40 active:cursor-grabbing ${dragging ? "opacity-40" : ""}`}
     >
       <span className="block truncate pr-5 pl-0 text-sm font-semibold leading-5 text-ink">

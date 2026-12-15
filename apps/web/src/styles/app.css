@@ -746,6 +746,28 @@ select.input {
   width: 16px;
   height: 16px;
 }
+/* "Desfazer" no aviso de salvo: texto forte, sem caixa, 32px de alvo */
+.toast-action {
+  flex: none;
+  height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #8fe3d6;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--m-out) var(--m-ease);
+}
+.toast-action:hover {
+  background: rgb(255 255 255 / 0.08);
+}
+.toast-action:focus-visible,
+.toast-close:focus-visible {
+  outline: 2px solid #8fe3d6;
+  outline-offset: 0;
+}
 @media (max-width: 1023px) {
   .toasts {
     left: 12px;

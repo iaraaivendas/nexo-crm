@@ -130,3 +130,90 @@ test("Funil a 360 px: sem rolagem lateral da página e mover pelo card aberto", 
   await page.getByRole("button", { name: "Voltar" }).click();
   await expect(cardPorId(page, "Qualificado", id)).toHaveCount(1);
 });
+
+test("Funil: card aberto edita título, nome e responsável no lugar, com Salvo e Desfazer", async ({
+  page,
+}) => {
+  await openFunil(page);
+  const { card, id } = await primeiroCard(page, "Novo");
+  await card.click();
+  const modal = page.getByRole("dialog");
+
+  const titulo = modal.getByRole("textbox", { name: "Título do card" });
+  await titulo.fill("Retorno do botox");
+  await titulo.press("Enter");
+  const aviso = page.getByRole("status").filter({ hasText: "Salvo" }).last();
+  await expect(aviso).toBeVisible();
+  await expect(aviso.getByRole("button", { name: "Desfazer" })).toBeVisible();
+  await expect(modal).toHaveAccessibleName("Retorno do botox");
+
+  const nome = modal.getByRole("textbox", { name: "Nome" });
+  await nome.fill("Maria Teste Editada");
+  await nome.blur();
+  await expect(page.getByRole("status").filter({ hasText: "Salvo" })).not.toHaveCount(0);
+
+  const resp = modal.getByRole("combobox", { name: "Responsável" });
+  await resp.selectOption({ label: "Sem responsável" });
+  await expect(cardPorId(page, "Novo", id)).toContainText("Sem responsável");
+  await resp.selectOption({ label: "Rafael Moreira" });
+  await expect(cardPorId(page, "Novo", id)).toContainText("Rafael Moreira");
+
+  // fecha e abre de novo: tudo continua salvo
+  await modal.getByRole("button", { name: "Fechar card" }).last().click();
+  await cardPorId(page, "Novo", id).click();
+  await expect(modal.getByRole("textbox", { name: "Título do card" })).toHaveValue(
+    "Retorno do botox",
+  );
+  await expect(modal.getByRole("textbox", { name: "Nome" })).toHaveValue("Maria Teste Editada");
+});
+
+test("Funil: Desfazer volta o campo e apagar um campo também salva", async ({ page }) => {
+  await openFunil(page);
+  const { card, id } = await primeiroCard(page, "Novo");
+  await card.click();
+  const modal = page.getByRole("dialog");
+  const proc = modal.getByRole("textbox", { name: "Procedimento" });
+
+  await proc.fill("Preenchimento labial");
+  await proc.blur();
+  await page.getByRole("button", { name: "Desfazer" }).last().click();
+  await expect(page.getByRole("status").filter({ hasText: "Alteração desfeita" })).toBeVisible();
+  // o campo volta quando a lista recarrega, logo depois do aviso
+  await expect(proc).not.toHaveValue("Preenchimento labial");
+
+  await proc.fill("Bioestimulador");
+  await proc.blur();
+  await expect(page.getByRole("status").filter({ hasText: "Salvo" }).last()).toBeVisible();
+  await proc.fill("");
+  await proc.blur();
+  await modal.getByRole("button", { name: "Fechar card" }).last().click();
+  await cardPorId(page, "Novo", id).click();
+  await expect(modal.getByRole("textbox", { name: "Procedimento" })).toHaveValue("");
+});
+
+test("Funil: telefone do card criado à mão é editável; o de quem conversa no WhatsApp fica travado", async ({
+  page,
+}) => {
+  await openFunil(page);
+  await page.getByRole("button", { name: "Criar novo card" }).click();
+  const form = page.getByRole("dialog", { name: "Atendimento Ana" });
+  await form.getByLabel(/Nome do contato/).fill("Paciente Fone");
+  await form.getByLabel(/Telefone/).fill("51988880000");
+  await form.getByRole("button", { name: "Criar novo card" }).click();
+  await fase(page, "Novo")
+    .getByRole("button", { name: /^Paciente Fone/ })
+    .click();
+  const modal = page.getByRole("dialog");
+  const fone = modal.getByRole("textbox", { name: "Telefone" });
+  await fone.fill("(51) 97777-1234");
+  await fone.blur();
+  await expect(page.getByRole("status").filter({ hasText: "Salvo" }).last()).toBeVisible();
+  await expect(fone).toHaveValue("+55 51 97777-1234");
+  await modal.getByRole("button", { name: "Fechar card" }).last().click();
+
+  // card que veio do WhatsApp: o número é o da conversa
+  const comConversa = fase(page, "Novo").locator("[data-deal-id][data-has-conversation]").first();
+  await comConversa.click();
+  await expect(modal.getByRole("textbox", { name: "Telefone" })).toHaveCount(0);
+  await expect(modal.getByText("Número da conversa no WhatsApp")).toBeVisible();
+});
