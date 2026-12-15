@@ -5,7 +5,7 @@ import { login } from "./helpers.ts";
 type MockWindow = Window & { __nexoMock?: { receive: (id?: string, text?: string) => unknown } };
 
 const AI_LOCK =
-  "Ana está atendendo esta conversa. Você poderá responder quando ela passar o bastão para a equipe.";
+  "Ana está atendendo esta conversa. Para responder agora, clique em “Assumir conversa”.";
 
 async function openCaixa(page: Page) {
   await login(page);

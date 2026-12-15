@@ -39,6 +39,10 @@ const CODE_MESSAGES: Record<string, string> = {
     "A integração com o Google ainda não foi ativada no Nexo. Fale com o suporte.",
   phone_locked: "Este número é o da conversa no WhatsApp e não muda por aqui.",
   duplicate: "Já existe um contato com este telefone.",
+  deal_forbidden: "Só o responsável, o gestor ou o dono editam este card.",
+  contact_forbidden: "Só o responsável pelo card, o gestor ou o dono editam este contato.",
+  not_ai_handling: "A Ana já não está atendendo esta conversa.",
+  not_paused: "Esta conversa já está com a Ana.",
 };
 
 export function errorMessage(error: unknown): string {

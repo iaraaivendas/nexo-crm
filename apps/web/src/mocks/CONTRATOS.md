@@ -22,8 +22,12 @@ Fonte: `docs/SPEC.md` (vence em conflito) e blocos *Interfaces* do `docs/PLANO.m
 | 403 | `{ error: "no_organization" }` | usuário sem organização ativa chamando `/api/org/*` |
 | 403 | `{ error: "plan_limit", limit: LimitKey, requiredPlan: Plan | null }` | o plano não comporta a ação (abre o aviso "Disponível no plano …"; `null` quando nenhum plano comporta: "Limite do plano atingido") |
 | 403 | `{ error: "read_only" }` | item que passou do limite do plano (funil ou conexão) |
+| 403 | `{ error: "deal_forbidden", message }` | vendedor (`usuario`) editando card de outra pessoa, ou card sem responsável com algo além de se atribuir |
+| 403 | `{ error: "contact_forbidden", message }` | vendedor editando contato cujo card mais recente não é dele |
 | 404 | `{ error: "not_found" }` | id inexistente ou de outra organização |
 | 409 | `{ error: "ai_handling" }` | envio numa conversa que a Ana está conduzindo |
+| 409 | `{ error: "not_ai_handling" }` | "Assumir conversa" quando a Ana já não está atendendo |
+| 409 | `{ error: "not_paused" }` | "Devolver para a Ana" numa conversa que ninguém assumiu |
 | 409 | `{ error: "stage_in_use", stageId }` | remover etapa usada pelo mapa de um agente |
 | 409 | `{ error: "stage_has_deals", stageId, count }` | remover etapa que ainda tem cards |
 | 409 | `{ error: "fora_do_horario", openingHours: TimeRange[] }` | agendamento fora do funcionamento da unidade sem `confirmOutsideHours: true` |
@@ -112,6 +116,8 @@ interface ConnectionQr { status: ConnectionStatus; qrBase64: string | null /* da
 | GET | `/api/org/conversations/:id` | — | `ConversationDetail` |
 | PATCH | `/api/org/conversations/:id` | `{ assignedTo?: string \| null, status?: "aberta" \| "resolvida" }` | `ConversationDetail` (grava timeline `atribuicao`) |
 | POST | `/api/org/conversations/:id/read` | — | `204` (zera `unread`) |
+| POST | `/api/org/conversations/:id/takeover` | — | `ConversationDetail` (`aiHandling: false`, `aiPaused: true`, atribuída a quem clicou; timeline `sistema` "assumiu a conversa") · `409 not_ai_handling` |
+| POST | `/api/org/conversations/:id/handback` | — | `ConversationDetail` (`aiPaused: false`; `aiHandling` volta se o card ainda for da Ana; timeline `sistema` "devolveu a conversa para a Ana") · `409 not_paused` |
 | GET | `/api/org/conversations/:id/messages` | `?before=<nextBefore>` (cursor opaco; data ISO ainda aceita) | `MessagePage` (50 por página, ordem crescente; mensagens no mesmo instante não se perdem) |
 | POST | `/api/org/conversations/:id/messages` | JSON `{ text }` ou multipart `file` (+ `text` opcional, ≤ 16 MB) | `201 Message` (`status: "enviando"`) · `409 ai_handling` |
 | POST | `/api/org/messages/:id/retry` | — | `Message` (`status: "enviando"`) · `409 { error: "not_failed" }` |
@@ -137,6 +143,7 @@ interface ConversationSummary {
   unread: number; lastMessageAt: string;
   lastMessage: { text: string; type: Message["type"]; author: MessageAuthor } | null;
   aiHandling: boolean;        // card no pipeline do agente, etapa aberta, sem handoff e sem humano
+  aiPaused: boolean;          // alguém clicou "Assumir conversa": a Ana fica pausada até devolverem
   handoff: Handoff | null;
   awaitingSince: string | null;
   deal: { id: string; pipelineId: string; stageId: string; stageName: string; stageColor: string } | null;
@@ -154,7 +161,7 @@ interface MessagePage { items: Message[]; nextBefore: string | null } // cursor 
 | GET | `/api/org/contacts/facets` | — | `{ tags: { name: string; count: number }[]; origins: { name: string; count: number }[] }` (registrar antes de `/:id`) |
 | POST | `/api/org/contacts` | `ContactCreate` | `201 ContactDetail` · `409 { error: "duplicate", existingId }` · `422` |
 | GET | `/api/org/contacts/:id` | — | `ContactDetail` |
-| PATCH | `/api/org/contacts/:id` | `ContactPatch` | `ContactDetail` (timeline `edicao`) |
+| PATCH | `/api/org/contacts/:id` | `ContactPatch` | `ContactDetail` (timeline `edicao`) · `403 contact_forbidden` (usuario cujo card mais recente do contato não é dele) |
 | GET | `/api/org/contacts/:id/timeline` | `?type=mensagem,etapa,handoff,agendamento,atribuicao,edicao,sistema` | `TimelineEvent[]` (mais novos primeiro) |
 | POST | `/api/org/contacts/:id/conversations` | — | `ConversationDetail` (abre ou cria na conexão padrão) |
 
@@ -198,7 +205,7 @@ type TimelineEvent = { id: string; occurredAt: string; author: TimelineAuthor } 
 | GET | `/api/org/deals` | `?pipelineId&assignedTo=<id>\|me\|none&tag&stageId&from&to&q` | `Deal[]` | todos |
 | GET | `/api/org/deals/:id` | — | `Deal` · `404` | todos |
 | POST | `/api/org/deals` | `DealCreate` | `201 Deal` · `403 read_only` | todos |
-| PATCH | `/api/org/deals/:id` | `DealPatch` | `Deal` (timeline `etapa`, evento `deal.moved`) · `403 read_only` | todos |
+| PATCH | `/api/org/deals/:id` | `DealPatch` | `Deal` (timeline `etapa`, evento `deal.moved`) · `403 read_only` · `403 deal_forbidden` | admin: todos · usuario: só o card em que é o responsável (sem responsável: só `{ assignedTo: <ele> }`) |
 
 ```ts
 interface Stage { id: string; name: string; key: string; color: string; order: number; kind: "open" | "won" | "lost"; isInitial: boolean; usedByAgent: boolean }

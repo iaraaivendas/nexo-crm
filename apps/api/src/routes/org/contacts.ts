@@ -6,6 +6,7 @@ import { z } from "zod";
 import { loadContactList } from "../../contacts/list.ts";
 import { presentContactDetail } from "../../contacts/present.ts";
 import { loadTimeline } from "../../contacts/timeline.ts";
+import { assertCanEditContact } from "../../deals/permissions.ts";
 import { loadConversations } from "../../inbox/conversations.ts";
 import { Conflict, Invalid, NotFound } from "../../lib/errors.ts";
 import { orgTx, requireOrg } from "../../plugins/org-context.ts";
@@ -218,6 +219,7 @@ export const contactRoutes: FastifyPluginAsync = async (app) => {
     }
 
     return orgTx(request, async (tx) => {
+      await assertCanEditContact(request, tx, current.id);
       if (phone) {
         // trocar o número de quem já conversa desviaria as respostas e duplicaria o contato
         const [talking] = await tx

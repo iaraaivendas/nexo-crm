@@ -38,6 +38,12 @@ import { useAgents } from "../../features/agents/api.ts";
 import { useSession } from "../../features/auth/api.ts";
 import { useCreateContact, useTimeline, useUpdateContact } from "../../features/contacts/api.ts";
 import { useCreateDeal, useDeals, useUpdateDeal } from "../../features/deals/api.ts";
+import {
+  canClaimDeal,
+  canEditDeal,
+  DEAL_LOCK_HINT,
+  viewerOf,
+} from "../../features/deals/permissions.ts";
 import type { DealFilters, Deal as RealDeal } from "../../features/deals/types.ts";
 import { useMembers } from "../../features/members/api.ts";
 import { usePipelines } from "../../features/pipelines/api.ts";
@@ -88,6 +94,7 @@ function FunilPage() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const session = useSession();
+  const viewer = viewerOf(session);
   const pipelines = usePipelines();
   const members = useMembers();
   const agents = useAgents(session.isAdmin);
@@ -175,6 +182,7 @@ function FunilPage() {
     const deal = realById.get(dealId);
     if (!deal || !apiFilters || deal.stageId === toStage) return;
     if (readOnly) return blockReadOnly();
+    if (!canEditDeal(viewer, deal.assignedTo?.id)) return void toast.error(DEAL_LOCK_HINT);
     const key = ["deals", apiFilters];
     const prev = qc.getQueryData<RealDeal[]>(key);
     void qc.cancelQueries({ queryKey: key });
@@ -458,6 +466,17 @@ function FunilPage() {
           onMove={(toStage) => move(openDeal.id, toStage)}
           onUpdate={(patch) => save(openDeal, patch)}
           onUpdateContact={(patch) => saveContact(openDeal, patch)}
+          lock={
+            canEditDeal(viewer, openDeal.assignedTo)
+              ? null
+              : {
+                  hint: DEAL_LOCK_HINT,
+                  onClaim:
+                    viewer && canClaimDeal(viewer, openDeal.assignedTo)
+                      ? () => save(openDeal, { assignedTo: viewer.id })
+                      : undefined,
+                }
+          }
         />
       )}
 

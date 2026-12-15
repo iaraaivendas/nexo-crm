@@ -83,6 +83,8 @@ export interface DbConversation {
   unread: number;
   lastMessageAt: string;
   aiHandling: boolean;
+  /** alguém assumiu a conversa: a Ana fica pausada até devolverem */
+  aiPaused?: boolean;
 }
 export interface DbMessage {
   id: string;
