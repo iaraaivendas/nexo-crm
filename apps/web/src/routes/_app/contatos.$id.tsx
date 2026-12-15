@@ -27,6 +27,7 @@ import {
   useUpdateContact,
 } from "../../features/contacts/api.ts";
 import type { ContactDetail, TimelineType } from "../../features/contacts/types.ts";
+import { CONTACT_LOCK_HINT, useContactLocked } from "../../features/deals/permissions.ts";
 import { useNow } from "../../hooks/use-now.ts";
 import { isApiError } from "../../lib/api.ts";
 import {
@@ -98,6 +99,7 @@ function AboutCard({
   notesRef: React.RefObject<HTMLTextAreaElement | null>;
 }) {
   const update = useUpdateContact();
+  const locked = useContactLocked(contact);
   const [state, setState] = useSaveState();
   const notesId = useId();
   const [notes, setNotes] = useState(contact.notes ?? "");
@@ -119,9 +121,15 @@ function AboutCard({
   return (
     <section className="card panel-card" aria-label="Sobre">
       <CardHead title="Sobre" state={state} />
+      {locked ? (
+        <p className="muted" role="note" style={{ fontSize: 12 }}>
+          {CONTACT_LOCK_HINT}
+        </p>
+      ) : null}
       <BlurField
         label="Nome"
         value={contact.name}
+        disabled={locked}
         validate={(name) => (name ? null : "Informe o nome.")}
         onSave={(name) => save({ name })}
       />
@@ -131,12 +139,14 @@ function AboutCard({
         inputMode="email"
         value={contact.email ?? ""}
         placeholder="nome@exemplo.com"
+        disabled={locked}
         onSave={(email) => save({ email: email || null })}
       />
       <BlurField
         label="Origem"
         value={contact.origin ?? ""}
         placeholder="Instagram, indicação…"
+        disabled={locked}
         onSave={(origin) => save({ origin: origin || null })}
       />
       <dl className="ficha-dl">
@@ -165,6 +175,7 @@ function AboutCard({
           rows={3}
           value={notes}
           placeholder="Algo que a equipe precisa saber"
+          disabled={locked}
           onChange={(e) => setNotes(e.target.value)}
           onBlur={() => {
             if (notes.trim() !== (contact.notes ?? "").trim())
@@ -338,6 +349,7 @@ function ContactSheet({ contact }: { contact: ContactDetail }) {
   const session = useSession();
   const now = useNow();
   const update = useUpdateContact();
+  const contactLocked = useContactLocked(contact);
   const [tab, setTab] = useState<TlTab>("tudo");
   const types = TL_TABS.find((t) => t.value === tab)?.types ?? [];
   const tl = useTimeline(contact.id, types);
@@ -379,6 +391,7 @@ function ContactSheet({ contact }: { contact: ContactDetail }) {
           </div>
           <TagEditor
             tags={contact.tags}
+            disabled={contactLocked}
             onChange={(tags) =>
               update.mutate(
                 { id: contact.id, tags },

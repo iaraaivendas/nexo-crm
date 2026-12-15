@@ -37,6 +37,8 @@ const CODE_MESSAGES: Record<string, string> = {
   instance_taken: "Essa instância já está ligada a outra organização.",
   google_not_configured:
     "A integração com o Google ainda não foi ativada no Nexo. Fale com o suporte.",
+  deal_forbidden: "Só o responsável, o gestor ou o dono editam este card.",
+  contact_forbidden: "Só o responsável pelo card, o gestor ou o dono editam este contato.",
 };
 
 export function errorMessage(error: unknown): string {

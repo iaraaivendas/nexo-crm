@@ -196,11 +196,13 @@ function CurrentPhasePane({
   deal,
   pipeline,
   unidades,
+  locked,
   onUpdate,
 }: {
   deal: Deal;
   pipeline: Pipeline;
   unidades: string[];
+  locked: boolean;
   onUpdate: (patch: UpdatePatch, text?: string) => void;
 }) {
   const stage = pipeline.stages.find((s) => s.id === deal.stageId);
@@ -264,7 +266,7 @@ function CurrentPhasePane({
         </div>
       )}
 
-      <form className="mt-5 flex flex-col gap-5" onSubmit={(e) => e.preventDefault()}>
+      <fieldset disabled={locked} className="mt-5 flex min-w-0 flex-col gap-5 disabled:opacity-60">
         <label className="flex flex-col gap-2">
           <span className="text-sm font-medium text-ink">Procedimento</span>
           <input
@@ -344,7 +346,7 @@ function CurrentPhasePane({
             }}
           />
         </label>
-      </form>
+      </fieldset>
     </div>
   );
 }
@@ -357,6 +359,7 @@ export function DealModal({
   onClose,
   onMove,
   onUpdate,
+  lock = null,
 }: {
   deal: Deal;
   pipeline: Pipeline;
@@ -365,6 +368,8 @@ export function DealModal({
   onClose: () => void;
   onMove: (stageId: string) => void;
   onUpdate: (patch: UpdatePatch, text?: string) => void;
+  /** quem vê não edita este card: dica e, no card sem responsável, "Ficar como responsável" */
+  lock?: { hint: string; onClaim?: () => void } | null;
 }) {
   const [tab, setTab] = useState<"historico" | "fase">("fase");
   const [moveOpen, setMoveOpen] = useState(false);
@@ -420,7 +425,23 @@ export function DealModal({
           <h2 id="deal-title" className="mt-2 text-xl font-bold leading-7 text-ink">
             {deal.title}
           </h2>
-          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+          {lock && (
+            <p
+              role="note"
+              className="mt-3 flex flex-wrap items-center gap-x-2 rounded border border-warn-bg bg-warn-bg px-3 py-2 text-[13px] text-warn"
+            >
+              {lock.hint}
+              {lock.onClaim && (
+                <button type="button" onClick={lock.onClaim} className="font-medium underline">
+                  Ficar como responsável
+                </button>
+              )}
+            </p>
+          )}
+          <fieldset
+            disabled={Boolean(lock)}
+            className="mt-3 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 disabled:opacity-60"
+          >
             <HeaderAction
               icon={<IconUserPlus size={16} />}
               label={assignee ? assignee.name : "Adicionar responsável"}
@@ -510,7 +531,7 @@ export function DealModal({
               )}
             </HeaderAction>
             {deal.aiHandling && <Chip tone="ana">Ana atendendo</Chip>}
-          </div>
+          </fieldset>
         </header>
 
         <div className="mt-3 border-b border-line lg:hidden" />
@@ -554,6 +575,7 @@ export function DealModal({
               deal={deal}
               pipeline={pipeline}
               unidades={unidades}
+              locked={Boolean(lock)}
               onUpdate={onUpdate}
             />
           </section>
@@ -562,13 +584,16 @@ export function DealModal({
             className="hidden h-full overflow-y-auto border-l border-line bg-[#fcfbf8] px-5 py-4 lg:block"
           >
             <h3 className="mb-5 text-base font-semibold text-ink">Mover card para fase</h3>
-            <MoveStageList stages={pipeline.stages} currentId={deal.stageId} onMove={onMove} />
+            <fieldset disabled={Boolean(lock)} className="min-w-0 disabled:opacity-60">
+              <MoveStageList stages={pipeline.stages} currentId={deal.stageId} onMove={onMove} />
+            </fieldset>
           </aside>
         </div>
 
         <div className="pointer-events-none absolute inset-x-0 bottom-0 p-4 lg:hidden">
           <button
             type="button"
+            disabled={Boolean(lock)}
             onClick={() => setMoveOpen(true)}
             className="pointer-events-auto h-12 w-full rounded-full bg-primary text-base font-semibold text-white shadow-[0_6px_16px_rgba(14,110,99,0.28)] transition-colors outline-none hover:bg-primary-hover focus-visible:ring-4 focus-visible:ring-primary/25"
           >

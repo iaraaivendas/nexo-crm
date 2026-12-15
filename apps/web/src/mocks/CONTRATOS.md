@@ -22,6 +22,8 @@ Fonte: `docs/SPEC.md` (vence em conflito) e blocos *Interfaces* do `docs/PLANO.m
 | 403 | `{ error: "no_organization" }` | usuário sem organização ativa chamando `/api/org/*` |
 | 403 | `{ error: "plan_limit", limit: LimitKey, requiredPlan: Plan | null }` | o plano não comporta a ação (abre o aviso "Disponível no plano …"; `null` quando nenhum plano comporta: "Limite do plano atingido") |
 | 403 | `{ error: "read_only" }` | item que passou do limite do plano (funil ou conexão) |
+| 403 | `{ error: "deal_forbidden", message }` | vendedor (`usuario`) editando card de outra pessoa, ou card sem responsável com algo além de se atribuir |
+| 403 | `{ error: "contact_forbidden", message }` | vendedor editando contato cujo card mais recente não é dele |
 | 404 | `{ error: "not_found" }` | id inexistente ou de outra organização |
 | 409 | `{ error: "ai_handling" }` | envio numa conversa que a Ana está conduzindo |
 | 409 | `{ error: "stage_in_use", stageId }` | remover etapa usada pelo mapa de um agente |
@@ -154,7 +156,7 @@ interface MessagePage { items: Message[]; nextBefore: string | null } // cursor 
 | GET | `/api/org/contacts/facets` | — | `{ tags: { name: string; count: number }[]; origins: { name: string; count: number }[] }` (registrar antes de `/:id`) |
 | POST | `/api/org/contacts` | `ContactCreate` | `201 ContactDetail` · `409 { error: "duplicate", existingId }` · `422` |
 | GET | `/api/org/contacts/:id` | — | `ContactDetail` |
-| PATCH | `/api/org/contacts/:id` | `ContactPatch` | `ContactDetail` (timeline `edicao`) |
+| PATCH | `/api/org/contacts/:id` | `ContactPatch` | `ContactDetail` (timeline `edicao`) · `403 contact_forbidden` (usuario cujo card mais recente do contato não é dele) |
 | GET | `/api/org/contacts/:id/timeline` | `?type=mensagem,etapa,handoff,agendamento,atribuicao,edicao,sistema` | `TimelineEvent[]` (mais novos primeiro) |
 | POST | `/api/org/contacts/:id/conversations` | — | `ConversationDetail` (abre ou cria na conexão padrão) |
 
@@ -198,7 +200,7 @@ type TimelineEvent = { id: string; occurredAt: string; author: TimelineAuthor } 
 | GET | `/api/org/deals` | `?pipelineId&assignedTo=<id>\|me\|none&tag&stageId&from&to&q` | `Deal[]` | todos |
 | GET | `/api/org/deals/:id` | — | `Deal` · `404` | todos |
 | POST | `/api/org/deals` | `DealCreate` | `201 Deal` · `403 read_only` | todos |
-| PATCH | `/api/org/deals/:id` | `DealPatch` | `Deal` (timeline `etapa`, evento `deal.moved`) · `403 read_only` | todos |
+| PATCH | `/api/org/deals/:id` | `DealPatch` | `Deal` (timeline `etapa`, evento `deal.moved`) · `403 read_only` · `403 deal_forbidden` | admin: todos · usuario: só o card em que é o responsável (sem responsável: só `{ assignedTo: <ele> }`) |
 
 ```ts
 interface Stage { id: string; name: string; key: string; color: string; order: number; kind: "open" | "won" | "lost"; isInitial: boolean; usedByAgent: boolean }

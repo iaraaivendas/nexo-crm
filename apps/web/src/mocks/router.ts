@@ -80,6 +80,32 @@ const planLimit = (limit: LimitKey, needed: number | true): Result =>
 const nowIso = () => new Date().toISOString();
 const str = (v: unknown): string | undefined => (typeof v === "string" ? v : undefined);
 
+/**
+ * Quem edita cards e contatos (mesma regra da API, apps/api/src/deals/permissions.ts): dono e
+ * gestor (admin) e superadmin editam tudo; o vendedor (usuario) só o card em que é o responsável
+ * e, no card sem responsável, só se atribui. O contato segue o card mais recente dele.
+ */
+const DEAL_FORBIDDEN = {
+  error: "deal_forbidden",
+  message: "Só o responsável, o gestor ou o dono editam este card.",
+};
+const CONTACT_FORBIDDEN = {
+  error: "contact_forbidden",
+  message: "Só o responsável pelo card, o gestor ou o dono editam este contato.",
+};
+const editsAll = (user: DbUser, role: MemberRole) => role === "admin" || user.role === "superadmin";
+function canEditDeal(
+  user: DbUser,
+  role: MemberRole,
+  deal: { assignedTo: string | null },
+  body: Record<string, unknown>,
+): boolean {
+  if (editsAll(user, role)) return true;
+  if (deal.assignedTo) return deal.assignedTo === user.id;
+  const keys = Object.keys(body).filter((k) => body[k] !== undefined);
+  return keys.length === 1 && keys[0] === "assignedTo" && body.assignedTo === user.id;
+}
+
 /* ── Tabela de rotas ─────────────────────────────────────────────────── */
 
 const routes: [method: string, pattern: string, auth: Auth, handler: Handler][] = [];
@@ -717,9 +743,12 @@ on("GET", "/api/org/contacts/:id", "org", ({ db, org, params }) => {
   return c ? ok(toContactDetail(db, c)) : notFound();
 });
 
-on("PATCH", "/api/org/contacts/:id", "org", ({ db, org, params, body, user }) => {
+on("PATCH", "/api/org/contacts/:id", "org", ({ db, org, params, body, user, role }) => {
   const c = db.contacts.find((x) => x.id === params.id && x.orgId === org.id);
   if (!c) return notFound();
+  const latest = mainDeal(db, c.id);
+  if (latest && !editsAll(user, role) && latest.assignedTo !== user.id)
+    return fail(403, CONTACT_FORBIDDEN);
   const changed: string[] = [];
   if (body.name !== undefined) {
     const name = str(body.name)?.trim();
@@ -1049,9 +1078,10 @@ on("POST", "/api/org/deals", "org", ({ db, org, body, user }) => {
   return created(toDeal(db, d));
 });
 
-on("PATCH", "/api/org/deals/:id", "org", ({ db, org, params, body, user }) => {
+on("PATCH", "/api/org/deals/:id", "org", ({ db, org, params, body, user, role }) => {
   const d = db.deals.find((x) => x.id === params.id && x.orgId === org.id);
   if (!d) return notFound();
+  if (!canEditDeal(user, role, d, body)) return fail(403, DEAL_FORBIDDEN);
   if (readOnlyPipelineIds(db, org).has(d.pipelineId)) return fail(403, { error: "read_only" });
   const fromPipeline = orgPipelines(db, org).find((x) => x.id === d.pipelineId) as DbPipeline;
   const fromStage = fromPipeline.stages.find((s) => s.id === d.stageId);
