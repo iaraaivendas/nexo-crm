@@ -229,6 +229,28 @@ describe("evento de lead da Ana", () => {
     expect(await timeline("handoff")).toHaveLength(1);
   });
 
+  it("conversa assumida pela equipe: evento da Ana não devolve o atendimento para ela", async () => {
+    await schema.withOrg(db, orgId, async (tx) => {
+      const [contact] = await tx
+        .insert(schema.contacts)
+        .values({ organizationId: orgId, name: "Joana Lima", phone: "+5551996233390" })
+        .returning();
+      await tx.insert(schema.conversations).values({
+        organizationId: orgId,
+        contactId: contact?.id ?? "",
+        connectionId: connId,
+        aiHandling: false,
+        aiPaused: true,
+      });
+    });
+    const ev = await send({ status_funil: "qualificado", em_handoff: false });
+    expect(ev?.error).toBeNull();
+    const [conv] = await all((tx) => tx.select().from(schema.conversations));
+    expect(conv).toMatchObject({ aiHandling: false, aiPaused: true });
+    const [deal] = await deals();
+    expect(await stageKeyOf(deal?.stageId ?? "")).toBe("qualificado");
+  });
+
   it("status sem etapa mapeada ou telefone inválido → erro gravado e card intacto", async () => {
     await send();
     const unknown = await send({ status_funil: "agendado" });

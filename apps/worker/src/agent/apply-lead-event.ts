@@ -254,11 +254,12 @@ async function apply(tx: Tx, event: EventRow, outbox: RealtimeEvent[]): Promise<
     });
   }
 
-  // A IA conduz enquanto o card está numa etapa aberta do funil dela e sem handoff.
+  // A IA conduz enquanto o card está numa etapa aberta do funil dela e sem handoff, a não
+  // ser que alguém da equipe tenha assumido a conversa ("Assumir conversa" → ai_paused).
   if (deal.conversationId) {
     await tx
       .update(cv)
-      .set({ aiHandling: !handoff && stage.kind === "open" })
+      .set({ aiHandling: !handoff && stage.kind === "open" ? sql`not ${cv.aiPaused}` : false })
       .where(eq(cv.id, deal.conversationId));
     outbox.push({ type: "conversation.updated", conversationId: deal.conversationId });
   }

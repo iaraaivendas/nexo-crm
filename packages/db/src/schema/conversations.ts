@@ -36,7 +36,10 @@ export const conversations = pgTable(
     /** Desde quando o contato espera resposta (última mensagem é dele); nulo depois que alguém responde. */
     awaitingSince: timestamp("awaiting_since", { withTimezone: true }),
     resolvedAt: timestamp("resolved_at", { withTimezone: true }),
-    /** Reservado para a fase 2 (pausar o agente nativo nesta conversa). */
+    /**
+     * Alguém da equipe assumiu a conversa ("Assumir conversa"): a Ana fica pausada neste
+     * contato até alguém devolver, e os eventos dela não religam `aiHandling`.
+     */
     aiPaused: boolean("ai_paused").notNull().default(false),
     /** A Ana está conduzindo: resposta pela caixa bloqueada (preenchido pela API de agentes). */
     aiHandling: boolean("ai_handling").notNull().default(false),
