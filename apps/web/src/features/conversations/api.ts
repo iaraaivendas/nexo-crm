@@ -70,6 +70,25 @@ export function useUpdateConversation(id: string) {
   });
 }
 
+/** `POST /api/org/conversations/:id/takeover|handback`: "Assumir conversa" e "Devolver para a Ana". */
+function useAiAction(id: string, action: "takeover" | "handback") {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      apiFetch<ConversationDetail>(`/api/org/conversations/${id}/${action}`, { method: "POST" }),
+    onSuccess: (c) => {
+      qc.setQueryData(["conversation", id], c);
+      void qc.invalidateQueries({ queryKey: ["conversations"] });
+      void qc.invalidateQueries({ queryKey: ["conversation-counts"] });
+      void qc.invalidateQueries({ queryKey: ["timeline"] });
+      void qc.invalidateQueries({ queryKey: ["deals"] });
+    },
+  });
+}
+
+export const useTakeOverConversation = (id: string) => useAiAction(id, "takeover");
+export const useHandBackConversation = (id: string) => useAiAction(id, "handback");
+
 export function useMarkRead() {
   const qc = useQueryClient();
   return useMutation({

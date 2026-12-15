@@ -553,6 +553,53 @@ on("PATCH", "/api/org/conversations/:id", "org", ({ db, org, params, body, user 
   return ok(convDetail(db, c));
 });
 
+/** "Assumir conversa": a conversa passa para quem clicou e a Ana fica pausada no contato. */
+on("POST", "/api/org/conversations/:id/takeover", "org", ({ db, org, params, user }) => {
+  const c = orgConvs(db, org).find((x) => x.id === params.id);
+  if (!c) return notFound();
+  if (!c.aiHandling) return fail(409, { error: "not_ai_handling" });
+  c.aiHandling = false;
+  c.aiPaused = true;
+  c.assignedTo = user.id;
+  aiTimeline(db, org, c.contactId, user, "assumiu a conversa");
+  publish({ type: "conversation.updated", conversationId: c.id });
+  return ok(convDetail(db, c));
+});
+
+/** "Devolver para a Ana": a Ana volta a conduzir se o card ainda for dela (etapa aberta, sem bastão). */
+on("POST", "/api/org/conversations/:id/handback", "org", ({ db, org, params, user }) => {
+  const c = orgConvs(db, org).find((x) => x.id === params.id);
+  if (!c) return notFound();
+  if (!c.aiPaused) return fail(409, { error: "not_paused" });
+  const agentPipelines = new Set(
+    db.agents.filter((a) => a.orgId === org.id).map((a) => a.pipelineId),
+  );
+  const deal = db.deals
+    .filter((d) => d.contactId === c.contactId && agentPipelines.has(d.pipelineId))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+  const stage = deal
+    ? db.pipelines.find((p) => p.id === deal.pipelineId)?.stages.find((s) => s.id === deal.stageId)
+    : undefined;
+  c.aiPaused = false;
+  c.aiHandling = Boolean(stage && stage.kind === "open" && !deal?.handoff?.active);
+  aiTimeline(db, org, c.contactId, user, "devolveu a conversa para a Ana");
+  publish({ type: "conversation.updated", conversationId: c.id });
+  return ok(convDetail(db, c));
+});
+
+function aiTimeline(db: Db, org: DbOrg, contactId: string, user: DbUser, text: string) {
+  db.timeline.push({
+    id: newId("tl"),
+    orgId: org.id,
+    contactId,
+    dealId: null,
+    type: "sistema",
+    occurredAt: nowIso(),
+    author: { type: "user", id: user.id, name: user.name },
+    data: { text },
+  } as DbTimeline);
+}
+
 on("POST", "/api/org/conversations/:id/read", "org", ({ db, org, params }) => {
   const c = orgConvs(db, org).find((x) => x.id === params.id);
   if (!c) return notFound();

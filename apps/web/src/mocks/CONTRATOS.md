@@ -26,6 +26,8 @@ Fonte: `docs/SPEC.md` (vence em conflito) e blocos *Interfaces* do `docs/PLANO.m
 | 403 | `{ error: "contact_forbidden", message }` | vendedor editando contato cujo card mais recente não é dele |
 | 404 | `{ error: "not_found" }` | id inexistente ou de outra organização |
 | 409 | `{ error: "ai_handling" }` | envio numa conversa que a Ana está conduzindo |
+| 409 | `{ error: "not_ai_handling" }` | "Assumir conversa" quando a Ana já não está atendendo |
+| 409 | `{ error: "not_paused" }` | "Devolver para a Ana" numa conversa que ninguém assumiu |
 | 409 | `{ error: "stage_in_use", stageId }` | remover etapa usada pelo mapa de um agente |
 | 409 | `{ error: "stage_has_deals", stageId, count }` | remover etapa que ainda tem cards |
 | 409 | `{ error: "fora_do_horario", openingHours: TimeRange[] }` | agendamento fora do funcionamento da unidade sem `confirmOutsideHours: true` |
@@ -114,6 +116,8 @@ interface ConnectionQr { status: ConnectionStatus; qrBase64: string | null /* da
 | GET | `/api/org/conversations/:id` | — | `ConversationDetail` |
 | PATCH | `/api/org/conversations/:id` | `{ assignedTo?: string \| null, status?: "aberta" \| "resolvida" }` | `ConversationDetail` (grava timeline `atribuicao`) |
 | POST | `/api/org/conversations/:id/read` | — | `204` (zera `unread`) |
+| POST | `/api/org/conversations/:id/takeover` | — | `ConversationDetail` (`aiHandling: false`, `aiPaused: true`, atribuída a quem clicou; timeline `sistema` "assumiu a conversa") · `409 not_ai_handling` |
+| POST | `/api/org/conversations/:id/handback` | — | `ConversationDetail` (`aiPaused: false`; `aiHandling` volta se o card ainda for da Ana; timeline `sistema` "devolveu a conversa para a Ana") · `409 not_paused` |
 | GET | `/api/org/conversations/:id/messages` | `?before=<nextBefore>` (cursor opaco; data ISO ainda aceita) | `MessagePage` (50 por página, ordem crescente; mensagens no mesmo instante não se perdem) |
 | POST | `/api/org/conversations/:id/messages` | JSON `{ text }` ou multipart `file` (+ `text` opcional, ≤ 16 MB) | `201 Message` (`status: "enviando"`) · `409 ai_handling` |
 | POST | `/api/org/messages/:id/retry` | — | `Message` (`status: "enviando"`) · `409 { error: "not_failed" }` |
@@ -139,6 +143,7 @@ interface ConversationSummary {
   unread: number; lastMessageAt: string;
   lastMessage: { text: string; type: Message["type"]; author: MessageAuthor } | null;
   aiHandling: boolean;        // card no pipeline do agente, etapa aberta, sem handoff e sem humano
+  aiPaused: boolean;          // alguém clicou "Assumir conversa": a Ana fica pausada até devolverem
   handoff: Handoff | null;
   awaitingSince: string | null;
   deal: { id: string; pipelineId: string; stageId: string; stageName: string; stageColor: string } | null;

@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Avatar } from "../../components/avatar.tsx";
+import { PausedBanner, TakeOverButton } from "../../components/caixa/ai-takeover.tsx";
 import { Composer } from "../../components/caixa/composer.tsx";
 import { conversationTone } from "../../components/caixa/conversation-list.tsx";
 import { MessageBubble } from "../../components/caixa/message-bubble.tsx";
@@ -121,8 +122,10 @@ function ConversationPage() {
               <Shimmer text="Ana está atendendo." className="ai-banner-title" />
               {c.deal ? <span> Etapa: {c.deal.stageName}</span> : null}
             </span>
+            <TakeOverButton conversation={c} />
           </div>
         ) : null}
+        {c.aiPaused && !c.aiHandling ? <PausedBanner conversation={c} /> : null}
         <MessageThread key={c.id} conversation={c} />
         <Composer conversation={c} />
       </section>

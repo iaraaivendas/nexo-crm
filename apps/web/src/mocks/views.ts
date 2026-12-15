@@ -195,6 +195,7 @@ export function toConversationSummary(db: Db, conv: DbConversation): Conversatio
         }
       : null,
     aiHandling: conv.aiHandling,
+    aiPaused: conv.aiPaused ?? false,
     handoff: deal?.handoff ?? null,
     awaitingSince: awaitingSince(db, conv),
     deal: dealRef(db, deal),
