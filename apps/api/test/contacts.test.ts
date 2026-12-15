@@ -273,6 +273,8 @@ describe("linha do tempo", () => {
           stageId: (await schema.initialStage(tx, p.id))?.id ?? "",
           contactId,
           title: "Paciente Teste",
+          // o vendedor só edita o contato cujo card mais recente é dele
+          assignedTo: me.userId,
         })
         .returning();
       await tx.insert(schema.timelineEvents).values({
