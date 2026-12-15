@@ -3,7 +3,7 @@ import { index, integer, jsonb, pgTable, text, timestamp, uuid } from "drizzle-o
 import { orgColumns } from "./common.ts";
 import { whatsappConnections } from "./whatsapp-connections.ts";
 
-export type WebhookSource = "evolution" | "agent_api";
+export type WebhookSource = "evolution" | "agent_api" | "uazapi";
 
 /** Tudo que chega de fora, gravado bruto antes de qualquer regra. Base do reprocessamento. */
 export const webhookEvents = pgTable(

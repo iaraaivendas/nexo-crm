@@ -1,6 +1,7 @@
 /** Nomes das filas BullMQ compartilhadas entre API (produz) e worker (consome). */
 export const QUEUE_NAMES = {
   evolutionEvents: "evolution-events",
+  uazapiEvents: "uazapi-events",
   agentEvents: "agent-events",
   mediaDownload: "media-download",
   googleSync: "google-sync",

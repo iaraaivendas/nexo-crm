@@ -169,6 +169,7 @@ const eventQueueOptions = {
 const eventQueues: Record<WebhookSource, Queue<EventJob>> = {
   evolution: new Queue<EventJob>(QUEUE_NAMES.evolutionEvents, eventQueueOptions),
   agent_api: new Queue<EventJob>(QUEUE_NAMES.agentEvents, eventQueueOptions),
+  uazapi: new Queue<EventJob>(QUEUE_NAMES.uazapiEvents, eventQueueOptions),
 };
 const maintenanceQueue = new Queue(MAINTENANCE_QUEUE, { connection, prefix: "nexo" });
 const maintenanceWorker = new Worker(
