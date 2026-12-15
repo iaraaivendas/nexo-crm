@@ -54,3 +54,31 @@ test("Caixa no computador: a roda do mouse rola os filtros", async ({ page }) =>
   await page.mouse.wheel(0, 300);
   await expect.poll(() => strip.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
 });
+
+test("Conversa no celular: abas Conversa e Ficha; a ficha edita o contato", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, "/caixa");
+  await page.locator(".conv").first().click();
+  const abas = page.getByRole("tablist", { name: "Conversa e ficha" });
+  const conversa = abas.getByRole("tab", { name: "Conversa" });
+  const ficha = abas.getByRole("tab", { name: "Ficha" });
+  await expect(conversa).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("textbox", { name: /^Mensagem/ })).toBeVisible();
+
+  await ficha.click();
+  await expect(ficha).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("textbox", { name: /^Mensagem/ })).toBeHidden();
+  const nome = page.getByRole("tabpanel", { name: "Ficha" }).getByRole("textbox", { name: "Nome" });
+  await nome.fill("Contato Editado no Celular");
+  await nome.press("Enter");
+  await expect(
+    page.getByRole("heading", { level: 2, name: "Contato Editado no Celular" }),
+  ).toBeVisible();
+  const sobra = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(sobra).toBeLessThanOrEqual(0);
+
+  await conversa.click();
+  await expect(page.getByRole("textbox", { name: /^Mensagem/ })).toBeVisible();
+});

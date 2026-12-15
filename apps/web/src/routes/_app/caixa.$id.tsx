@@ -11,7 +11,7 @@ import {
   PanelRight,
   RotateCcw,
 } from "lucide-react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Avatar } from "../../components/avatar.tsx";
 import { PausedBanner, TakeOverButton } from "../../components/caixa/ai-takeover.tsx";
 import { Composer } from "../../components/caixa/composer.tsx";
@@ -33,6 +33,7 @@ import {
 import { Shimmer } from "../../components/ui/motion-text.tsx";
 import { SkeletonLines } from "../../components/ui/reveal.tsx";
 import { Sheet } from "../../components/ui/sheet.tsx";
+import { SlidingTabs, type TabItem } from "../../components/ui/tabs.tsx";
 import { toast } from "../../components/ui/toast.tsx";
 import { Tooltip } from "../../components/ui/tooltip.tsx";
 import { useSession } from "../../features/auth/api.ts";
@@ -58,12 +59,24 @@ export const Route = createFileRoute("/_app/caixa/$id")({
 /** A partir desta largura o painel lateral fica aberto ao lado; abaixo, abre por cima. */
 const PANEL_INLINE = "(min-width: 1360px)";
 
+type MobileTab = "conversa" | "ficha";
+const MOBILE_TABS: TabItem<MobileTab>[] = [
+  { value: "conversa", label: "Conversa" },
+  { value: "ficha", label: "Ficha" },
+];
+
 function ConversationPage() {
   const { id } = Route.useParams();
   const search = Route.useSearch();
   const conv = useConversation(id);
   const inlinePanel = useMedia(PANEL_INLINE);
+  const desktop = useMedia(DESKTOP);
   const [panelOpen, setPanelOpen] = useState(false);
+  // A aba vale para a conversa em que foi escolhida; outra conversa abre em "Conversa".
+  const [mobileTab, setMobileTab] = useState<{ id: string; tab: MobileTab }>({
+    id,
+    tab: "conversa",
+  });
   const unread = conv.data?.unread ?? 0;
 
   // abrir a conversa zera o contador; mensagens que chegam com ela aberta também, quando
@@ -107,6 +120,57 @@ function ConversationPage() {
   }
 
   const c = conv.data;
+  const chat = (
+    <>
+      {c.aiHandling ? (
+        <div className="ai-banner" role="status">
+          <Bot aria-hidden="true" />
+          <span>
+            <Shimmer text="Ana está atendendo." className="ai-banner-title" />
+            {c.deal ? <span> Etapa: {c.deal.stageName}</span> : null}
+          </span>
+          <TakeOverButton conversation={c} />
+        </div>
+      ) : null}
+      {c.aiPaused && !c.aiHandling ? <PausedBanner conversation={c} /> : null}
+      <MessageThread key={c.id} conversation={c} />
+      <Composer conversation={c} />
+    </>
+  );
+
+  // Celular e tablet (decisão 3): abas Conversa | Ficha no lugar do painel por cima.
+  if (!desktop) {
+    const tab = mobileTab.id === c.id ? mobileTab.tab : "conversa";
+    const panel = (value: MobileTab, className: string, children: ReactNode) => (
+      <div
+        role="tabpanel"
+        id={`conv-abas-panel-${value}`}
+        aria-labelledby={`conv-abas-tab-${value}`}
+        className={className}
+        hidden={tab !== value}
+      >
+        {children}
+      </div>
+    );
+    return (
+      <div className="conv-view">
+        <section className="conv-pane" aria-label={`Conversa com ${c.contact.name}`}>
+          <ConversationHeader conversation={c} search={search} />
+          <SlidingTabs
+            label="Conversa e ficha"
+            idBase="conv-abas"
+            className="conv-tabs"
+            items={MOBILE_TABS}
+            value={tab}
+            onChange={(next) => setMobileTab({ id: c.id, tab: next })}
+          />
+          {panel("conversa", "conv-tabpanel", chat)}
+          {panel("ficha", "conv-tabpanel conv-tabpanel--ficha", <SidePanel conversation={c} />)}
+        </section>
+      </div>
+    );
+  }
+
   return (
     <div className="conv-view">
       <section className="conv-pane" aria-label={`Conversa com ${c.contact.name}`}>
@@ -115,19 +179,7 @@ function ConversationPage() {
           search={search}
           onOpenPanel={inlinePanel ? undefined : () => setPanelOpen(true)}
         />
-        {c.aiHandling ? (
-          <div className="ai-banner" role="status">
-            <Bot aria-hidden="true" />
-            <span>
-              <Shimmer text="Ana está atendendo." className="ai-banner-title" />
-              {c.deal ? <span> Etapa: {c.deal.stageName}</span> : null}
-            </span>
-            <TakeOverButton conversation={c} />
-          </div>
-        ) : null}
-        {c.aiPaused && !c.aiHandling ? <PausedBanner conversation={c} /> : null}
-        <MessageThread key={c.id} conversation={c} />
-        <Composer conversation={c} />
+        {chat}
       </section>
       {inlinePanel ? (
         <aside className="conv-aside" aria-label="Contato e card">

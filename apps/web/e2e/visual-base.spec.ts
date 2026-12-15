@@ -219,7 +219,8 @@ test.describe("abas com o sublinhado do clone", () => {
   test("abas rolam no celular", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await open(page, "/caixa");
-    const bar = await ref(page, ".t-tabs");
+    // Na Caixa quem rola é a .caixa-tabs (setas e roda do mouse); a faixa .t-tabs fica inteira dentro.
+    const bar = await ref(page, ".caixa-tabs");
     expect(bar.overflowX).toBe("auto");
   });
 

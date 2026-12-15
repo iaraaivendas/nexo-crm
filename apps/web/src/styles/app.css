@@ -2044,6 +2044,26 @@ select.input {
   flex: 1;
   padding: 32px 16px;
 }
+/* Celular e tablet: abas Conversa | Ficha abaixo do cabeçalho */
+.conv-tabs {
+  flex: none;
+  /* duas abas de largura igual; a pílula é absoluta e não ocupa célula */
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+.conv-tabpanel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.conv-tabpanel--ficha {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--paper-2);
+}
 .conv-head {
   flex: none;
   display: flex;

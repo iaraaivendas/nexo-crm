@@ -93,6 +93,8 @@ export function useUpdateContact() {
       void qc.invalidateQueries({ queryKey: ["contacts"] });
       void qc.invalidateQueries({ queryKey: ["timeline", c.id] });
       void qc.invalidateQueries({ queryKey: ["conversations"] });
+      // a conversa aberta mostra o nome no cabeçalho (chave própria, no singular)
+      void qc.invalidateQueries({ queryKey: ["conversation"] });
     },
   });
 }
