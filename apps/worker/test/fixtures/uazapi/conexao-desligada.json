@@ -1,0 +1,12 @@
+{
+  "EventType": "connection",
+  "owner": "5511999990000",
+  "token": "T1",
+  "instance": {
+    "id": "r1",
+    "name": "nexo-teste",
+    "status": "disconnected",
+    "lastDisconnectReason": "logged out"
+  },
+  "type": "Disconnected"
+}

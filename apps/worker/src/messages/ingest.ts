@@ -8,7 +8,7 @@ import {
   type Tx,
 } from "@nexo/db";
 import { and, asc, eq, type SQL, sql } from "drizzle-orm";
-import type { NormalizedMessage } from "../evolution/normalize-message.ts";
+import type { NormalizedMessage } from "./normalized.ts";
 
 type Contact = typeof schema.contacts.$inferSelect;
 type Conversation = typeof schema.conversations.$inferSelect;
