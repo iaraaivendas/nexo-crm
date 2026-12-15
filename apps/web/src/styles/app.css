@@ -1780,6 +1780,45 @@ select.input {
   background: var(--paper-2);
 }
 /* rolagem horizontal das abas com esmaecimento na borda direita */
+.caixa-tabs-wrap {
+  position: relative;
+  flex: none;
+  min-width: 0;
+}
+/* setas que aparecem quando há filtros escondidos (o mouse não rola de lado) */
+.tabs-arrow {
+  position: absolute;
+  top: 50%;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-top: -14px;
+  border: 1px solid var(--line);
+  border-radius: calc(infinity * 1px);
+  background: var(--surface);
+  color: var(--ink-2);
+  box-shadow: 0 2px 6px rgb(20 38 43 / 0.08);
+  cursor: pointer;
+  transition:
+    color var(--m-out) var(--m-ease),
+    border-color var(--m-out) var(--m-ease);
+}
+.tabs-arrow:hover {
+  color: var(--ink);
+  border-color: var(--line-hover);
+}
+.tabs-arrow svg {
+  width: 16px;
+  height: 16px;
+}
+.tabs-arrow--left {
+  left: 4px;
+}
+.tabs-arrow--right {
+  right: 4px;
+}
 .caixa-tabs {
   flex: none;
   display: flex;
@@ -1792,8 +1831,11 @@ select.input {
 .caixa-tabs::-webkit-scrollbar {
   display: none;
 }
+/* quem rola é a .caixa-tabs (setas e roda do mouse); a faixa interna mostra tudo */
 .caixa-tabs > .t-tabs {
   flex: none;
+  max-width: none;
+  overflow-x: visible;
 }
 .caixa-scroll {
   flex: 1;
@@ -3656,6 +3698,8 @@ a.crow:focus-visible {
   }
   .ficha-col {
     overflow: visible;
+    /* sem isto a linha da grade encolhe abaixo do conteúdo e o card invade a linha do tempo */
+    min-height: auto;
   }
   .ficha-data {
     grid-row: span 2;
