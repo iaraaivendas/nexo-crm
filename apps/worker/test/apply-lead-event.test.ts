@@ -146,6 +146,31 @@ describe("evento de lead da Ana", () => {
     expect(await stageKeyOf(deal?.stageId ?? "")).toBe("confirmado");
   });
 
+  it("evento diferente com o mesmo atualizado_em do anterior → aplicado (o handoff não se perde)", async () => {
+    const at = "2026-12-07T18:00:00Z";
+    await send({ event_id: "mesmo-horario-1", atualizado_em: at });
+    const second = await send({
+      event_id: "mesmo-horario-2",
+      atualizado_em: at,
+      em_handoff: true,
+      handoff: { tipo: "humano", motivo: "quer falar com alguém", destino: "Recepção" },
+    });
+    expect(second?.error).toBeNull();
+    const [deal] = await deals();
+    expect(deal?.handoff).toMatchObject({ ativo: true, destino: "Recepção" });
+    expect(deal?.lastAgentEventId).toBe("mesmo-horario-2");
+    expect(await timeline("handoff")).toHaveLength(1);
+  });
+
+  it("o mesmo evento reenviado com o mesmo atualizado_em → aplicado uma vez só", async () => {
+    const at = "2026-12-07T18:00:00Z";
+    await send({ event_id: "reenviado", atualizado_em: at });
+    await send({ event_id: "reenviado", atualizado_em: at, status_funil: "confirmado" });
+    const [deal] = await deals();
+    expect(await stageKeyOf(deal?.stageId ?? "")).toBe("qualificado");
+    expect(await timeline("etapa")).toHaveLength(1);
+  });
+
   it("handoff liga o selo, grava a linha do tempo e tira a IA; o evento seguinte sem handoff tira o selo", async () => {
     await schema.withOrg(db, orgId, async (tx) => {
       const [contact] = await tx

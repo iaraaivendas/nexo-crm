@@ -141,8 +141,14 @@ async function apply(tx: Tx, event: EventRow, outbox: RealtimeEvent[]): Promise<
     .where(and(eq(d.contactId, contact.id), eq(d.pipelineId, pipeline.id)))
     .orderBy(desc(d.createdAt))
     .limit(1);
-  // Não regride: evento mais velho que o último aplicado fica de fora.
-  if (current?.agentUpdatedAt && at <= current.agentUpdatedAt) return null;
+  // Não regride: evento mais velho que o último aplicado fica de fora. Com o mesmo horário,
+  // só o próprio último evento (reenvio) é ignorado; outro evento do mesmo instante vale
+  // (ex.: a passagem de bastão gravada no mesmo segundo da mudança de etapa).
+  if (current?.agentUpdatedAt) {
+    const last = current.agentUpdatedAt.getTime();
+    if (at.getTime() < last) return null;
+    if (at.getTime() === last && current.lastAgentEventId === ev.event_id) return null;
+  }
 
   const author = `agent:${agent.id}`;
   const handoff = nextHandoff(current?.handoff ?? null, ev);
