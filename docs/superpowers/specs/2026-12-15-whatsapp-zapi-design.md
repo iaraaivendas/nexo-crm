@@ -25,12 +25,12 @@ A API oficial da Meta é o caminho para quem não pode perder o número. Ela fic
 | Reconexão | Quando o número cai, o admin do cliente lê o QR de novo em Configurações › WhatsApp. A I.Ara é avisada pela tela Saúde do superadmin, que já lista as conexões desconectadas primeiro. Aviso por e-mail ou WhatsApp fica fora da fase 1. |
 | Números por empresa | Pelo plano: Essencial 1, Profissional 3, Premium 5. É o limite `whatsappConnections` que já existe. |
 | Tipos de mensagem | Os mesmos da Evolution hoje: texto, foto, áudio, documento e vídeo, nos dois sentidos, com entregue e lida. |
-| Grupos e comunidades | O usuário lê e responde pelo Nexo. Eles aparecem só em Conversas, com filtro próprio, e nunca viram card no Funil. |
+| Grupos e comunidades | O usuário lê e responde pelo Nexo. Eles aparecem só em Conversas, com filtro "Grupos" e contador próprios, e nunca viram card no Funil. Ficam fora do Painel, dos relatórios, do Funil, de Contatos e dos contadores atuais da Caixa ("Todas", "Aguardando", "Não lidas"). A equipe responde no grupo, mas grupo não tem responsável. (Decisões de 15/12/2026.) |
 | Outros recursos | Canais do WhatsApp (publicar e ver reações) e listas de transmissão. |
 | Listas de transmissão | Envio um a um: a mesma mensagem vai para cada contato separado, com intervalo entre os envios para reduzir o risco de banimento. As respostas caem na conversa individual de cada um. |
 | Ana | Só quem contratar as soluções de IA da Nexo recebe a Ana como atendente. O liga e desliga é por empresa (módulo de IA). |
-| Prazo | Começa já, em paralelo. Sexta, 18/12, valida as conversas individuais pela Z-API: conectar, receber, responder, mídia e status. Grupos, comunidades, canais e listas ficam para uma segunda entrega. |
-| Número de teste | O número pessoal do Matheus. |
+| Prazo | Começa já, em paralelo. Garantido para sexta, 18/12: conversas individuais pela Z-API (conectar, receber, responder, mídia e status). Meta de sexta: grupos e comunidades em Conversas, só se as individuais estiverem verdes na quinta, 17/12. Canais, listas e Meta ficam para depois. |
+| Número de teste | O número pessoal do Matheus fica conectado ao Nexo. O segundo chip dele faz o papel do cliente e é o único número em `WHATSAPP_TEST_ALLOWLIST`. O grupo de teste tem só esses dois números. |
 | Conta Z-API hoje | O Matheus ainda vai criar. Ele recebe um passo a passo clicável (`docs/guia-zapi.md`). |
 
 ## Fases
@@ -38,7 +38,7 @@ A API oficial da Meta é o caminho para quem não pode perder o número. Ela fic
 Cada fase vira um plano próprio, que entrega software que funciona sozinho.
 
 1. **Fase 1 (sexta, 18/12): conversas individuais pela Z-API.** O superadmin vincula uma instância e o admin reconecta pelo QR. Recebe e envia texto e as quatro mídias, com status e eco do que foi enviado pelo celular. Os eventos de grupo, comunidade, canal e status do WhatsApp são descartados nesta fase. A Evolution continua funcionando igual.
-2. **Fase 2: grupos e comunidades em Conversas.** A conversa ganha um tipo (individual ou grupo). Entram o cadastro do grupo e dos participantes, o autor em cada mensagem e o filtro "Grupos" na Caixa. Grupo nunca cria card nem contato no Funil.
+2. **Parte B da fase 1 (meta de sexta): grupos e comunidades em Conversas.** Só começa se as individuais estiverem verdes na quinta, 17/12, e roda num ramo próprio. Se não estiver pronta na sexta de manhã, fica fora da validação e segue na semana seguinte. A conversa ganha um tipo (individual ou grupo), cada mensagem guarda quem escreveu e a Caixa ganha o filtro "Grupos". Comunidades: as mensagens que chegam marcadas como grupo (`isGroup`) são tratadas como grupo; o resto do formato de comunidade não foi verificado e é conferido no teste real. O desenho está em "Desenho dos grupos (Parte B)".
 3. **Fase 3: canais e listas de transmissão.** Canais: publicar e ver reações. Listas: envio um a um com intervalo, com as respostas nas conversas individuais.
 4. **Fase 4: API oficial da Meta.** Antes de construir, decidir entre a I.Ara virar Tech Provider da Meta ou usar um BSP. Inclui janela de 24 h, modelos de mensagem e assinatura `X-Hub-Signature-256`.
 5. **Ana na Z-API.** Depende de liberar o módulo de IA por empresa, o que o código ainda não faz, e de mudar o fluxo n8n da Ana. As duas mudanças precisam de ok do Matheus. Não entra na fase 1.
@@ -53,7 +53,7 @@ Cada fase vira um plano próprio, que entrega software que funciona sozinho.
 
 ## O que fica fora da fase 1
 
-- Grupos, comunidades, canais, listas de transmissão e status do WhatsApp (fases 2 e 3).
+- Canais, listas de transmissão e status do WhatsApp (fase 3). Grupos e comunidades são a Parte B, meta de sexta.
 - Criar instância pela API de parceiro da Z-API. Isso só vale a partir de 10 instâncias. Até lá, o Matheus cria no painel e o superadmin cola o id e o token.
 - A Meta (fase 4) e a Ana na Z-API.
 - Migrar Be essence ou a Ana para a Z-API.
@@ -160,6 +160,32 @@ O link é lido do `raw` da mensagem. O download só aceita `https`, tem limite d
 | `PUBLIC_WEBHOOK_BASE_URL` | Endereço HTTPS público que recebe os webhooks, para todos os provedores. Na Evolution, `EVOLUTION_PUBLIC_WEBHOOK_URL` continua valendo e tem prioridade. |
 | `WHATSAPP_TEST_ALLOWLIST` | Trava de teste, descrita acima. |
 
+## Desenho dos grupos (Parte B)
+
+**O grupo é um contato do tipo "grupo".** **Decisão técnica:** o grupo vira um contato com `kind = 'grupo'`, sem telefone. O `waJid` é o id do grupo e o nome é o `chatName`. Assim, o que já existe funciona sem mudança:
+
+- toda conversa continua tendo um contato (`contactId` é obrigatório);
+- o cabeçalho da conversa mostra o nome do grupo;
+- o envio usa `phone ?? waJid`, e a Z-API aceita o id do grupo no campo `phone`.
+
+**Dados (migration 0020, aditiva):**
+
+- `contacts.kind`: `'pessoa' | 'grupo'`, padrão `'pessoa'`.
+- `conversations.kind`: `'individual' | 'grupo'`, padrão `'individual'`. A Caixa e o Painel filtram por ele sem precisar juntar tabelas.
+- `messages.sender_name` e `messages.sender_jid`: quem escreveu cada mensagem do grupo.
+
+**Regras:**
+
+- Grupo nunca cria card (`ensureAutoDeal` não roda).
+- Grupo não aparece em Contatos nem no seletor de contato do Funil.
+- Os filtros e contadores atuais da Caixa e todas as métricas do Painel e dos relatórios contam só `kind = 'individual'`.
+- O filtro novo "Grupos" mostra os grupos abertos, e o contador "grupos" conta os que têm mensagens não lidas.
+- Atribuir responsável a um grupo é recusado (422 `group_not_assignable`), e a tela esconde "Atribuir".
+- O balão de mensagem recebida em grupo mostra o nome de quem escreveu.
+- A ficha do grupo mostra o nome e "Grupo do WhatsApp. Não entra no Funil nem no Painel."
+- Mensagens de pessoas dentro do grupo não criam nem alteram contatos individuais.
+- Os grupos que chegam pela Evolution continuam ignorados, como hoje.
+
 ## O que fica para quem constrói
 
 - Nomes internos de funções e arquivos novos, seguindo o padrão do pacote `@nexo/evolution`.
@@ -169,5 +195,5 @@ O link é lido do `raw` da mensagem. O download só aceita `https`, tem limite d
 ## Riscos
 
 - **O formato real do webhook pode diferir da documentação.** As fixtures da fase 1 saem da documentação. O teste real de sexta grava os payloads de verdade como fixtures novas, e o normalizador é ajustado se precisar.
-- **Banimento do número do Matheus.** O teste usa poucas mensagens, só para ele mesmo, e a trava de teste impede envio para fora.
+- **Banimento do número do Matheus.** O teste usa poucas mensagens, só entre os dois números dele, e a trava de teste impede envio para fora.
 - **Webhook público:** sem o servidor novo ou um túnel até quinta, o teste de sexta não recebe mensagens. Esse é o ponto que mais pode atrasar.
