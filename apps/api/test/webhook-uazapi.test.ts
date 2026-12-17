@@ -194,6 +194,26 @@ describe("POST /webhooks/uazapi/:connectionId/:secret", () => {
     expect(job?.id).toBe(row?.id);
   });
 
+  it("token repetido em qualquer nível do aviso também não é gravado", async () => {
+    const a = await connection();
+    const body = {
+      ...payload(),
+      chat: { ...textMessage.chat, token: TOKEN },
+      message: { ...textMessage.message, extra: [{ token: TOKEN, ok: 1 }] },
+    };
+    const res = await post(a.connectionId, SECRET, body);
+    expect(res.statusCode).toBe(200);
+
+    const [row] = await events();
+    expect(row).toBeDefined();
+    expect(JSON.stringify(row?.payload)).not.toContain(TOKEN);
+    expect(row?.payload).toMatchObject({
+      EventType: "messages",
+      chat: { id: "r1", wa_chatid: "5511888888888@s.whatsapp.net" },
+      message: { messageid: "3EB0TEXTO0001", extra: [{ ok: 1 }] },
+    });
+  });
+
   it("corpo acima de 5 MB → 413 e nada gravado", async () => {
     const a = await connection();
     const res = await post(a.connectionId, SECRET, {

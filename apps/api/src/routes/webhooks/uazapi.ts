@@ -1,4 +1,5 @@
 import * as schema from "@nexo/db";
+import { stripTokens } from "@nexo/uazapi";
 import { eq } from "drizzle-orm";
 import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 import { z } from "zod";
@@ -17,16 +18,6 @@ interface UazapiConnection {
 
 /** Conexão achada no `onRequest`, para o handler não consultar de novo. */
 const resolved = new WeakMap<FastifyRequest, UazapiConnection>();
-
-/**
- * Cópia sem o `token` da instância, que a Uazapi manda na raiz de todo aviso. O original não é
- * alterado. (Cópia da usada no worker: a API não importa do worker.)
- */
-function stripInstanceToken<T>(payload: T): T {
-  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return payload;
-  const { token: _token, ...rest } = payload as Obj;
-  return rest as T;
-}
 
 export const uazapiWebhookRoutes: FastifyPluginAsync = async (app) => {
   /** Texto decifrado, ou `null` se o valor guardado não puder ser lido (chave trocada, dado corrompido). */
@@ -106,7 +97,8 @@ export const uazapiWebhookRoutes: FastifyPluginAsync = async (app) => {
             connectionId: conn.id,
             event: String(payload.EventType ?? "desconhecido"),
             instance: conn.instanceName,
-            payload: stripInstanceToken(payload),
+            // Cópia sem nenhum `token`, em qualquer nível (a Uazapi manda o da instância na raiz).
+            payload: stripTokens(payload) as Obj,
           })
           .returning({ id: schema.webhookEvents.id }),
       );

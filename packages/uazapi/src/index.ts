@@ -1,5 +1,6 @@
 export {
   createUazapiClient,
+  stripTokens,
   type UazapiClient,
   type UazapiClientOptions,
   UazapiError,

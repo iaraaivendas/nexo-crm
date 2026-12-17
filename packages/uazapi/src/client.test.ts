@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createUazapiClient, UazapiError } from "./client.ts";
+import { createUazapiClient, stripTokens, UazapiError } from "./client.ts";
 
 interface Call {
   url: string;
@@ -233,5 +233,16 @@ describe("cliente da Uazapi", () => {
     expect((error as UazapiError).status).toBe(0);
     expect((error as UazapiError).message).toBe("Uazapi sem token de administrador");
     expect(f.calls).toHaveLength(0);
+  });
+});
+
+describe("stripTokens", () => {
+  it("tira o token em qualquer nível, inclusive dentro de listas, e não muda o original", () => {
+    const original = { token: "T1", chat: { token: "T1", id: "r1" }, itens: [{ token: "T1", ok: 1 }] };
+    const clean = stripTokens(original);
+    expect(clean).toEqual({ chat: { id: "r1" }, itens: [{ ok: 1 }] });
+    expect(original.chat.token).toBe("T1");
+    expect(original.itens[0]?.token).toBe("T1");
+    expect(clean).not.toBe(original);
   });
 });

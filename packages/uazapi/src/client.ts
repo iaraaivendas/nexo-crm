@@ -38,8 +38,11 @@ export class UazapiError extends Error {
   }
 }
 
-/** Copia o corpo sem nenhum campo `token`, em qualquer nível, para ele nunca ir parar num erro ou log. */
-function stripTokens(value: unknown): unknown {
+/**
+ * Copia o corpo sem nenhum campo `token`, em qualquer nível, para ele nunca ir parar num erro,
+ * log ou banco. O original não é alterado.
+ */
+export function stripTokens(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(stripTokens);
   if (value && typeof value === "object") {
     return Object.fromEntries(
