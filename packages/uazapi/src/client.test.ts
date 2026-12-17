@@ -238,7 +238,11 @@ describe("cliente da Uazapi", () => {
 
 describe("stripTokens", () => {
   it("tira o token em qualquer nível, inclusive dentro de listas, e não muda o original", () => {
-    const original = { token: "T1", chat: { token: "T1", id: "r1" }, itens: [{ token: "T1", ok: 1 }] };
+    const original = {
+      token: "T1",
+      chat: { token: "T1", id: "r1" },
+      itens: [{ token: "T1", ok: 1 }],
+    };
     const clean = stripTokens(original);
     expect(clean).toEqual({ chat: { id: "r1" }, itens: [{ ok: 1 }] });
     expect(original.chat.token).toBe("T1");

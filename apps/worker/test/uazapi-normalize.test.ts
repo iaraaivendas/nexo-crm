@@ -158,7 +158,9 @@ describe("normalizeUazapiMessage", () => {
 
   it("timestamp em segundos vale o mesmo que em milissegundos", () => {
     const emMs = normalizeUazapiMessage(withMessage("texto", { messageTimestamp: 1765800000000 }));
-    const emSegundos = normalizeUazapiMessage(withMessage("texto", { messageTimestamp: 1765800000 }));
+    const emSegundos = normalizeUazapiMessage(
+      withMessage("texto", { messageTimestamp: 1765800000 }),
+    );
     const emSegundosTexto = normalizeUazapiMessage(
       withMessage("texto", { messageTimestamp: "1765800000" }),
     );
