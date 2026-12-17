@@ -82,6 +82,15 @@ export function normalizeUazapiMessage(p: UazapiPayload): NormalizedMessage | nu
     };
   }
 
+  // Duração de áudio e vídeo, como o normalizador da Evolution (a caixa lê `meta.durationSec`).
+  const seconds = typeof info?.seconds === "number" && info.seconds > 0 ? info.seconds : undefined;
+  const meta: Obj | undefined =
+    type === "location" || type === "contact"
+      ? { content }
+      : (type === "audio" || type === "video") && seconds
+        ? { durationSec: seconds }
+        : undefined;
+
   return {
     waMessageId,
     remoteJid: chatid,
@@ -91,7 +100,7 @@ export function normalizeUazapiMessage(p: UazapiPayload): NormalizedMessage | nu
     type,
     text: messageText(message, content, spec),
     ...(media ? { media } : {}),
-    ...(type === "location" || type === "contact" ? { meta: { content } } : {}),
+    ...(meta ? { meta } : {}),
     sentAt: toDate(message.messageTimestamp),
     source: fromMe ? (message.wasSentByApi === true ? "api" : "phone") : "unknown",
   };

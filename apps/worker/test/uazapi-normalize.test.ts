@@ -56,6 +56,7 @@ describe("normalizeUazapiMessage", () => {
       type: "audio",
       text: null,
       media: { mimetype: "audio/ogg; codecs=opus", needsDownload: true },
+      meta: { durationSec: 7 },
     });
     expect(normalizeUazapiMessage(fixture("video"))).toMatchObject({
       type: "video",

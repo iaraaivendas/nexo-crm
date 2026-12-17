@@ -25,6 +25,7 @@ import { checkConnectionStates } from "./maintenance/connection-state.ts";
 import { failStuckSends, requeueEvent, requeueStuckEvents } from "./maintenance/sweep.ts";
 import { downloadMedia, markMediaFailed } from "./media/download.ts";
 import { createPublisher } from "./publish.ts";
+import { processUazapiEvent } from "./uazapi/handlers.ts";
 
 const env = process.env;
 const isProduction = env.NODE_ENV === "production";
@@ -76,20 +77,22 @@ const mediaQueue = new Queue<MediaJob>(QUEUE_NAMES.mediaDownload, {
   },
 });
 
+const enqueueMedia = async (media: MediaJob) => {
+  await mediaQueue.add("download", media, { jobId: media.messageId });
+};
+
 // Concorrência 1: eventos da Evolution processados na ordem em que chegaram.
 const evolutionWorker = new Worker<EventJob>(
   QUEUE_NAMES.evolutionEvents,
-  (job) =>
-    processEvolutionEvent(
-      {
-        db,
-        publish,
-        enqueueMedia: async (media) => {
-          await mediaQueue.add("download", media, { jobId: media.messageId });
-        },
-      },
-      job.data.eventId,
-    ),
+  (job) => processEvolutionEvent({ db, publish, enqueueMedia }, job.data.eventId),
+  { connection, prefix: "nexo", concurrency: 1 },
+);
+
+// Concorrência 1: eventos da Uazapi, também na ordem em que chegaram. Não precisa do cliente
+// da Evolution: o que o aviso traz já basta para gravar a mensagem.
+const uazapiWorker = new Worker<EventJob>(
+  QUEUE_NAMES.uazapiEvents,
+  (job) => processUazapiEvent({ db, publish, enqueueMedia }, job.data.eventId),
   { connection, prefix: "nexo", concurrency: 1 },
 );
 
@@ -138,6 +141,9 @@ if (google) {
 
 evolutionWorker.on("failed", (job, error) => {
   console.error(`[worker] evento ${job?.id} falhou`, error);
+});
+uazapiWorker.on("failed", (job, error) => {
+  console.error(`[worker] evento da Uazapi ${job?.id} falhou`, error);
 });
 agentWorker.on("failed", (job, error) => {
   console.error(`[worker] evento de agente ${job?.id} falhou`, error);
@@ -225,6 +231,7 @@ console.log(
 async function shutdown() {
   await Promise.all([
     evolutionWorker.close(),
+    uazapiWorker.close(),
     agentWorker.close(),
     mediaWorker.close(),
     googleSyncWorker.close(),
@@ -237,6 +244,7 @@ async function shutdown() {
     maintenanceQueue.close(),
     eventQueues.evolution.close(),
     eventQueues.agent_api.close(),
+    eventQueues.uazapi.close(),
   ]);
   publisher.disconnect();
   connection.disconnect();
