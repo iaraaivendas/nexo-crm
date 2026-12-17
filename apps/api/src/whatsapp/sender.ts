@@ -43,6 +43,16 @@ export function assertTestRecipient(allowlist: string[], to: string): void {
   if (!digits || !allowlist.includes(digits)) throw new Error(BLOCKED);
 }
 
+/**
+ * Linha de log da subida do servidor: a trava de teste está ligada ou não. Só a quantidade,
+ * nunca os números.
+ */
+export function testLockLogLine(allowlist: string[]): string {
+  return allowlist.length > 0
+    ? `trava de teste: ligada (${allowlist.length} números)`
+    : "trava de teste: desligada";
+}
+
 function toUazapiMedia(media: MediaToSend): UazapiMedia {
   const bytes = Buffer.byteLength(media.mediaBase64, "base64");
   if (bytes > MAX_SEND_BYTES) throw new Error("Arquivo acima de 24 MB para o WhatsApp");

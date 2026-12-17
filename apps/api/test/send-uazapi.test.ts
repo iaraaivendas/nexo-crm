@@ -4,7 +4,7 @@ import type { EvolutionClient, MediaToSend } from "@nexo/evolution";
 import { type UazapiClient, UazapiError, type UazapiMedia } from "@nexo/uazapi";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { createOutgoingMessage, deliverMessage, type OutgoingFile } from "../src/inbox/deliver.ts";
-import { assertTestRecipient, uazapiRecipient } from "../src/whatsapp/sender.ts";
+import { assertTestRecipient, testLockLogLine, uazapiRecipient } from "../src/whatsapp/sender.ts";
 import { createTestApp, seedOrganization, type TestContext, testConfig } from "./helpers.ts";
 
 const TOKEN = "TOKEN-SECRETO-DA-INSTANCIA";
@@ -281,6 +281,14 @@ describe("trava de número de teste", () => {
     // Qualquer JID que não seja @s.whatsapp.net conta como fora, mesmo com os mesmos dígitos.
     expect(() => assertTestRecipient(list, "5551900000001@lid")).toThrow(/bloqueado/);
     expect(() => assertTestRecipient(list, "5551900000001-1700000000@g.us")).toThrow(/bloqueado/);
+  });
+
+  it("testLockLogLine: diz se a trava está ligada e quantos números tem, sem mostrar os números", () => {
+    expect(testLockLogLine([])).toBe("trava de teste: desligada");
+    const list = ["5551900000001", "5511988887777"];
+    const line = testLockLogLine(list);
+    expect(line).toBe("trava de teste: ligada (2 números)");
+    for (const number of list) expect(line).not.toContain(number);
   });
 
   it("uazapiRecipient: telefone vira dígitos e qualquer JID fica como está", () => {
