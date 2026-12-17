@@ -2,6 +2,7 @@ import { type Cipher, createCipher, type Db } from "@nexo/db";
 import { createEvolutionClient, type EvolutionClient } from "@nexo/evolution";
 import { createGoogleClient, type GoogleClient } from "@nexo/google";
 import { createStorage, type Storage } from "@nexo/storage";
+import { createUazapiClient, type UazapiClient } from "@nexo/uazapi";
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from "fastify";
 import { z } from "zod";
 import { type Auth, createAuth } from "./auth.ts";
@@ -45,6 +46,8 @@ declare module "fastify" {
     cipher: Cipher;
     /** null quando EVOLUTION_BASE_URL/EVOLUTION_GLOBAL_APIKEY não estão definidos. */
     evolution: EvolutionClient | null;
+    /** null quando UAZAPI_BASE_URL não está definida. */
+    uazapi: UazapiClient | null;
     /** null sem REDIS_URL (eventos ficam gravados, sem fila). */
     queues: Queues | null;
     realtime: RealtimeHub | null;
@@ -61,6 +64,7 @@ export interface AppDeps {
   sendMail?: SendMail;
   auth?: Auth;
   evolution?: EvolutionClient | null;
+  uazapi?: UazapiClient | null;
   queues?: Queues | null;
   realtime?: RealtimeHub | null;
   storage?: Storage;
@@ -98,6 +102,15 @@ export async function buildApp(
       ? deps.evolution
       : evo.baseUrl && evo.globalApiKey
         ? createEvolutionClient({ baseUrl: evo.baseUrl, apiKey: evo.globalApiKey })
+        : null,
+  );
+  const uaz = deps.config.uazapi;
+  app.decorate(
+    "uazapi",
+    deps.uazapi !== undefined
+      ? deps.uazapi
+      : uaz.baseUrl
+        ? createUazapiClient({ baseUrl: uaz.baseUrl, adminToken: uaz.adminToken })
         : null,
   );
   app.decorate("queues", deps.queues ?? null);

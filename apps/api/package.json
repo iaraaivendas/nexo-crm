@@ -20,6 +20,7 @@
     "@nexo/google": "workspace:*",
     "@nexo/shared": "workspace:*",
     "@nexo/storage": "workspace:*",
+    "@nexo/uazapi": "workspace:*",
     "better-auth": "^1.7.29",
     "bullmq": "^6.7.12",
     "drizzle-orm": "^0.45.4",
