@@ -7,7 +7,7 @@ import { handleConnectionUpdate, handleQrcodeUpdated } from "./handlers/connecti
 import { handleMessagesUpdate } from "./handlers/messages-update.ts";
 import { handleMessagesUpsert } from "./handlers/messages-upsert.ts";
 import { handleSendMessage } from "./handlers/send-message.ts";
-import type { EvolutionPayload, Handler, Publish } from "./types.ts";
+import type { Handler, Publish } from "./types.ts";
 
 /** "CONNECTION_UPDATE" e "connection.update" viram "connection.update". */
 export const normalizeEventName = (event: string) => event.toLowerCase().replace(/_/g, ".");
@@ -30,11 +30,16 @@ export interface ProcessDeps {
 }
 
 /**
- * Processa um webhook_event da Evolution. Falha vira `error` no evento (lista de
- * reprocessamento da tela Saúde) e o worker segue; só a falha passageira do banco é
- * relançada, para a fila tentar de novo (o sucesso depois limpa o erro).
+ * Processa um webhook_event de qualquer provedor de WhatsApp com os tratadores dele (o mapa
+ * é por provedor: o "messages.update" da Uazapi nunca cai no da Evolution). Falha vira
+ * `error` no evento (lista de reprocessamento da tela Saúde) e o worker segue; só a falha
+ * passageira do banco é relançada, para a fila tentar de novo (o sucesso depois limpa o erro).
  */
-export async function processEvolutionEvent(deps: ProcessDeps, eventId: string): Promise<void> {
+export async function processWebhookEvent<P>(
+  deps: Omit<ProcessDeps, "handlers">,
+  eventId: string,
+  handlers: Record<string, Handler<P>>,
+): Promise<void> {
   const [event] = await withSuperadmin(deps.db, (tx) =>
     tx.select().from(schema.webhookEvents).where(eq(schema.webhookEvents.id, eventId)).limit(1),
   );
@@ -42,7 +47,7 @@ export async function processEvolutionEvent(deps: ProcessDeps, eventId: string):
   if (!event || event.processedAt) return;
   const orgId = event.organizationId;
   const name = normalizeEventName(event.event);
-  const handler = { ...DEFAULT_HANDLERS, ...deps.handlers }[name];
+  const handler = handlers[name];
   const outbox: RealtimeEvent[] = [];
   const mediaJobs: MediaJob[] = [];
 
@@ -65,7 +70,7 @@ export async function processEvolutionEvent(deps: ProcessDeps, eventId: string):
             organizationId: orgId,
             connection,
             event,
-            payload: event.payload as EvolutionPayload,
+            payload: event.payload as P,
             emit: (e) => outbox.push(e),
             enqueueMedia: (job) => mediaJobs.push(job),
           });
@@ -106,4 +111,9 @@ export async function processEvolutionEvent(deps: ProcessDeps, eventId: string):
   } catch (error) {
     console.error(`[worker] evento ${event.id} gravado, mas falhou ao avisar/enfileirar`, error);
   }
+}
+
+/** Evento da Evolution: os tratadores padrão, com os de `deps.handlers` por cima. */
+export async function processEvolutionEvent(deps: ProcessDeps, eventId: string): Promise<void> {
+  await processWebhookEvent(deps, eventId, { ...DEFAULT_HANDLERS, ...deps.handlers });
 }
