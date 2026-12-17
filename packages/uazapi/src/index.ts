@@ -8,3 +8,4 @@ export {
   type UazapiState,
   type UazapiStatus,
 } from "./client.ts";
+export { uazapiWebhookUrl } from "./webhook-url.ts";

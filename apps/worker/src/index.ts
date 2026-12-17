@@ -15,7 +15,7 @@ import {
   QUEUE_NAMES,
 } from "@nexo/shared";
 import { createStorage, storageConfigFromEnv } from "@nexo/storage";
-import { createUazapiClient } from "@nexo/uazapi";
+import { createUazapiClient, uazapiWebhookUrl } from "@nexo/uazapi";
 import { Queue, Worker } from "bullmq";
 import { Redis } from "ioredis";
 import { applyAgentLeadEvent } from "./agent/apply-lead-event.ts";
@@ -53,8 +53,13 @@ const evolution =
         apiKey: env.EVOLUTION_GLOBAL_APIKEY,
       })
     : null;
-// Só baixa mídia: usa o token de cada instância, então não precisa do token de administrador.
+// Baixa mídia e confere o estado e o aviso das conexões: usa o token de cada instância, então não
+// precisa do token de administrador.
 const uazapi = env.UAZAPI_BASE_URL ? createUazapiClient({ baseUrl: env.UAZAPI_BASE_URL }) : null;
+// A mesma base pública da API: a conferência monta a URL do aviso igual à que a API gravou na Uazapi.
+const publicWebhookBase = env.PUBLIC_WEBHOOK_BASE_URL || null;
+const webhookUrl = (connectionId: string, secret: string) =>
+  publicWebhookBase ? uazapiWebhookUrl(publicWebhookBase, connectionId, secret) : null;
 
 const cipher = createCipher(encryptionKey);
 const google =
@@ -161,7 +166,8 @@ mediaWorker.on("failed", (job, error) => {
 
 // Manutenção: a cada minuto, devolve à fila os eventos que ficaram sem job e marca como
 // falhos os envios presos em "enviando"; a cada 3 min, confere o estado das conexões na
-// Evolution (o aviso "WhatsApp desconectado" não depende só do webhook chegar).
+// Evolution e na Uazapi (o aviso "WhatsApp desconectado" não depende só do webhook chegar) e
+// religa o aviso que a Uazapi tenha desligado.
 const MAINTENANCE_QUEUE = "maintenance";
 const eventQueueOptions = {
   connection,
@@ -194,10 +200,18 @@ const maintenanceWorker = new Worker(
           `[worker] varredura: ${requeued} evento(s) devolvido(s) à fila, ${failed} envio(s) preso(s) marcado(s) como falha`,
         );
       }
-    } else if (job.name === "connection-state" && evolution) {
-      const changed = await checkConnectionStates({ db, evolution, publish });
-      if (changed)
-        console.log(`[worker] estado de ${changed} conexão(ões) corrigido pela Evolution`);
+    } else if (job.name === "connection-state" && (evolution || uazapi)) {
+      const changed = await checkConnectionStates({
+        db,
+        publish,
+        cipher,
+        evolution,
+        uazapi,
+        webhookUrl,
+      });
+      if (changed) {
+        console.log(`[worker] estado de ${changed} conexão(ões) corrigido pelo provedor`);
+      }
     }
   },
   { connection, prefix: "nexo", concurrency: 1 },
@@ -206,7 +220,7 @@ const scheduled = { removeOnComplete: 100, removeOnFail: 500 };
 maintenanceQueue
   .upsertJobScheduler("sweep", { every: 60_000 }, { name: "sweep", data: {}, opts: scheduled })
   .catch((error) => console.error("[worker] não agendou a varredura", error));
-if (evolution) {
+if (evolution || uazapi) {
   maintenanceQueue
     .upsertJobScheduler(
       "connection-state",
