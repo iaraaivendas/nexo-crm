@@ -8,6 +8,7 @@ import { QrDialog } from "./qr-dialog.tsx";
 const CONN: Connection = {
   id: "c1",
   instanceName: "principal",
+  provider: "uazapi",
   phone: "+5551999990000",
   profileName: "Clínica",
   status: "disconnected",

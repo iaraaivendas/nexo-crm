@@ -74,6 +74,7 @@ export function toConnection(db: Db, org: DbOrg, c: Db["connections"][number]): 
   return {
     id: c.id,
     instanceName: c.instanceName,
+    provider: c.provider,
     phone: c.phone,
     profileName: c.profileName,
     status: c.status,

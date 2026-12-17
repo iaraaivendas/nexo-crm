@@ -4,6 +4,7 @@
  * Contratos: `src/mocks/CONTRATOS.md`.
  */
 import {
+  INSTANCE_NAME_PATTERN,
   type LimitKey,
   normalizePhone,
   PLAN_LIMITS,
@@ -12,6 +13,7 @@ import {
 } from "@nexo/shared";
 import type { AppointmentInput, AppointmentStatus, TimeRange } from "../features/agenda/types.ts";
 import type { MemberRole } from "../features/auth/types.ts";
+import type { ConnectionProvider } from "../features/connections/types.ts";
 import type { DealFields } from "../features/deals/types.ts";
 import type { StageInput } from "../features/pipelines/types.ts";
 import { computeDashboard } from "./dashboard.ts";
@@ -1561,9 +1563,25 @@ on(
   ({ db, params, body }) => {
     const org = findOrg(db, params.id);
     if (!org) return notFound();
+    // sem `provider` vale a Evolution; na Uazapi, `link` exige o token da instância
+    const provider: ConnectionProvider | null =
+      body.provider === undefined || body.provider === "evolution"
+        ? "evolution"
+        : body.provider === "uazapi"
+          ? "uazapi"
+          : null;
+    if (!provider) return invalid("provider", "Escolha como conectar");
+    if (body.mode !== "link" && body.mode !== "create")
+      return invalid("mode", "Escolha criar ou vincular");
     const instanceName = str(body.instanceName)?.trim() ?? "";
-    if (!/^[a-z0-9-]{3,40}$/.test(instanceName))
-      return invalid("instanceName", "Use letras minúsculas, números e hífens");
+    if (!INSTANCE_NAME_PATTERN.test(instanceName))
+      return invalid("instanceName", "Use de 2 a 64 letras, números, _ ou -");
+    // o token só é conferido aqui: o mock nunca o guarda nem o devolve
+    if (provider === "uazapi" && body.mode === "link" && !(str(body.token)?.trim() ?? ""))
+      return invalid("token", "Informe o token da instância");
+    // o nome é único entre todas as organizações e provedores
+    if (db.connections.some((c) => c.instanceName === instanceName))
+      return fail(409, { error: "instance_taken" });
     const count = db.connections.filter((c) => c.orgId === org.id).length;
     if (count + 1 > limitsOf(org).whatsappConnections)
       return planLimit("whatsappConnections", count + 1);
@@ -1571,6 +1589,7 @@ on(
       id: newId("c"),
       orgId: org.id,
       instanceName,
+      provider,
       phone: null,
       profileName: null,
       status: "disconnected" as const,

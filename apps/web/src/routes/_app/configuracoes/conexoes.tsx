@@ -4,6 +4,7 @@ import { Lock, QrCode, Smartphone } from "lucide-react";
 import { useState } from "react";
 import { CfgCard } from "../../../components/config/parts.tsx";
 import { QrDialog } from "../../../components/config/qr-dialog.tsx";
+import { ProviderChip } from "../../../components/connections/provider-chip.tsx";
 import { EmptyState, ErrorState } from "../../../components/states.tsx";
 import { Button } from "../../../components/ui/button.tsx";
 import { SkeletonLines } from "../../../components/ui/reveal.tsx";
@@ -83,6 +84,7 @@ function ConnectionRow({
         <span className="connrow-title">
           <strong className="ellipsis">{c.profileName ?? c.instanceName}</strong>
           <span className={cn("chip", s.chip)}>{s.text}</span>
+          <ProviderChip provider={c.provider} />
           {c.readOnly ? (
             <span className="chip chip-mute">
               <Lock aria-hidden="true" />

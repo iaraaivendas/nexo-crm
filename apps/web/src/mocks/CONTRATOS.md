@@ -103,7 +103,8 @@ Limite `users` = membros ativos + convites pendentes.
 
 ```ts
 type ConnectionStatus = "connected" | "disconnected" | "connecting";
-interface Connection { id: string; instanceName: string; phone: string | null; profileName: string | null; status: ConnectionStatus; lastEventAt: string | null; readOnly: boolean }
+type ConnectionProvider = "evolution" | "uazapi" | "meta";
+interface Connection { id: string; instanceName: string; provider: ConnectionProvider; phone: string | null; profileName: string | null; status: ConnectionStatus; lastEventAt: string | null; readOnly: boolean }
 interface ConnectionQr { status: ConnectionStatus; qrBase64: string | null /* data URL */ }
 ```
 
@@ -325,7 +326,7 @@ interface Agent { id: string; name: string; pipeline: { id: string; name: string
 | GET | `/api/superadmin/organizations/:id` | — | `OrgDetail` |
 | PATCH | `/api/superadmin/organizations/:id` | `{ plan?, limitOverrides? }` | `OrgDetail` |
 | POST | `/api/superadmin/organizations/:id/enter` | — | `200 { organizationId }` (define a organização ativa; grava `audit_log`) |
-| POST | `/api/superadmin/organizations/:id/connections` | `{ instanceName, mode: "link" \| "create" }` | `201 Connection` · `403 plan_limit whatsappConnections` |
+| POST | `/api/superadmin/organizations/:id/connections` | `{ instanceName, mode: "link" \| "create" }` (Evolution, sem `provider`) ou `{ provider: "uazapi", instanceName, mode: "create" }` ou `{ provider: "uazapi", instanceName, mode: "link", token }` | `201 Connection` (nunca traz o token) · `403 plan_limit whatsappConnections` · `409 instance_taken` · `422` (nome ou token inválido; `link` na Uazapi sem token) · `503 uazapi_not_configured` · `422 uazapi_invalid_instance` · `502 uazapi_webhook_failed` |
 | POST | `/api/superadmin/organizations/:id/agents` | `{ name, pipelineId, stageMap, fieldMap }` | `201 Agent` · `403 plan_limit agentApi` |
 | POST | `/api/superadmin/organizations/:id/agents/:agentId/keys` | — | `201 { id, prefix, plain }` (`plain` só aqui) |
 | DELETE | `/api/superadmin/organizations/:id/agents/:agentId/keys/:keyId` | — | `204` (revoga) |
@@ -340,7 +341,7 @@ interface OrgSummary {
 }
 interface OrgDetail extends OrgSummary { limits: PlanLimits; limitOverrides: Partial<PlanLimits>; connections: Connection[]; members: Member[]; agents: Agent[]; pipelines: { id: string; name: string; stages: { key: string; name: string }[] }[] /* só os ativos, etapas na ordem */ }
 interface Health {
-  events: { id: string; source: "evolution" | "agent_api"; organization: { id: string; name: string } | null; event: string; origin: string; receivedAt: string; processedAt: string | null; error: string | null }[];
+  events: { id: string; source: "evolution" | "agent_api" | "uazapi"; organization: { id: string; name: string } | null; event: string; origin: string; receivedAt: string; processedAt: string | null; error: string | null }[];
   connections: { organization: { id: string; name: string }; instanceName: string; status: ConnectionStatus; lastEventAt: string | null }[];
   googleLinks: { organization: { id: string; name: string }; userName: string; lastSyncAt: string | null; lastError: string | null }[];
   pendingEvents: { olderThanMinutes: number /* 5 */; count: number; oldestReceivedAt: string | null } /* sem processar nem erro há mais de 5 min: job perdido ou worker parado */;
@@ -432,5 +433,5 @@ Quando o PLANO não fecha com a SPEC, a SPEC venceu. O que a tela precisou e o P
 71. **`OrgDetail.pipelines`** (só os ativos, com as etapas na ordem) foi acrescentado ao contrato: o diálogo "Novo agente" precisa escolher o funil e montar o mapa `status_funil → etapa` com as etapas reais dessa organização, e o superadmin não tem `GET /api/org/pipelines` de outra organização.
 72. **Plano e limites** (página da organização): trocar o plano e "Ajustar limites desta organização" (acordeão com os quatro limites numéricos, vazio = segue o plano, e API de agentes/módulo de IA em "segue o plano · liberado · bloqueado") vão juntos em "Salvar plano" (`PATCH { plan, limitOverrides }`). As barras de uso mostram o efeito já com os ajustes. Rebaixar não apaga nada (texto da SPEC no cartão).
 73. **Agentes e chaves**: "Novo agente" pede nome (Ana por padrão), funil, mapa `status_funil → etapa` (começa com uma linha por etapa do funil, chave = chave da etapa) e mapa de campos (`procedimento`, `unidade`, `temperatura`, `pre_reserva` por padrão). Ao criar, a tela já gera a primeira chave e a mostra. A chave completa aparece uma vez só, num diálogo com "Copiar chave" e "Já guardei"; depois, só o prefixo. "Revogar" pede confirmação. Sem API de agentes no plano, "Novo agente" abre "Disponível no plano X" antes da API (decisão 59).
-74. **"Vincular número"**: nome da instância e o modo, "Instância que já existe" (`link`) ou "Criar instância nova" (`create`); passou do limite de números do plano → aviso do plano antes da API (e `403 plan_limit` tratado igual). A conexão nova aparece em Conexões de WhatsApp; quem lê o QR é o admin em Configurações › Conexões.
-75. **Saúde** (atualiza a cada 30 s): "Eventos com erro" (origem Evolution ou API de agentes, evento, organização, instância ou agente, erro e quando chegou), cada um com "Reprocessar"; reprocessado sem erro, sai da lista. Embaixo, as conexões de WhatsApp de todas as organizações (fora do ar primeiro) e as contas Google com o último erro de sincronização.
+74. **"Vincular número"**: o rádio "Como conectar" escolhe o provedor: "Uazapi (recomendado)" (padrão), "Evolution (servidor próprio)" e "API oficial da Meta" (desabilitada, "Em breve"). Na Uazapi, "Nome da conexão" e "Criar conexão"; "Já tenho a instância" mostra "Token da instância" (`type="password"`, `autoComplete="off"`) e troca o botão para "Vincular instância". Na Evolution, nome da instância e o modo, "Instância que já existe" (`link`) ou "Criar instância nova" (`create`), como antes. O token sai do campo ao enviar, ao trocar de provedor e ao fechar o diálogo, e nenhuma resposta o devolve. Passou do limite de números do plano → aviso do plano antes da API (e `403 plan_limit` tratado igual). A conexão nova aparece em Conexões de WhatsApp com o chip do provedor ("Uazapi", "Evolution" ou "API oficial", em `Connection.provider`); quem lê o QR é o admin em Configurações › Conexões, igual nos dois provedores.
+75. **Saúde** (atualiza a cada 30 s): "Eventos com erro" (origem Evolution, Uazapi ou API de agentes, evento, organização, instância ou agente, erro e quando chegou), cada um com "Reprocessar"; reprocessado sem erro, sai da lista. Embaixo, as conexões de WhatsApp de todas as organizações (fora do ar primeiro) e as contas Google com o último erro de sincronização.
