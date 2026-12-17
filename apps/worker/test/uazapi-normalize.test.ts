@@ -145,6 +145,27 @@ describe("normalizeUazapiMessage", () => {
     expect(normalizeUazapiMessage(withMessage("texto", { edited: "3EB0TEXTO0000" }))).toBeNull();
   });
 
+  it.each([
+    "ProtocolMessage",
+    "EncReactionMessage",
+    "KeepInChatMessage",
+    "EditedMessage",
+    "SenderKeyDistributionMessage",
+    "MessageContextInfo",
+  ])("%s não é mensagem para a caixa", (messageType) => {
+    expect(normalizeUazapiMessage(withMessage("texto", { messageType }))).toBeNull();
+  });
+
+  it("timestamp em segundos vale o mesmo que em milissegundos", () => {
+    const emMs = normalizeUazapiMessage(withMessage("texto", { messageTimestamp: 1765800000000 }));
+    const emSegundos = normalizeUazapiMessage(withMessage("texto", { messageTimestamp: 1765800000 }));
+    const emSegundosTexto = normalizeUazapiMessage(
+      withMessage("texto", { messageTimestamp: "1765800000" }),
+    );
+    expect(emSegundos?.sentAt.toISOString()).toBe(emMs?.sentAt.toISOString());
+    expect(emSegundosTexto?.sentAt.toISOString()).toBe(emMs?.sentAt.toISOString());
+  });
+
   it("sem messageid ou chatid devolve null", () => {
     expect(normalizeUazapiMessage(withMessage("texto", { messageid: "" }))).toBeNull();
     expect(normalizeUazapiMessage(withMessage("texto", { chatid: undefined }))).toBeNull();

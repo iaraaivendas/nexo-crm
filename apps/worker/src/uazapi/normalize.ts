@@ -10,8 +10,21 @@ const str = (v: unknown): string | undefined => (typeof v === "string" && v ? v 
 
 const IGNORED_CHAT = /@(newsletter|broadcast)$/i;
 
-/** Avisos que não são mensagem para a caixa: reações, fixação e voto de enquete. */
-const NOT_A_MESSAGE = new Set(["ReactionMessage", "PinInChatMessage", "PollUpdateMessage"]);
+/**
+ * Avisos que não são mensagem para a caixa: reações, fixação, voto de enquete, protocolo
+ * (apagar/editar), chave de grupo, contexto, "manter no chat" e edição. Mesma lista da Evolution.
+ */
+const NOT_A_MESSAGE = new Set([
+  "ReactionMessage",
+  "EncReactionMessage",
+  "PinInChatMessage",
+  "PollUpdateMessage",
+  "ProtocolMessage",
+  "SenderKeyDistributionMessage",
+  "MessageContextInfo",
+  "KeepInChatMessage",
+  "EditedMessage",
+]);
 
 interface Spec {
   type: MessageType;
@@ -43,9 +56,11 @@ function messageText(message: Obj, content: unknown, spec: Spec | undefined): st
   return str(message.text) ?? str(fromContent) ?? null;
 }
 
+/** A Uazapi manda milissegundos; abaixo de 1e12 (antes de 2001 em ms) o valor só pode ser segundos. */
 function toDate(ts: unknown): Date {
-  const ms = typeof ts === "number" ? ts : typeof ts === "string" ? Number(ts) : Number.NaN;
-  return Number.isFinite(ms) && ms > 0 ? new Date(ms) : new Date();
+  const n = typeof ts === "number" ? ts : typeof ts === "string" ? Number(ts) : Number.NaN;
+  if (!Number.isFinite(n) || n <= 0) return new Date();
+  return new Date(n < 1e12 ? n * 1000 : n);
 }
 
 /**
