@@ -1,5 +1,5 @@
 import type { MessageType } from "@nexo/db";
-import type { NormalizedMessage } from "../messages/normalized.ts";
+import { jidToPhone, type NormalizedMessage } from "../messages/normalized.ts";
 
 export type UazapiPayload = Record<string, unknown> & { EventType?: string };
 
@@ -82,11 +82,10 @@ export function normalizeUazapiMessage(p: UazapiPayload): NormalizedMessage | nu
     };
   }
 
-  const isUserJid = /@s\.whatsapp\.net$/i.test(chatid);
   return {
     waMessageId,
     remoteJid: chatid,
-    phone: isUserJid ? (chatid.split("@")[0] ?? null) : null,
+    phone: jidToPhone(chatid),
     fromMe,
     pushName: fromMe ? null : (str(message.senderName) ?? null),
     type,

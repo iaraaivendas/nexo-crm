@@ -21,7 +21,7 @@ describe("normalizeUazapiMessage", () => {
     expect(m).toMatchObject({
       waMessageId: "3EB0TEXTO0001",
       remoteJid: "5511888888888@s.whatsapp.net",
-      phone: "5511888888888",
+      phone: "+5511888888888",
       fromMe: false,
       pushName: "Cliente Teste",
       type: "text",

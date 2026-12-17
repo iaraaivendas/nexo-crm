@@ -1,6 +1,6 @@
 import type { MessageType } from "@nexo/db";
 import { normalizePhone } from "@nexo/shared";
-import type { NormalizedMessage } from "../messages/normalized.ts";
+import { jidToPhone, type NormalizedMessage } from "../messages/normalized.ts";
 import type { EvolutionPayload } from "./types.ts";
 
 export type { NormalizedMessage };
@@ -48,13 +48,6 @@ function unwrap(message: Obj): Obj {
     current = wrapper;
   }
   return current;
-}
-
-/** "5551...:12@s.whatsapp.net" → "+5551..." (o JID já é internacional). */
-function jidToPhone(jid: string | undefined): string | null {
-  if (!jid || !/@s\.whatsapp\.net$/i.test(jid)) return null;
-  const digits = jid.split("@")[0]?.split(":")[0] ?? "";
-  return normalizePhone(`+${digits}`);
 }
 
 function toDate(ts: unknown, fallback: unknown): Date {
