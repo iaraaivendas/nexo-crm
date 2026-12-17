@@ -33,6 +33,7 @@ import { superadminHealthRoutes } from "./routes/superadmin/health.ts";
 import { superadminOrganizationRoutes } from "./routes/superadmin/organizations.ts";
 import { agentLeadRoutes } from "./routes/v1/agent-leads.ts";
 import { evolutionWebhookRoutes } from "./routes/webhooks/evolution.ts";
+import { uazapiWebhookRoutes } from "./routes/webhooks/uazapi.ts";
 
 // Mensagens de validação (422) em português: a tela mostra a primeira.
 z.config(z.locales.pt());
@@ -128,6 +129,7 @@ export async function buildApp(
   await app.register(superadminConnectionRoutes);
   await app.register(connectionRoutes);
   await app.register(evolutionWebhookRoutes);
+  await app.register(uazapiWebhookRoutes);
   await app.register(superadminHealthRoutes);
   await app.register(realtimeRoutes);
   await app.register(mediaRoutes);

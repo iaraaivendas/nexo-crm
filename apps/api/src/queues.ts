@@ -4,6 +4,7 @@ import { Redis } from "ioredis";
 
 export interface Queues {
   evolutionEvents: Queue<EventJob>;
+  uazapiEvents: Queue<EventJob>;
   agentEvents: Queue<EventJob>;
   mediaDownload: Queue<EventJob>;
   googleSync: Queue<GoogleSyncJob>;
@@ -26,6 +27,7 @@ export function createQueues(redisUrl: string, prefix = "nexo"): Queues {
     });
   const queues = {
     evolutionEvents: make<EventJob>(QUEUE_NAMES.evolutionEvents),
+    uazapiEvents: make<EventJob>(QUEUE_NAMES.uazapiEvents),
     agentEvents: make<EventJob>(QUEUE_NAMES.agentEvents),
     mediaDownload: make<EventJob>(QUEUE_NAMES.mediaDownload),
     googleSync: make<GoogleSyncJob>(QUEUE_NAMES.googleSync),
