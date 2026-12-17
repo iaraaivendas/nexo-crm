@@ -388,6 +388,9 @@ importers:
       '@nexo/storage':
         specifier: workspace:*
         version: link:../../packages/storage
+      '@nexo/uazapi':
+        specifier: workspace:*
+        version: link:../../packages/uazapi
       bullmq:
         specifier: ^6.7.12
         version: 6.7.12(ioredis@6.1.1)(pg@8.23.1)

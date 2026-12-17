@@ -15,6 +15,7 @@ import {
   QUEUE_NAMES,
 } from "@nexo/shared";
 import { createStorage, storageConfigFromEnv } from "@nexo/storage";
+import { createUazapiClient } from "@nexo/uazapi";
 import { Queue, Worker } from "bullmq";
 import { Redis } from "ioredis";
 import { applyAgentLeadEvent } from "./agent/apply-lead-event.ts";
@@ -52,6 +53,8 @@ const evolution =
         apiKey: env.EVOLUTION_GLOBAL_APIKEY,
       })
     : null;
+// Só baixa mídia: usa o token de cada instância, então não precisa do token de administrador.
+const uazapi = env.UAZAPI_BASE_URL ? createUazapiClient({ baseUrl: env.UAZAPI_BASE_URL }) : null;
 
 const cipher = createCipher(encryptionKey);
 const google =
@@ -103,12 +106,11 @@ const agentWorker = new Worker<EventJob>(
   { connection, prefix: "nexo", concurrency: 1 },
 );
 
+// Roda sempre que há armazenamento. A Evolution e a Uazapi são opcionais: a mídia de uma conexão
+// cujo provedor não está configurado lança e o BullMQ tenta de novo.
 const mediaWorker = new Worker<MediaJob>(
   QUEUE_NAMES.mediaDownload,
-  async (job) => {
-    if (!evolution) throw new Error("EVOLUTION_BASE_URL/EVOLUTION_GLOBAL_APIKEY não definidas");
-    await downloadMedia({ db, evolution, storage, publish }, job.data);
-  },
+  (job) => downloadMedia({ db, evolution, uazapi, cipher, storage, publish }, job.data),
   { connection, prefix: "nexo", concurrency: 3 },
 );
 
@@ -225,7 +227,7 @@ googlePollWorker.on("failed", (_job, error) => {
 });
 
 console.log(
-  `Nexo worker iniciado (armazenamento: ${storage.driver}; Google: ${google ? "ligado" : "desligado"})`,
+  `Nexo worker iniciado (armazenamento: ${storage.driver}; Google: ${google ? "ligado" : "desligado"}; Uazapi: ${uazapi ? "ligada" : "desligada"})`,
 );
 
 async function shutdown() {
