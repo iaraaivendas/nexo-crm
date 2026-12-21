@@ -85,7 +85,10 @@ export function validateDocuments(contents, pathExists) {
       const start = lines.indexOf(`## ${section}`);
       const after = lines.slice(start + 1);
       const next = after.findIndex((line) => /^#{1,2} /u.test(line));
-      const body = after.slice(0, next < 0 ? undefined : next).join("\n").trim();
+      const body = after
+        .slice(0, next < 0 ? undefined : next)
+        .join("\n")
+        .trim();
       if (start < 0 || !body) {
         errors.push(`Seção ausente ou vazia: ${name} / ${section}`);
       }
