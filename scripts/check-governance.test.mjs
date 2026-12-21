@@ -1,16 +1,15 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { documents, validateDocuments } from "./check-governance.mjs";
 
 function fixture() {
-  const contents = Object.fromEntries(
-    documents.map((name, index) => [name, `<!-- id: NEXO-DOC-${index + 1} -->\n# ${name}`]),
+  return Object.fromEntries(
+    documents.map((name) => [name, readFileSync(new URL("../" + name, import.meta.url), "utf8")]),
   );
-  contents["INDEX.md"] += documents.map((name) => `\n[${name}](${name})`).join("");
-  return contents;
 }
 
-test("aceita documentos com IDs únicos e links válidos", () => {
+test("aceita os documentos com IDs, ativos e referências válidos", () => {
   assert.deepEqual(validateDocuments(fixture(), () => true), []);
 });
 
@@ -30,4 +29,33 @@ test("detecta links quebrados e referências ausentes no índice", () => {
   const errors = validateDocuments(contents, (target) => target !== "inexistente.md");
   assert.ok(errors.some((error) => error.includes("Link ausente")));
   assert.ok(errors.some((error) => error.includes("Índice sem referência")));
+});
+
+test("bloqueia troca arbitrária do ID canônico", () => {
+  const contents = fixture();
+  contents["MISSION_LOCK.md"] = contents["MISSION_LOCK.md"].replace(
+    "NEXO-MIS-001",
+    "NEXO-OTHER-999",
+  );
+  assert.ok(validateDocuments(contents, () => true).some((e) => e.includes("ID canônico")));
+});
+
+test("bloqueia duplicação de ID de ativo", () => {
+  const contents = fixture();
+  contents["ASSETS_LOCK.md"] = contents["ASSETS_LOCK.md"].replace("NEXO-AST-003", "NEXO-AST-002");
+  assert.ok(validateDocuments(contents, () => true).some((e) => e.includes("ID duplicado")));
+});
+
+test("links escondidos em bloco de código não satisfazem o índice", () => {
+  const contents = fixture();
+  contents["INDEX.md"] = "<!-- id: NEXO-IDX-001 -->\n```md\n" + contents["INDEX.md"] + "\n```";
+  assert.ok(
+    validateDocuments(contents, () => true).some((e) => e.includes("Índice sem referência")),
+  );
+});
+
+test("bloqueia Mission Lock sem texto de missão", () => {
+  const contents = fixture();
+  contents["MISSION_LOCK.md"] = "<!-- id: NEXO-MIS-001 -->\n# Mission Lock";
+  assert.ok(validateDocuments(contents, () => true).some((e) => e.includes("Seção ausente")));
 });
