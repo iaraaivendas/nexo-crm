@@ -36,6 +36,9 @@ export function useUpdateDeal() {
   return useMutation({
     mutationFn: ({ id, ...patch }: DealPatch & { id: string }) =>
       apiFetch<Deal>(`/api/org/deals/${id}`, { method: "PATCH", json: patch }),
+    // Uma gravação por vez, na ordem dos cliques: em paralelo, a mais antiga podia chegar por
+    // último e desfazer a mais nova.
+    scope: { id: "deal-update" },
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["deals"] });
       void qc.invalidateQueries({ queryKey: ["conversation"] });
