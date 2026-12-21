@@ -13,6 +13,8 @@ Leia [GOVERNANCE_LOCK.md](GOVERNANCE_LOCK.md), [MISSION_LOCK.md](MISSION_LOCK.md
 
 ## Continuidade obrigatória
 
+Siga [HANDOFF.md](HANDOFF.md). Ao chegar ao limite de sessão, registre o último checkpoint autorizado na PR; ao retomar, compare o HEAD e preserve mudanças locais de terceiros.
+
 - Leia primeiro o registro do pedido e a PR, incluindo decisões e testes anteriores. Preserve a missão, os IDs, a última versão funcional e o trabalho de terceiros.
 - Atualize o manifesto de escopo quando autorizado. O verificador compara o diff real com a lista exata de arquivos. Não acrescente caminhos para justificar alteração não solicitada.
 - Execute os gates do [Governance Lock](GOVERNANCE_LOCK.md) e forneça evidência do SHA. Denuncie discrepância entre previsão, teste, merge e produção.
