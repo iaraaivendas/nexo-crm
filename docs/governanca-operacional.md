@@ -5,15 +5,25 @@ O workflow [governance.yml](../.github/workflows/governance.yml) executa verific
 
 ## Ativação pelo Matheus
 
-Checklist a confirmar na interface do GitHub, conforme o plano disponível e visibilidade do repositório:
+Checklist a confirmar na interface do GitHub. Com o repositório público, a proteção da `main` e as revisões obrigatórias estão disponíveis no plano gratuito; em repositório privado de conta pessoal, dependem de plano pago. Até serem ligadas e testadas, os checks avisam, mas não impedem o merge:
 
 1. Em Settings → Rules → Rulesets (ou Branches), proteger `main`. Exigir PR, bloquear push direto, force-push e exclusão. Evitar permissões de bypass nas identidades das IAs.
-2. Após a primeira execução real dos workflows, selecionar os checks exibidos pelo GitHub correspondentes aos jobs `governance`, `checks` e `e2e` como verificações obrigatórias. Exigir base atualizada antes de integrar. Uma eventual fila de merge exige, em mudança futura revisada, configurar os workflows para o evento `merge_group`. Um check ausente, ignorado, pendente ou sem evidência do SHA pertinente não é aprovação. Selecionar a origem confiável do check quando disponível.
+2. Após a primeira execução real dos workflows, selecionar os checks exibidos pelo GitHub correspondentes aos jobs `governance`, `aprovacao`, `checks` e `e2e` como verificações obrigatórias. Exigir base atualizada antes de integrar. Uma eventual fila de merge exige, em mudança futura revisada, configurar os workflows para o evento `merge_group`. Um check ausente, ignorado, pendente ou sem evidência do SHA pertinente não é aprovação. Selecionar a origem confiável do check quando disponível.
 3. Exigir revisão por pessoa independente do autor, resolução das conversas e invalidar aprovações antigas após novas alterações. Agentes não aprovam a própria entrega.
 4. Revisar com atenção especial mudanças em `.github/workflows/`, scripts de validação, locks, configuração de permissões e instruções de agentes. Configurar CODEOWNERS com usuários reais e revisão exigida quando houver equipe ou responsável confirmado. Não atribuir propriedade a um login inventado. Uma PR que altera o seu próprio verificador pode fabricar um PASS; no bootstrap é indispensável revisar o diff dos controles manualmente. Depois, exigir a revisão de proprietários desses controles e, quando o plano permitir, usar um workflow obrigatório mantido em referência protegida fora do alcance do autor. Nenhum autor de PR deve poder editar a regra externa que exige esse resultado.
 5. Em Settings → Actions → General, configurar o token padrão com leitura, limitar ações de terceiros e rejeitar permissão de aprovação de PR por GitHub Actions. As exceções específicas necessárias para o workflow de deploy devem ter escopo mínimo.
 6. Conferir os secrets de implantação, seus titulares e onde são armazenados. Agentes recebem credenciais de desenvolvimento restritas. Chaves SSH de produção, credenciais de banco e tokens de integração reais ficam fora do alcance de agentes e workflows de PR.
 7. Confirmar o ambiente `production` e restrições de branches e tags. Para uma primeira proteção simples, permitir apenas `main`; impedir tags de produção até implementar e revisar a checagem de sua origem, autorização e CI aprovado. Ativar revisor obrigatório independente e proibir bypass se disponíveis no plano. Se exigência de revisão ou isolamento do ambiente não existir no plano, manter o acesso à produção com o Matheus e estabelecer controle externo efetivo antes de declarar este gate aprovado.
+
+### Como aprovar o escopo de uma PR
+
+1. Abra a PR, entre em **Files changed**, confira o manifesto em `governance/requests/` e os arquivos protegidos listados pelo check `aprovacao`.
+2. Clique em **Review changes**, marque **Approve** e confirme em **Submit review**.
+3. Em **Checks**, abra `aprovacao` e clique em **Re-run failed jobs**. O check lê a aprovação e fica verde.
+
+Commits seguintes dentro do escopo não derrubam a aprovação. Mudança no manifesto, em um lock, em um verificador ou em `.github/` derruba, e o check lista o que mudou. As contas que aprovam estão em `approvers`, em `scripts/check-request.mjs`; hoje, somente a do Matheus. O GitHub não permite que o autor aprove a própria PR, portanto uma PR aberta pela conta do Matheus precisa de outra conta autorizada por ele. Uma IA que use a conta do Matheus é indistinguível dele para o GitHub: use uma conta separada para as IAs.
+
+O escopo é julgado pela versão de `check-request.mjs` que já está na `main`, e não pela versão da PR. Na primeira PR, que cria o verificador, essa versão ainda não existe e vale a da própria PR, com revisão manual. A rotina `governance.yml` continua vindo da PR: só os checks obrigatórios do GitHub e a revisão impedem que ela seja esvaziada.
 
 Uma aprovação registrada por comentário na PR não ativa nenhuma dessas configurações. Regras de branches, ambientes e revisores de implantação têm disponibilidade e limitações por plano e visibilidade. Confira o que está de fato ativo e, onde não existir suporte, não declare proteção automática. A edição de texto da PR pode disparar nova validação documental, mas o escopo aprovado deve estar versionado e revisado no commit. Não confie em texto de comentário que o autor pode editar. Não se deve usar secrets de produção em testes de PR, nem `pull_request_target` para executar código do PR.
 
@@ -29,6 +39,8 @@ Para endurecer o deploy em uma PR própria, a menor opção é permitir execuç�
 | --- | --- |
 | PR válida | Check `governance` executa e passa junto aos checks existentes |
 | PR com documento obrigatório ausente ou inválido, ou arquivo fora do contrato aprovado | Check falha e o GitHub impede merge |
+| PR sem recibo de Handoff completo e atual | Check `governance` falha |
+| PR sem aprovação do escopo, ou com escopo, regra ou verificador alterado depois dela | Check `aprovacao` falha e lista os arquivos |
 | PR com alteração posterior à aprovação | Aprovação fica inválida e nova avaliação é exigida |
 | Push direto por identidade de agente | GitHub recusa |
 | Deploy de ref não autorizada | Bloqueio em ambiente isolado ou teste de política sem acesso a produção |

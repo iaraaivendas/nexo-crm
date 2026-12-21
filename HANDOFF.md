@@ -1,7 +1,7 @@
 <!-- id: NEXO-HOF-001 -->
 # Handoff entre IAs
 
-O Handoff preserva a continuidade quando uma IA encerra a sessão, perde contexto, atinge limite de tokens ou troca de executor. Este documento define o procedimento permanente. O estado atual de cada pedido fica na PR correspondente, com evidências vinculadas ao commit. Consulte [Governance Lock](GOVERNANCE_LOCK.md), [Mission Lock](MISSION_LOCK.md), [Assets Lock](ASSETS_LOCK.md), [Provenance Lock](PROVENANCE_LOCK.md), [AGENTS.md](AGENTS.md) e [INDEX.md](INDEX.md).
+O Handoff é obrigatório em toda PR e em toda troca de executor. Ele preserva a continuidade quando uma IA encerra a sessão, perde contexto, atinge limite de tokens ou troca de executor. Este documento define o procedimento permanente. O estado atual de cada pedido fica na PR correspondente, com evidências vinculadas ao commit. Consulte [Governance Lock](GOVERNANCE_LOCK.md), [Mission Lock](MISSION_LOCK.md), [Assets Lock](ASSETS_LOCK.md), [Provenance Lock](PROVENANCE_LOCK.md), [AGENTS.md](AGENTS.md) e [INDEX.md](INDEX.md).
 
 ## Antes de interromper
 
@@ -9,7 +9,7 @@ Registre um checkpoint curto na PR após cada etapa verificável e antes de troc
 
 ## Recibo de continuidade
 
-Mantenha um registro atual na descrição ou comentário autorizado da PR. Use ID do tipo `NEXO-HOF-PR-<número>-<sequência>` (exemplo `NEXO-HOF-PR-2-001`). Preserve recibos anteriores e identifique os substituídos.
+Mantenha o recibo atual na descrição da PR, em um título com ID do tipo `NEXO-HOF-PR-<número>-<sequência>` (exemplo `NEXO-HOF-PR-2-001`), seguido da tabela abaixo com todos os campos preenchidos. O recibo de maior sequência precisa citar por inteiro o SHA do commit atual: a cada publicação, atualize a descrição. Preserve recibos anteriores e identifique os substituídos. O check `governance` recusa a PR sem recibo, com campo vazio ou com recibo desatualizado.
 
 | Campo | Conteúdo mínimo |
 | --- | --- |

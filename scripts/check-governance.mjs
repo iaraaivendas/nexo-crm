@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { existsSync, lstatSync, readFileSync } from "node:fs";
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -14,6 +15,23 @@ export const documentIds = {
   "docs/governanca-operacional.md": "NEXO-OPS-001",
 };
 export const documents = Object.keys(documentIds);
+
+// Também têm links conferidos, embora não carreguem ID canônico.
+const linkedOnly = ["README.md", "CLAUDE.md"];
+
+// Conteúdo aprovado de cada política. Mudança legítima atualiza o texto e este registro juntos;
+// este arquivo é protegido, então a troca passa pela aprovação exigida em check-request.mjs.
+export const policyDigests = {
+  "MISSION_LOCK.md": "524e08230511db93aed32753263e5e46c894f911958c1e06c4c64249fdab270d",
+  "GOVERNANCE_LOCK.md": "0466258d8f8dae1a64877bab34a92aa4ae862705c64885dd2e5a0d3636314619",
+  "HANDOFF.md": "7445bc8d50e659b51c057b5e1722071ae1738a99863687835f646a069a12173b",
+  "AGENTS.md": "63d98721689539a5074fd96659fbe19dae4cf1a997e80a81f7f5b12eec97d05b",
+  "CLAUDE.md": "d4c14e51906ca94ce4e08dad053b51094e63d2ec6f2eae77ebf9325db4201842",
+  "docs/governanca-operacional.md":
+    "6792f8163d5d97e8bdf5e0cb87c17eb149572bea4d0d442ba234f7ded34a3fb6",
+};
+
+const mandatoryHandoff = "O Handoff é obrigatório";
 
 const sections = {
   "MISSION_LOCK.md": ["Missão", "Escopo de referência", "Limites", "Registro por pedido"],
@@ -66,7 +84,19 @@ function visibleMarkdown(content) {
     .replace(/<!--[\s\S]*?-->/gu, "");
 }
 
-export function validateDocuments(contents, pathExists) {
+/** SHA-256 do texto, sem depender do fim de linha do computador. */
+export function digest(content) {
+  return createHash("sha256").update(content.replace(/\r\n/gu, "\n")).digest("hex");
+}
+
+function linkTargets(prose) {
+  return [
+    ...prose.matchAll(/\]\(\s*<?([^\s)>]+)>?(?:\s+[^)]*)?\)/gu),
+    ...prose.matchAll(/^ {0,3}\[[^\]]+\]:\s*<?([^\s>]+)/gmu),
+  ].map((match) => match[1].split("#")[0]);
+}
+
+export function validateDocuments(contents, pathExists, digests = policyDigests) {
   const errors = [];
   const ids = new Set();
   const visible = {};
@@ -95,10 +125,22 @@ export function validateDocuments(contents, pathExists) {
         errors.push(`Seção ausente ou vazia: ${name} / ${section}`);
       }
     }
-    for (const match of prose.matchAll(/\]\(([^\s)]+)\)/gu)) {
-      const target = match[1].split("#")[0];
+  }
+  for (const name of [...documents, ...linkedOnly]) {
+    for (const target of linkTargets(visible[name] ?? visibleMarkdown(contents[name] ?? ""))) {
       if (!target || /^[a-z][a-z\d+.-]*:/iu.test(target)) continue;
       if (!pathExists(target, name)) errors.push(`Link ausente em ${name}: ${target}`);
+    }
+  }
+  for (const [name, expected] of Object.entries(digests)) {
+    const actual = digest(contents[name] ?? "");
+    if (actual !== expected) {
+      errors.push(`Política alterada sem registro: ${name} (sha256 atual: ${actual})`);
+    }
+  }
+  for (const name of ["GOVERNANCE_LOCK.md", "HANDOFF.md", "AGENTS.md"]) {
+    if (!(visible[name] ?? "").includes(mandatoryHandoff)) {
+      errors.push(`Handoff precisa ser obrigatório: ${name}`);
     }
   }
   const assets = new Map();
@@ -126,7 +168,7 @@ export function validateDocuments(contents, pathExists) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const contents = Object.fromEntries(
-    [...documents, "README.md"]
+    [...documents, ...linkedOnly]
       .filter((name) => existsSync(resolve(root, name)) && lstatSync(resolve(root, name)).isFile())
       .map((name) => [name, readFileSync(resolve(root, name), "utf8")]),
   );

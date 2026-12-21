@@ -6,7 +6,7 @@ CRM SaaS multiempresa da I.Ara para conversas de WhatsApp, contatos, funis, agen
 
 | Documento | Uso |
 | --- | --- |
-| [HANDOFF.md](HANDOFF.md) | Retomada por outra IA quando uma sessão termina |
+| [HANDOFF.md](HANDOFF.md) | Handoff obrigatório: recibo de cada PR e retomada por outra IA |
 | [INDEX.md](INDEX.md) | Mapa de componentes, documentos e estado conhecido |
 | [MISSION_LOCK.md](MISSION_LOCK.md) | Objetivo, escopo e critérios da missão |
 | [ASSETS_LOCK.md](ASSETS_LOCK.md) | Inventário dos ativos e suas fontes |
