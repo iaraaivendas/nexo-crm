@@ -10,6 +10,7 @@ export const documentIds = {
   "PROVENANCE_LOCK.md": "NEXO-PRV-001",
   "GOVERNANCE_LOCK.md": "NEXO-GOV-001",
   "INDEX.md": "NEXO-IDX-001",
+  "HANDOFF.md": "NEXO-HOF-001",
   "docs/governanca-operacional.md": "NEXO-OPS-001",
 };
 export const documents = Object.keys(documentIds);
@@ -19,6 +20,7 @@ const sections = {
   "GOVERNANCE_LOCK.md": ["Pedido = PR", "Limites de autoridade", "Gates", "Handoff"],
   "PROVENANCE_LOCK.md": ["Base documentada", "Evidência por entrega"],
   "INDEX.md": ["Componentes presentes na base", "Documentos", "Execução e entregas"],
+  "HANDOFF.md": ["Antes de interromper", "Recibo de continuidade", "Retomar o trabalho", "Aceite"],
   "docs/governanca-operacional.md": [
     "Ativação pelo Matheus",
     "Deploy atual e limites",
@@ -111,6 +113,10 @@ export function validateDocuments(contents, pathExists) {
   for (const [id, target] of Object.entries(requiredAssets)) {
     if (assets.get(id) !== target) errors.push(`Ativo canônico alterado ou ausente: ${id}`);
   }
+  for (const name of ["README.md", "AGENTS.md"]) {
+    const prose = visibleMarkdown(contents[name] ?? "");
+    if (!prose.includes("](HANDOFF.md)")) errors.push(`Handoff sem referência: ${name}`);
+  }
   const index = visible["INDEX.md"] ?? "";
   for (const name of documents.filter((name) => name !== "INDEX.md")) {
     if (!index.includes(`](${name})`)) errors.push(`Índice sem referência: ${name}`);
@@ -120,7 +126,7 @@ export function validateDocuments(contents, pathExists) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const contents = Object.fromEntries(
-    documents
+    [...documents, "README.md"]
       .filter((name) => existsSync(resolve(root, name)) && lstatSync(resolve(root, name)).isFile())
       .map((name) => [name, readFileSync(resolve(root, name), "utf8")]),
   );
