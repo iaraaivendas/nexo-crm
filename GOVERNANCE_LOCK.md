@@ -33,4 +33,6 @@ Os gates G0–G2 possuem verificadores em [governance.yml](.github/workflows/gov
 
 ## Handoff
 
+O [HANDOFF.md](HANDOFF.md) é o procedimento permanente. A PR registra o último checkpoint e o histórico de continuidade. O estado não deve ser duplicado em outra fila.
+
 Na descrição da PR, mantenha pedido e origem, missão, base e SHA atual, objetivo e exclusões, arquivos e critérios, evidências de testes, riscos, reversão, resultado da revisão e próximo passo. Ao trocar de IA, leia a PR e o diff antes de executar. Reaproveite evidências válidas do mesmo SHA e só repita quando o código, ambiente ou requisito mudar. Não crie tarefas nem responsáveis fictícios. Não confunda revisão técnica com autorização do Matheus.
