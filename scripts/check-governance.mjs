@@ -30,7 +30,7 @@ export const policyDigests = {
   "MISSION_LOCK.md": "864b32d421f93b5a64717fa76e862b270e166767bce9e5f6a166c1b4e2e82f90",
   "PROVENANCE_LOCK.md": "56b71d8010044b9eed9f199607eba6bf1a8db6fe864e657be06867d8e4d8092f",
   "docs/governanca-operacional.md":
-    "6c882ffb967e8b585844d36451791a316d8cfac768d3b9009c228bf20e7ded23",
+    "50b20b73769ae134d7dafc2d59d6c633a27d44ee172a693a1044ae57912026e9",
 };
 
 const mandatoryHandoff = "O Handoff é obrigatório";

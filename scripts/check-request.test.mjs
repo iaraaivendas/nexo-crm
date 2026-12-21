@@ -208,6 +208,33 @@ test("bloqueia aprovação do autor, de terceiro, retirada ou de commit fora da 
   assert.equal(checkApproval({ ...ctx, reviews }).approver, matheus);
 });
 
+test("cada PR tem uma só conta aprovadora, e nunca é a do autor", (t) => {
+  const mentor = "Suamarcanotopo";
+  const base = fixture(t);
+  const vote = (login, state = "APPROVED") =>
+    approve(base, base.headSha, { user: { login }, state });
+  for (const [author, approver, denied] of [
+    [matheus, mentor, matheus],
+    [mentor, matheus, mentor],
+    ["agente", matheus, mentor],
+  ]) {
+    const ctx = { ...base, author };
+    const waiting = new RegExp(`aguardando aprovação de: ${approver}\\.`, "u");
+    const blocked = (value) => assert.throws(() => checkApproval(value), waiting);
+    assert.deepEqual(checkApproval({ ...ctx, reviews: [vote(approver)] }), { approver, paths: 1 });
+    blocked({ ...ctx, reviews: [] });
+    blocked({ ...ctx, reviews: [vote(denied)] });
+    // o voto da outra conta não encobre recusa nem retirada, em qualquer ordem
+    for (const state of ["CHANGES_REQUESTED", "DISMISSED"]) {
+      blocked({ ...ctx, reviews: [vote(approver), vote(approver, state), vote(denied)] });
+      blocked({ ...ctx, reviews: [vote(denied), vote(approver), vote(approver, state)] });
+    }
+    const later = next(ctx, (cwd) => writeFileSync(join(cwd, "MISSION_LOCK.md"), author));
+    blocked({ ...later, reviews: [vote(approver)] });
+    ctx.git("reset", "-q", "--hard", base.headSha);
+  }
+});
+
 const receipt = `## Checkpoint NEXO-HOF-PR-7-001
 | Campo | Estado |
 | --- | --- |
