@@ -15,3 +15,7 @@
 Registre na PR um ID `NEXO-EVD-<número>`, o ID do pedido, o SHA exato testado, ambiente, comando, resultado e link do log. Identifique a origem de cada decisão e seu estado de aprovação. Diferencie proposta, implementação, teste e implantação.
 
 Datas de planos e auditorias descrevem o momento em que foram escritos. Revalide o código e os resultados atuais antes de declarar uma correção concluída. Não inclua segredos, dados de pacientes ou credenciais nos registros.
+
+## Recibos e reutilização
+
+O log autenticado do CI prevalece sobre relato textual. Registre o SHA da execução, ambiente, URL do run, comandos, resultado e restrições. Um hash identifica bytes e não prova autoria, sucesso ou aprovação. Um build não prova implantação; saúde HTTP não prova versão. A publicação deve vincular commit, imagem/artefato, versão em execução e saúde. Em nova revisão ou novo SHA, invalide evidências afetadas. Nunca escreva PASS para execução indisponível.
