@@ -1,5 +1,7 @@
+Título conforme o caso: `[Matheus decidir] Correção:`, `Melhoria:` ou `Nova oportunidade:`; `[Matheus responder]`; `[Atenção] Erro confirmado:`; `[Bloqueado]`; `[Pronto para revisão]`.
+
 ## Pedido e escopo
-ID NEXO-REQ, missão, manifesto, base/SHA candidato, executor e revisor. O que muda e fica intacto?
+ID NEXO-REQ, missão, manifesto, fatia, base/SHA candidato, executor e revisor. O que muda e o que foi preservado?
 
 ## Valor e risco
 Problema que resolve, quem se beneficia, ponto da jornada comercial e como medir o resultado (D03, D19). Benefício esperado e possível prejuízo (D12). O que já existia e foi aproveitado (D05).
@@ -10,7 +12,7 @@ Quem decide? Se houver escolha material: pergunta, opções, recomendação, ris
 ## Fiação e evidência
 - Ação → API → organização/ID → banco → worker/conector → retorno/erro. Até onde foi comprovado?
 - Layout/fluxo: antes/proposta/depois, cenário fictício, SHA e Índex afetado ou SEM ALTERAÇÃO com referência.
-- PASS / FAIL / NOT_RUN / N/A; teste da mudança, regressão, caso negativo e evidência por SHA.
+- PASS / FAIL / NOT_RUN / N/A; teste da mudança, regressão, caso negativo e evidência por SHA. O que não foi testado?
 - Ponto de retorno e próxima ação.
 
 ## Handoff NEXO-HOF-PR-<número>-001

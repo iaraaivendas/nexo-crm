@@ -24,13 +24,13 @@ const linkedOnly = ["README.md", "CLAUDE.md"];
 export const policyDigests = {
   "AGENTS.md": "6ebb506572f84a82a6705345c2213d2cea2d6c6ee9a62605015a41479f92bc18",
   "ASSETS_LOCK.md": "4293b6dabfb376d169d3625b4383463ae116cecfa07dbbd886bd7788f35db111",
-  "CLAUDE.md": "614adcafacd743459790bfb8c0fe497f8a95ea8b80baf3e48bbd5556b7d67d0d",
+  "CLAUDE.md": "6937be7ea414f3adbb35de775e3efe2c32b7d100ca2ef7837cc8a1e2713560a2",
   "GOVERNANCE_LOCK.md": "3c8e73a47ceee0abe61b541d95d117514ca2ba88e0a2262eedc25bfefd167e2f",
   "HANDOFF.md": "7445bc8d50e659b51c057b5e1722071ae1738a99863687835f646a069a12173b",
   "MISSION_LOCK.md": "864b32d421f93b5a64717fa76e862b270e166767bce9e5f6a166c1b4e2e82f90",
   "PROVENANCE_LOCK.md": "56b71d8010044b9eed9f199607eba6bf1a8db6fe864e657be06867d8e4d8092f",
   "docs/governanca-operacional.md":
-    "25c0b62b924e9600af93f67429fa323024c41c9fd6337f4cafcfd7b0c044d16d",
+    "6c882ffb967e8b585844d36451791a316d8cfac768d3b9009c228bf20e7ded23",
 };
 
 const mandatoryHandoff = "O Handoff é obrigatório";
