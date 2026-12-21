@@ -51,7 +51,7 @@ docs/            # SPEC.md (fonte da verdade), PLANO.md (tarefas), DIARIO.md
 - Migrations são SÓ aditivas. Nunca DROP, TRUNCATE, DELETE ou UPDATE em dados existentes sem o Matheus pedir.
 - Nunca ler nem editar `.env`. Variável nova → adicionar ao `.env.example`.
 - Nunca colocar chave secreta em código que roda no navegador. Tokens de terceiros cifrados (AES-256-GCM, `APP_ENCRYPTION_KEY`); chaves de API guardadas como hash SHA-256.
-- Dado pessoal ou credencial nunca vai para log, commit, PR, print ou conversa sem necessidade; o repositório é público. Exemplo e teste usam dado fictício (D10).
+- Dado pessoal ou credencial nunca vai para log, commit, PR, print ou conversa; o repositório é público. Exemplo e teste usam dado fictício (D10).
 - **Nenhum preço** aparece no produto.
 - Nada muda na Evolution de produção, no workflow da Ana (n8n) nem no Postgres da Ana sem ok do Matheus na hora. Em desenvolvimento, só a instância `nexo-dev`. Nunca enviar WhatsApp para número que não seja o do Matheus em testes.
 - `git push`, PR e merge só quando o Matheus pedir. Merge é sempre do Matheus.
