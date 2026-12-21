@@ -29,12 +29,13 @@ jobs:
           node-version: 24
       # Quem julga a PR é o verificador que está na main agora, e antes de qualquer código da PR.
       # Exceção: enquanto a main não tem verificador, vale o da PR, com revisão manual.
+      # O nome completo (refs/remotes/) impede que uma tag chamada origin/main tome o lugar da main.
       - name: Separar o verificador confiável
         if: github.event_name == 'pull_request'
         run: |
-          git rev-parse --verify --quiet "origin/main^{commit}"
-          if git cat-file -e origin/main:scripts/check-request.mjs; then
-            git show origin/main:scripts/check-request.mjs > "$RUNNER_TEMP/check-request.mjs"
+          git rev-parse --verify --quiet "refs/remotes/origin/main^{commit}"
+          if git cat-file -e refs/remotes/origin/main:scripts/check-request.mjs; then
+            git show refs/remotes/origin/main:scripts/check-request.mjs > "$RUNNER_TEMP/check-request.mjs"
           else
             echo "::warning::A main ainda não tem verificador. Vale o desta PR, com revisão manual."
             cp scripts/check-request.mjs "$RUNNER_TEMP/check-request.mjs"
@@ -68,11 +69,12 @@ jobs:
           node-version: 24
       # Quem julga a PR é o verificador que está na main agora, e antes de qualquer código da PR.
       # Exceção: enquanto a main não tem verificador, vale o da PR, com revisão manual.
+      # O nome completo (refs/remotes/) impede que uma tag chamada origin/main tome o lugar da main.
       - name: Separar o verificador confiável
         run: |
-          git rev-parse --verify --quiet "origin/main^{commit}"
-          if git cat-file -e origin/main:scripts/check-request.mjs; then
-            git show origin/main:scripts/check-request.mjs > "$RUNNER_TEMP/check-request.mjs"
+          git rev-parse --verify --quiet "refs/remotes/origin/main^{commit}"
+          if git cat-file -e refs/remotes/origin/main:scripts/check-request.mjs; then
+            git show refs/remotes/origin/main:scripts/check-request.mjs > "$RUNNER_TEMP/check-request.mjs"
           else
             echo "::warning::A main ainda não tem verificador. Vale o desta PR, com revisão manual."
             cp scripts/check-request.mjs "$RUNNER_TEMP/check-request.mjs"

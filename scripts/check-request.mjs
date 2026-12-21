@@ -211,7 +211,11 @@ export function checkApproval({ cwd = process.cwd(), baseSha, headSha, author, r
 }
 
 export function validateHandoff(body, prNumber, headSha) {
-  const text = (body ?? "").replace(/\r\n/gu, "\n").replace(/<!--[\s\S]*?(?:-->|$)/gu, "");
+  // Comentário sem fim só esconde o resto quando abre a linha, como no GitHub.
+  const text = (body ?? "")
+    .replace(/\r\n/gu, "\n")
+    .replace(/<!--[\s\S]*?-->/gu, "")
+    .replace(/^ {0,3}<!--[\s\S]*/mu, "");
   const id = `NEXO-HOF-PR-${prNumber}`;
   const headings = [...text.matchAll(new RegExp(`^#{2,6} .*?\\b${id}-(\\d{3,})\\b.*$`, "gmu"))];
   if (!headings.length) {

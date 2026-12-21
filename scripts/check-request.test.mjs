@@ -337,6 +337,13 @@ test("o recibo mais novo vale, mesmo com o antigo citando quem o substituiu", ()
   assert.deepEqual(validateHandoff(`${old}\n\n${updated}`, 7, newer), []);
 });
 
+test("texto que só cita a marca de comentário não esconde o recibo", () => {
+  assert.deepEqual(
+    validateHandoff(`Exemplo: \`<!--\` abre comentário.\n\n${receipt}`, 7, head),
+    [],
+  );
+});
+
 test("bloqueia recibo escondido em comentário que não fecha", () => {
   const errors = validateHandoff(`texto\n<!-- \n${receipt}`, 7, head);
   assert.ok(errors.some((e) => e.startsWith("Handoff obrigatório ausente")));

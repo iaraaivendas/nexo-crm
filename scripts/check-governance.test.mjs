@@ -213,17 +213,36 @@ test("confere links em HTML e ignora exemplo de link em código", () => {
   );
 });
 
+// refs/remotes/ por extenso: uma tag chamada "origin/main" venceria o nome curto.
+const trustedVerifierStep = `run: |
+git rev-parse --verify --quiet "refs/remotes/origin/main^{commit}"
+if git cat-file -e refs/remotes/origin/main:scripts/check-request.mjs; then
+git show refs/remotes/origin/main:scripts/check-request.mjs > "$RUNNER_TEMP/check-request.mjs"
+else
+echo "::warning::A main ainda não tem verificador. Vale o desta PR, com revisão manual."
+cp scripts/check-request.mjs "$RUNNER_TEMP/check-request.mjs"
+fi`;
+
 test("a PR é julgada pelo verificador da main antes de qualquer código dela rodar", () => {
   const workflow = readFileSync(join(root, ".github/workflows/governance.yml"), "utf8");
-  const jobs = workflow.split(/^ {2}(?=\w+:$)/mu).slice(-2);
+  const jobs = workflow
+    .replace(/\r\n/gu, "\n")
+    .replace(/^ *#.*\n/gmu, "")
+    .split(/^ {2}(?=\w+:$)/mu)
+    .slice(-2);
   assert.deepEqual(
     jobs.map((job) => job.split(":")[0]),
     ["governance", "aprovacao"],
   );
   for (const job of jobs) {
-    const runs = [...job.matchAll(/^ {8}run: (?!\|)(.*)$/gmu)].map((match) => match[1]);
-    assert.match(runs[0], /^node "\$RUNNER_TEMP\/check-request\.mjs"/u);
-    assert.match(job, /git show origin\/main:scripts\/check-request\.mjs/u);
+    const steps = job
+      .split(/^ {6}- /mu)
+      .slice(1)
+      .map((step) => step.replace(/^ +/gmu, "").trim());
+    assert.match(steps[0], /^uses: actions\/checkout@v4\n/u);
+    assert.match(steps[1], /^uses: actions\/setup-node@v4\n/u);
+    assert.equal(steps[2].slice(steps[2].indexOf("run:")), trustedVerifierStep);
+    assert.match(steps[3], /^run: node "\$RUNNER_TEMP\/check-request\.mjs"( aprovacao)?$/mu);
     assert.doesNotMatch(job, /base\.sha/u);
   }
 });
