@@ -18,4 +18,6 @@ Preservar dados, isolamento entre organizações, histórico e integrações exi
 
 ## Registro por pedido
 
-Atribua um ID `NEXO-REQ-<número>` único no registro de pedidos da PR ou do índice. Relacione este ID a `NEXO-MIS-001`, ao pedido original, ao escopo, às exclusões, aos critérios de aceite e à PR. Reutilize o ID ao corrigir o mesmo pedido. Registre mudanças de escopo com aprovação explícita.
+Atribua um ID `NEXO-REQ-<número>` único em um manifesto novo por PR, conforme o [Governance Lock](GOVERNANCE_LOCK.md). Relacione o ID à missão, à origem, ao escopo, às exclusões, aos critérios de aceite e à PR. Reutilize o ID ao corrigir a mesma PR. Uma nova PR recebe novo ID e referencia o pedido anterior quando houver continuidade. Registre mudanças de escopo com aprovação explícita.
+
+Toda evolução deve ter benefício identificável, preservação do que já funciona e reversão proporcional ao risco. Evite refatoração, novas dependências e ganhos presumidos sem justificativa no pedido.
