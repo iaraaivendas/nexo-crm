@@ -22,6 +22,8 @@
 - [AGENTS.md](AGENTS.md) — instruções.
 - [PROVENANCE_LOCK.md](PROVENANCE_LOCK.md) — origem e evidências.
 - [GOVERNANCE_LOCK.md](GOVERNANCE_LOCK.md) — aprovações e PR.
+- [Guia operacional](docs/governanca-operacional.md) — proteções externas e protocolo de revisão.
+- [Registro inicial de pedido](governance/requests/NEXO-REQ-001.json) — PR #2; governança executável em revisão.
 - [SPEC](docs/SPEC.md) — requisitos funcionais.
 - [PLANO](docs/PLANO.md) — plano histórico de implementação.
 - [Decisões](docs/decisoes-v1.md) e [auditoria](docs/AUDITORIA.md) — histórico e achados.
@@ -34,6 +36,7 @@
 | Item | Fonte | Estado |
 | --- | --- | --- |
 | CI | [ci.yml](.github/workflows/ci.yml) | Configurado no repositório |
+| Governança | [governance.yml](.github/workflows/governance.yml) | Proposta na PR #2; obrigatoriedade e execução remota a comprovar |
 | Deploy | [deploy.yml](.github/workflows/deploy.yml) | Configurado para execução manual ou tag |
 | Serviços | [Compose de produção](docker-compose.prod.yml) | Configuração presente |
 | Versão em produção | `/opt/nexo/deployed.env` | Não verificada nesta revisão |
