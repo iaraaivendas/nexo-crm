@@ -5,12 +5,13 @@ import { documents, validateDocuments } from "./check-governance.mjs";
 
 function fixture() {
   return Object.fromEntries(
-    documents.map((name) => [name, readFileSync(new URL("../" + name, import.meta.url), "utf8")]),
+    documents.map((name) => [name, readFileSync(new URL(`../${name}`, import.meta.url), "utf8")]),
   );
 }
 
 test("aceita os documentos com IDs, ativos e referências válidos", () => {
-  assert.deepEqual(validateDocuments(fixture(), () => true), []);
+  const errors = validateDocuments(fixture(), () => true);
+  assert.deepEqual(errors, []);
 });
 
 test("detecta documento ausente e ID repetido", () => {
@@ -48,7 +49,7 @@ test("bloqueia duplicação de ID de ativo", () => {
 
 test("links escondidos em bloco de código não satisfazem o índice", () => {
   const contents = fixture();
-  contents["INDEX.md"] = "<!-- id: NEXO-IDX-001 -->\n```md\n" + contents["INDEX.md"] + "\n```";
+  contents["INDEX.md"] = `<!-- id: NEXO-IDX-001 -->\n\`\`\`md\n${contents["INDEX.md"]}\n\`\`\``;
   assert.ok(
     validateDocuments(contents, () => true).some((e) => e.includes("Índice sem referência")),
   );
