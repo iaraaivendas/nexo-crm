@@ -131,6 +131,7 @@ export function checkRequest({ cwd = process.cwd(), baseSha, headSha, prNumber }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
+    // biome-ignore lint/suspicious/noUndeclaredEnvVars: standalone GitHub Actions step, not a cached Turbo task.
     const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, "utf8"));
     const pr = event.pull_request;
     if (!pr || event.repository?.full_name !== repository || pr.base.ref !== "main") {
