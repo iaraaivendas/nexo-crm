@@ -1,0 +1,38 @@
+name: Governance
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, edited, ready_for_review]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: governance-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  governance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Validar documentação
+        run: node scripts/check-governance.mjs
+      - name: Contraprovas de governança
+        run: node --test scripts/check-governance.test.mjs
+      - name: Validar pedido e escopo da PR
+        if: github.event_name == 'pull_request'
+        run: node scripts/check-request.mjs
+      - name: Contraprovas de escopo
+        run: node --test scripts/check-request.test.mjs
