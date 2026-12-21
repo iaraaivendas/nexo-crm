@@ -208,31 +208,27 @@ test("bloqueia aprovação do autor, de terceiro, retirada ou de commit fora da 
   assert.equal(checkApproval({ ...ctx, reviews }).approver, matheus);
 });
 
-test("cada PR tem uma só conta aprovadora, e nunca é a do autor", (t) => {
-  const mentor = "Suamarcanotopo";
+test("só o Matheus aprova escopo e regras, seja quem for o autor da PR", (t) => {
   const base = fixture(t);
   const vote = (login, state = "APPROVED") =>
     approve(base, base.headSha, { user: { login }, state });
-  for (const [author, approver, denied] of [
-    [matheus, mentor, matheus],
-    [mentor, matheus, mentor],
-    ["agente", matheus, mentor],
-  ]) {
+  const others = ["Suamarcanotopo", "outra-ia"].map((login) => vote(login));
+  for (const author of ["Suamarcanotopo", "agente"]) {
     const ctx = { ...base, author };
-    const waiting = new RegExp(`aguardando aprovação de: ${approver}\\.`, "u");
-    const blocked = (value) => assert.throws(() => checkApproval(value), waiting);
-    assert.deepEqual(checkApproval({ ...ctx, reviews: [vote(approver)] }), { approver, paths: 1 });
-    blocked({ ...ctx, reviews: [] });
-    blocked({ ...ctx, reviews: [vote(denied)] });
-    // o voto da outra conta não encobre recusa nem retirada, em qualquer ordem
+    const blocked = (reviews) =>
+      assert.throws(() => checkApproval({ ...ctx, reviews }), /aprovação de: iaraaivendas\./u);
+    assert.equal(checkApproval({ ...ctx, reviews: [vote(matheus)] }).approver, matheus);
+    blocked(others);
+    // o voto de outra conta não encobre recusa nem retirada do Matheus, em qualquer ordem
     for (const state of ["CHANGES_REQUESTED", "DISMISSED"]) {
-      blocked({ ...ctx, reviews: [vote(approver), vote(approver, state), vote(denied)] });
-      blocked({ ...ctx, reviews: [vote(denied), vote(approver), vote(approver, state)] });
+      blocked([vote(matheus), vote(matheus, state), ...others]);
+      blocked([...others, vote(matheus), vote(matheus, state)]);
     }
-    const later = next(ctx, (cwd) => writeFileSync(join(cwd, "MISSION_LOCK.md"), author));
-    blocked({ ...later, reviews: [vote(approver)] });
-    ctx.git("reset", "-q", "--hard", base.headSha);
   }
+  assert.throws(
+    () => checkApproval({ ...base, author: matheus, reviews: [vote(matheus), ...others] }),
+    /aprovação de: iaraaivendas, .*abra a PR por outra conta\./u,
+  );
 });
 
 const receipt = `## Checkpoint NEXO-HOF-PR-7-001

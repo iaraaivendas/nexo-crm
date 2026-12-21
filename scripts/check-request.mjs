@@ -8,10 +8,8 @@ const shaPattern = /^[0-9a-f]{40}$/u;
 const diff = ["diff", "-z", "--no-renames", "--ignore-submodules=none"];
 const repository = "iaraaivendas/nexo-crm";
 
-// Quem aprova escopo e política (GOVERNANCE_LOCK.md). O autor da PR nunca aprova a própria:
-// a segunda conta, autorizada pelo Matheus, só vale na PR aberta pela conta dele.
-const owner = "iaraaivendas";
-const ownerReviewer = "Suamarcanotopo";
+// Só o Matheus aprova escopo e política, em toda PR (GOVERNANCE_LOCK.md). Decisão dele em 21/12/2026.
+const approvers = ["iaraaivendas"];
 
 // Regras, verificadores e rotinas: qualquer mudança neles exige aprovação do conteúdo exato.
 const guardedPrefixes = [prefix, ".github/", "scripts/check-"];
@@ -195,19 +193,17 @@ export function checkApproval({ cwd = process.cwd(), baseSha, headSha, author, r
   }
   let changed = guardedChanges(baseSha, headSha, cwd);
   const total = changed.length;
-  const approver = author === owner ? ownerReviewer : owner;
-  const review = latest.get(approver);
-  if (
-    review?.state === "APPROVED" &&
-    shaPattern.test(review.commit_id ?? "") &&
-    belongsTo(review.commit_id, headSha, cwd)
-  ) {
+  for (const approver of approvers.filter((login) => login !== author)) {
+    const review = latest.get(approver);
+    if (review?.state !== "APPROVED" || !shaPattern.test(review.commit_id ?? "")) continue;
+    if (!belongsTo(review.commit_id, headSha, cwd)) continue;
     changed = guardedChanges(review.commit_id, headSha, cwd);
     if (!changed.length) return { approver, paths: total };
   }
+  const who = approvers.filter((login) => login !== author).join(", ");
   throw new Error(
     [
-      `Escopo e regras aguardando aprovação de: ${approver}.`,
+      `Escopo e regras aguardando aprovação de: ${who || "iaraaivendas, que o GitHub impede de aprovar a PR da própria conta; abra a PR por outra conta"}.`,
       "Sem aprovação válida para o conteúdo atual de:",
       ...changed.map((path) => `- ${path}`),
     ].join("\n"),
