@@ -5,7 +5,10 @@ import { documents, validateDocuments } from "./check-governance.mjs";
 
 function fixture() {
   return Object.fromEntries(
-    documents.map((name) => [name, readFileSync(new URL(`../${name}`, import.meta.url), "utf8")]),
+    [...documents, "README.md"].map((name) => [
+      name,
+      readFileSync(new URL(`../${name}`, import.meta.url), "utf8"),
+    ]),
   );
 }
 
@@ -59,4 +62,26 @@ test("bloqueia Mission Lock sem texto de missão", () => {
   const contents = fixture();
   contents["MISSION_LOCK.md"] = "<!-- id: NEXO-MIS-001 -->\n# Mission Lock";
   assert.ok(validateDocuments(contents, () => true).some((e) => e.includes("Seção ausente")));
+});
+
+test("bloqueia Handoff sem procedimento de retomada", () => {
+  const contents = fixture();
+  contents["HANDOFF.md"] = contents["HANDOFF.md"].replace("## Retomar o trabalho", "## Outro");
+  const errors = validateDocuments(contents, () => true);
+  assert.ok(errors.some((error) => error.includes("HANDOFF.md / Retomar o trabalho")));
+});
+
+test("bloqueia Handoff perdido ou ID alterado", () => {
+  const contents = fixture();
+  contents["HANDOFF.md"] = contents["HANDOFF.md"].replace("NEXO-HOF-001", "NEXO-HOF-999");
+  assert.ok(validateDocuments(contents, () => true).some((e) => e.includes("ID canônico")));
+  delete contents["HANDOFF.md"];
+  assert.ok(validateDocuments(contents, () => true).some((e) => e.includes("Documento ausente")));
+});
+
+test("bloqueia Handoff sem referência no README", () => {
+  const contents = fixture();
+  contents["README.md"] = contents["README.md"].replaceAll("](HANDOFF.md)", "](OUTRO.md)");
+  const errors = validateDocuments(contents, () => true);
+  assert.ok(errors.some((error) => error.includes("Handoff sem referência: README.md")));
 });
