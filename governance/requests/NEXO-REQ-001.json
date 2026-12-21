@@ -13,7 +13,8 @@
     "Check documental e diff com testes positivos e negativos.",
     "Workflow de governança sem segredos e sem mudança no deploy existente.",
     "Revisão independente e proteções externas explicitamente pendentes até comprovação.",
-    "Handoff integrado, com procedimento de retomada, checkpoint rastreável e validação documental."
+    "Handoff integrado, com procedimento de retomada, checkpoint rastreável e validação documental.",
+    "Padrão industrial de PR, pesquisa de desvios e fiação registrados sem alteração de workflow, runtime ou gatilho de produção neste complemento."
   ],
   "exclusions": [
     "Código funcional do CRM e PR #1.",
@@ -22,9 +23,11 @@
   ],
   "rollback": "Reverter os commits documentais e de governança em PR autorizada; revisar regras externas antes de remover checks exigidos.",
   "allowed_paths": [
+    ".github/pull_request_template.md",
     ".github/workflows/governance.yml",
     "AGENTS.md",
     "ASSETS_LOCK.md",
+    "CLAUDE.md",
     "GOVERNANCE_LOCK.md",
     "HANDOFF.md",
     "INDEX.md",

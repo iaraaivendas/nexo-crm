@@ -1,5 +1,7 @@
 # Nexo CRM
 
+**Antes de editar ou retomar:** confira repositório, PR e HEAD; leia [AGENTS](AGENTS.md), [Mission Lock](MISSION_LOCK.md), [Índex](INDEX.md), [Handoff](HANDOFF.md) e [padrão industrial de PR](docs/governanca-operacional.md#padrão-industrial-de-pr-drift-lock-e-fiação). Se essa governança ainda estiver em PR, confirme a base com Matheus. Preserve o manifesto, a decisão humana e as provas do SHA. Não há autorização de produção implícita.
+
 CRM multi-tenant da I.Ara com WhatsApp dentro do CRM, funis kanban, agenda com Google Calendar e agentes de IA ligados pela API. Primeiro cliente: Be essence (clínica de estética). Vendido em planos Essencial, Profissional e Premium.
 
 ## Comandos

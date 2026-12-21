@@ -57,3 +57,17 @@ Matheus pode entregar a qualquer IA a seguinte orientação, informando a tarefa
 Para riscos de segurança e dados, reaproveite os testes presentes em `apps/api/test/isolation.test.ts`, `packages/db/test/rls.test.ts`, `role-guard.test.ts`, `webhook-evolution.test.ts` e `realtime.test.ts`, conforme o impacto. Confira o caminho e a versão atual antes de executar. O teste negativo deve demonstrar que o comportamento proibido falha; a jornada válida deve passar. Para alterações de integração e produção, use clone/teste isolado, nunca dados reais ou envio externo sem autorização.
 
 Métricas para as próximas cinco PRs: quantidade de desvios bloqueados, ciclos de correção por pedido, tempo até revisão, regressões e incidentes. Compare com a linha de base anterior se houver dados confiáveis. Se os gates impedirem entregas válidas, reproduza o falso positivo e ajuste o critério por PR revisada, sem desativar proteção.
+
+## Padrão industrial de PR, Drift Lock e fiação
+
+Este adendo orienta a revisão, sem endurecer o CI e sem pedir aprovação por microcommit. Mission Lock e decisões do Matheus prevalecem. Uma fatia autorizada, reversível e em branch pode continuar; se houver decisão material, congele só a parte afetada. O autor não aprova a própria entrega.
+
+**Títulos:** `[Matheus decidir] Correção:`, `Melhoria:` ou `Nova oportunidade:` se for necessária uma decisão; `[Matheus responder]` para dado faltante; `[Atenção] Erro confirmado:` com evidência; `[Bloqueado]`, `[Em execução]`, `[Pronto para revisão]` e `[Informativo]` para marcos. Adaptar o nome ao responsável registrado. Não duplicar notificações nem cobrar decisões respondidas.
+
+**Corpo da PR:** ID do pedido e da missão, base/HEAD, executor e revisor, o que muda e o que fica intacto, decisão exata/alternativas se necessária, fiação, contraprovas, retorno e próximo responsável. Manter um pedido por PR e o manifesto com os caminhos exatos. Separar aceite, merge e deploy.
+
+**Drift e fiação:** compare objetivo e escopo, design/Índex/jornada, arquitetura, contrato/IDs, dados/permissões, ambiente/configuração e SHA da evidência. Mapeie `ação/tela → API → organização e ID → persistência → fila/worker/conector → retorno/erro`. Declare a última seta comprovada; HTTP 200 não prova processamento ou entrega. Conexão nova tem propósito, responsável e tratamento de falha/reenvio; a retirada não pode deixar vínculos órfãos. Preservar IDs e procedência; não expor dados de organização ou cliente em evidência pública.
+
+**Provas por fatia:** em alteração visual ou de fluxo, mostre antes/proposta/depois no mesmo cenário fictício, SHA, referência/diff do Índex ou `SEM ALTERAÇÃO`, e o que precisa continuar funcionando. Use o teste positivo, a regressão mais relevante e uma contraprova do risco alterado (por exemplo, isolamento entre organizações e reenvio sem duplicação). Declare `PASS/FAIL/NOT_RUN/N/A`. Separe CI, instalação e produção. Bloqueios e aprovação de implantação continuam os vigentes.
+
+Não disparar mensagens reais, executar a Ana, trocar provedor de WhatsApp, mudar Google Calendar/n8n ou aplicar migração por causa deste adendo. Testar fora de produção, com fixtures, preservar o caminho de volta e aguardar autorização específica para integrações e produção.

@@ -52,3 +52,7 @@ Cada pedido recebe um ID e uma PR com escopo, critérios de aceite, evidências 
 ### Retomar um pedido com outra IA
 
 Informe o link da PR e o ID do manifesto. Use [HANDOFF.md](HANDOFF.md) para registrar e retomar checkpoints, inclusive após interrupção abrupta. A IA deve conferir o HEAD, ler os locks, analisar alterações e handoff, e continuar apenas no escopo revisado. O [CI de governança](.github/workflows/governance.yml) valida os documentos e o diff em PRs. A verificação de escopo usa o evento real da PR; os testes locais exercitam cenários controlados. A obrigatoriedade só existe quando Matheus configurar e provar as proteções do GitHub.
+
+## Comece aqui: produção industrial
+
+Abra o [padrão de PR, Drift Lock e fiação](docs/governanca-operacional.md#padrão-industrial-de-pr-drift-lock-e-fiação) antes de executar um pedido. A [SPEC](docs/SPEC.md) e o [Mission Lock](MISSION_LOCK.md) continuam determinando escopo e limites. A execução no Claude não muda a autoridade do Matheus nem libera implantação.

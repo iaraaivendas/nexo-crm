@@ -43,3 +43,7 @@
 | Versão em produção | `/opt/nexo/deployed.env` | Não verificada nesta revisão |
 
 Registre aqui a PR, o SHA e a evidência de novas entregas após aprovação. Confirme a versão efetivamente implantada no ambiente autorizado antes de marcar como em execução. A [PR #1](https://github.com/iaraaivendas/nexo-crm/pull/1) deve ser acompanhada separadamente até sua integração.
+
+## Índex técnico: PR, jornada e fiação
+
+Leia o [padrão industrial de PR](docs/governanca-operacional.md#padrão-industrial-de-pr-drift-lock-e-fiação). Use a SPEC para produto e rotas, e prove `Web → API → organização/ID → banco → Worker/conector → retorno/erro` até o limite da fatia. Integração em PR própria não comprova mudança de provedor em produção.
