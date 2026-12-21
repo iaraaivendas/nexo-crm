@@ -6,6 +6,7 @@ CRM SaaS multiempresa da I.Ara para conversas de WhatsApp, contatos, funis, agen
 
 | Documento | Uso |
 | --- | --- |
+| [Explicação para IAs](docs/comunicacao-ias.md) | Índex e Mission Lock explicados para qualquer IA |
 | [HANDOFF.md](HANDOFF.md) | Handoff obrigatório: recibo de cada PR e retomada por outra IA |
 | [INDEX.md](INDEX.md) | Mapa de componentes, documentos e estado conhecido |
 | [MISSION_LOCK.md](MISSION_LOCK.md) | Objetivo, escopo e critérios da missão |

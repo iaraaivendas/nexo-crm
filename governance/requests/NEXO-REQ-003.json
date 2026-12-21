@@ -1,0 +1,47 @@
+{
+  "request_id": "NEXO-REQ-003",
+  "mission_id": "NEXO-MIS-001",
+  "repository": "iaraaivendas/nexo-crm",
+  "pr_number": 3,
+  "base_sha": "44bbdee99da6101af635097fb358c80f554583b9",
+  "source": "Pedido do Matheus em 21/12/2026: criar uma PR de comunicação e governança que explique o Índex e a estrutura do Mission Lock para que todas as LLMs possam ler. Continua NEXO-REQ-001 (PR #2). O ID 002 fica livre para a PR #1.",
+  "objective": "Explicar o Índex e o Mission Lock em um texto que qualquer IA consiga ler e que o Matheus consiga entregar por link.",
+  "benefit": "Menos retrabalho e menos suposição ao trocar de IA: todas partem do mesmo mapa, dos mesmos limites e das mesmas provas.",
+  "downside": "Mais um documento para manter. Ele explica sem criar regra, a parte com data envelhece e o lock prevalece em caso de divergência.",
+  "risk": "R0",
+  "acceptance": [
+    "docs/comunicacao-ias.md explica os três blocos do Índex e as cinco partes do Mission Lock, com fonte para cada afirmação.",
+    "llms.txt lista os documentos em ordem de leitura, com links diretos.",
+    "Uma IA sem contexto responde corretamente perguntas que não estão no texto, inclusive as que exigem dizer que não há prova.",
+    "Nenhum lock, diretriz, verificador, rotina ou código do CRM muda.",
+    "Todos os links locais existem e o verificador documental passa."
+  ],
+  "exclusions": [
+    "Mudança em locks, AGENTS.md, CLAUDE.md, HANDOFF.md, verificadores e rotinas do GitHub.",
+    "Código do CRM, PR #1, provedor de WhatsApp, produção e segredos."
+  ],
+  "rollback": "Reverter o commit desta PR remove o documento, o llms.txt e as linhas do Índex e do README, sem efeito no sistema.",
+  "slices": [
+    {
+      "id": "NEXO-REQ-003-F01",
+      "type": "Melhoria",
+      "objective": "Explicação do Índex e do Mission Lock para qualquer IA, com porta de entrada por link.",
+      "responsible": "Claude Code, em sessão do Matheus; os commits saem pela conta iaraaivendas",
+      "reviewer": "Agente leitor independente para a compreensão, sem valor de aprovação; Matheus decide",
+      "paths": [
+        "INDEX.md",
+        "README.md",
+        "docs/comunicacao-ias.md",
+        "governance/requests/NEXO-REQ-003.json",
+        "llms.txt"
+      ]
+    }
+  ],
+  "allowed_paths": [
+    "INDEX.md",
+    "README.md",
+    "docs/comunicacao-ias.md",
+    "governance/requests/NEXO-REQ-003.json",
+    "llms.txt"
+  ]
+}
