@@ -85,7 +85,8 @@ export function validateDocuments(contents, pathExists) {
       const start = lines.indexOf(`## ${section}`);
       const after = lines.slice(start + 1);
       const next = after.findIndex((line) => /^#{1,2} /u.test(line));
-      if (start < 0 || !after.slice(0, next < 0 ? undefined : next).join("\n").trim()) {
+      const body = after.slice(0, next < 0 ? undefined : next).join("\n").trim();
+      if (start < 0 || !body) {
         errors.push(`Seção ausente ou vazia: ${name} / ${section}`);
       }
     }
@@ -124,7 +125,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     try {
       const path = resolve(root, dirname(name), decodeURIComponent(target));
       const rel = relative(root, path);
-      return rel !== ".." && !rel.startsWith(".." + sep) && !isAbsolute(rel) && existsSync(path);
+      return rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel) && existsSync(path);
     } catch {
       return false;
     }
