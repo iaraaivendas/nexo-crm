@@ -5,6 +5,7 @@ import { pathToFileURL } from "node:url";
 const prefix = "governance/requests/";
 const requestFile = /^governance\/requests\/NEXO-REQ-[0-9]{3,}\.json$/u;
 const shaPattern = /^[0-9a-f]{40}$/u;
+const diff = ["diff", "-z", "--no-renames", "--ignore-submodules=none"];
 const repository = "iaraaivendas/nexo-crm";
 
 // Contas que aprovam escopo e política (GOVERNANCE_LOCK.md). O autor da PR nunca aprova a própria.
@@ -81,7 +82,7 @@ export function validateRequest(contract, context, paths, manifestPath) {
   if (base !== context.baseSha || !shaPattern.test(base ?? "")) {
     errors.push("Base divergente. Atualize a branch e revalide o pedido.");
   }
-  for (const key of ["source", "objective", "benefit", "rollback"]) {
+  for (const key of ["source", "objective", "benefit", "downside", "rollback"]) {
     if (!meaningful(contract[key])) errors.push(`Campo obrigatório ausente: ${key}`);
   }
   if (!["R0", "R1", "R2", "R3"].includes(contract.risk)) errors.push("Risco inválido.");
@@ -117,7 +118,8 @@ export function checkRequest({ cwd = process.cwd(), baseSha, headSha, prNumber }
     throw new Error("Base atual não é ancestral do head. Atualize a branch e revalide.");
   }
   // --no-renames trata renomeações como adição e remoção. -z preserva nomes incomuns.
-  const raw = git(["diff", "--name-status", "-z", "--no-renames", baseSha, headSha, "--"], cwd);
+  // --ignore-submodules=none impede que o .gitmodules da própria PR esconda um submódulo.
+  const raw = git([...diff, "--name-status", baseSha, headSha, "--"], cwd);
   const tokens = raw.split("\0");
   if (tokens.pop() !== "") throw new Error("Diff inválido.");
   const changes = [];
@@ -160,7 +162,7 @@ export function checkRequest({ cwd = process.cwd(), baseSha, headSha, prNumber }
 }
 
 function guardedChanges(from, to, cwd) {
-  return git(["diff", "--name-only", "-z", "--no-renames", from, to, "--"], cwd)
+  return git([...diff, "--name-only", from, to, "--"], cwd)
     .split("\0")
     .filter(
       (path) =>
@@ -209,9 +211,9 @@ export function checkApproval({ cwd = process.cwd(), baseSha, headSha, author, r
 }
 
 export function validateHandoff(body, prNumber, headSha) {
-  const text = (body ?? "").replace(/\r\n/gu, "\n").replace(/<!--[\s\S]*?-->/gu, "");
+  const text = (body ?? "").replace(/\r\n/gu, "\n").replace(/<!--[\s\S]*?(?:-->|$)/gu, "");
   const id = `NEXO-HOF-PR-${prNumber}`;
-  const headings = [...text.matchAll(new RegExp(`^#{2,6} .*\\b${id}-(\\d{3,})\\b.*$`, "gmu"))];
+  const headings = [...text.matchAll(new RegExp(`^#{2,6} .*?\\b${id}-(\\d{3,})\\b.*$`, "gmu"))];
   if (!headings.length) {
     return [`Handoff obrigatório ausente: registre na descrição da PR o recibo ${id}-<sequência>.`];
   }
@@ -236,8 +238,10 @@ export function validateHandoff(body, prNumber, headSha) {
 
 async function fetchReviews(prNumber) {
   const reviews = [];
+  // biome-ignore lint/suspicious/noUndeclaredEnvVars: standalone GitHub Actions step, not a cached Turbo task.
+  const api = process.env.GITHUB_API_URL ?? "https://api.github.com";
   for (let page = 1; ; page += 1) {
-    const url = `https://api.github.com/repos/${repository}/pulls/${prNumber}/reviews?per_page=100&page=${page}`;
+    const url = `${api}/repos/${repository}/pulls/${prNumber}/reviews?per_page=100&page=${page}`;
     const response = await fetch(url, {
       headers: {
         accept: "application/vnd.github+json",

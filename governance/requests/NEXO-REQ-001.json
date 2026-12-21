@@ -4,9 +4,10 @@
   "repository": "iaraaivendas/nexo-crm",
   "pr_number": 2,
   "base_sha": "9c8535af875a148c855907e6fb02f0888a999ba2",
-  "source": "PR #2 e solicitação de evolução ECP, Coliseu e Red Team de 20/12/2026; extensão autorizada para continuidade entre IAs e handoff; correções da auditoria autorizadas por Matheus em 21/12/2026",
+  "source": "PR #2 e solicitação de evolução ECP, Coliseu e Red Team de 20/12/2026; extensão autorizada para continuidade entre IAs e handoff; correções da auditoria e diretrizes permanentes D01–D20 pedidas por Matheus em 21/12/2026",
   "objective": "Organizar e tornar verificáveis as regras de continuidade do Nexo CRM.",
   "benefit": "Reduzir divergência de escopo, duplicidade, retrabalho e alegações sem evidência.",
+  "downside": "Toda PR passa a exigir recibo de Handoff atual e aprovação do escopo, um passo a mais antes do merge.",
   "risk": "R2",
   "acceptance": [
     "Locks com IDs canônicos e inventário consistente.",
@@ -15,7 +16,8 @@
     "Revisão independente e proteções externas explicitamente pendentes até comprovação.",
     "Handoff integrado, com procedimento de retomada, checkpoint rastreável e validação documental.",
     "Padrão industrial de PR, pesquisa de desvios e fiação registrados sem alteração de workflow, runtime ou gatilho de produção neste complemento.",
-    "Contraprovas de 21/12/2026: Mission Lock contraditório, Handoff opcional ou ausente, link quebrado no README, escopo ampliado pelo próprio executor e verificador alterado são bloqueados; mudanças legítimas aprovadas passam."
+    "Contraprovas de 21/12/2026: Mission Lock contraditório, Handoff opcional ou ausente, link quebrado no README, escopo ampliado pelo próprio executor e verificador alterado são bloqueados; mudanças legítimas aprovadas passam.",
+    "Diretrizes permanentes D01–D20 registradas em AGENTS.md, carregadas pelo CLAUDE.md, aplicadas nos documentos responsáveis e protegidas contra remoção."
   ],
   "exclusions": [
     "Código funcional do CRM e PR #1.",

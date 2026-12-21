@@ -27,20 +27,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Validar documentação
-        run: node scripts/check-governance.mjs
-      - name: Contraprovas de governança
-        run: node --test scripts/check-governance.test.mjs
-      # Quem julga a PR é o verificador que já está na main; a PR não julga a si mesma.
-      # Exceção: a PR que cria o verificador, quando a main ainda não o tem.
+      # Quem julga a PR é o verificador que está na main agora, e antes de qualquer código da PR.
+      # Exceção: enquanto a main não tem verificador, vale o da PR, com revisão manual.
       - name: Separar o verificador confiável
         if: github.event_name == 'pull_request'
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          git cat-file -e "$BASE_SHA^{commit}"
-          if git cat-file -e "$BASE_SHA:scripts/check-request.mjs"; then
-            git show "$BASE_SHA:scripts/check-request.mjs" > "$RUNNER_TEMP/check-request.mjs"
+          git rev-parse --verify --quiet "origin/main^{commit}"
+          if git cat-file -e origin/main:scripts/check-request.mjs; then
+            git show origin/main:scripts/check-request.mjs > "$RUNNER_TEMP/check-request.mjs"
           else
             echo "::warning::A main ainda não tem verificador. Vale o desta PR, com revisão manual."
             cp scripts/check-request.mjs "$RUNNER_TEMP/check-request.mjs"
@@ -48,6 +42,10 @@ jobs:
       - name: Validar pedido, escopo e Handoff da PR
         if: github.event_name == 'pull_request'
         run: node "$RUNNER_TEMP/check-request.mjs"
+      - name: Validar documentação
+        run: node scripts/check-governance.mjs
+      - name: Contraprovas de governança
+        run: node --test scripts/check-governance.test.mjs
       - name: Contraprovas de escopo, aprovação e Handoff
         run: node --test scripts/check-request.test.mjs
 
@@ -68,15 +66,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      # Quem julga a PR é o verificador que já está na main; a PR não julga a si mesma.
-      # Exceção: a PR que cria o verificador, quando a main ainda não o tem.
+      # Quem julga a PR é o verificador que está na main agora, e antes de qualquer código da PR.
+      # Exceção: enquanto a main não tem verificador, vale o da PR, com revisão manual.
       - name: Separar o verificador confiável
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          git cat-file -e "$BASE_SHA^{commit}"
-          if git cat-file -e "$BASE_SHA:scripts/check-request.mjs"; then
-            git show "$BASE_SHA:scripts/check-request.mjs" > "$RUNNER_TEMP/check-request.mjs"
+          git rev-parse --verify --quiet "origin/main^{commit}"
+          if git cat-file -e origin/main:scripts/check-request.mjs; then
+            git show origin/main:scripts/check-request.mjs > "$RUNNER_TEMP/check-request.mjs"
           else
             echo "::warning::A main ainda não tem verificador. Vale o desta PR, com revisão manual."
             cp scripts/check-request.mjs "$RUNNER_TEMP/check-request.mjs"

@@ -22,16 +22,21 @@ const linkedOnly = ["README.md", "CLAUDE.md"];
 // Conteúdo aprovado de cada política. Mudança legítima atualiza o texto e este registro juntos;
 // este arquivo é protegido, então a troca passa pela aprovação exigida em check-request.mjs.
 export const policyDigests = {
-  "MISSION_LOCK.md": "524e08230511db93aed32753263e5e46c894f911958c1e06c4c64249fdab270d",
-  "GOVERNANCE_LOCK.md": "0466258d8f8dae1a64877bab34a92aa4ae862705c64885dd2e5a0d3636314619",
+  "AGENTS.md": "6ebb506572f84a82a6705345c2213d2cea2d6c6ee9a62605015a41479f92bc18",
+  "ASSETS_LOCK.md": "4293b6dabfb376d169d3625b4383463ae116cecfa07dbbd886bd7788f35db111",
+  "CLAUDE.md": "c93b5d3f4127494ddc0a42af6f1df86c9413d7498c5fd95ded003b50fa85a3ba",
+  "GOVERNANCE_LOCK.md": "3c8e73a47ceee0abe61b541d95d117514ca2ba88e0a2262eedc25bfefd167e2f",
   "HANDOFF.md": "7445bc8d50e659b51c057b5e1722071ae1738a99863687835f646a069a12173b",
-  "AGENTS.md": "63d98721689539a5074fd96659fbe19dae4cf1a997e80a81f7f5b12eec97d05b",
-  "CLAUDE.md": "d4c14e51906ca94ce4e08dad053b51094e63d2ec6f2eae77ebf9325db4201842",
+  "MISSION_LOCK.md": "864b32d421f93b5a64717fa76e862b270e166767bce9e5f6a166c1b4e2e82f90",
+  "PROVENANCE_LOCK.md": "56b71d8010044b9eed9f199607eba6bf1a8db6fe864e657be06867d8e4d8092f",
   "docs/governanca-operacional.md":
-    "6792f8163d5d97e8bdf5e0cb87c17eb149572bea4d0d442ba234f7ded34a3fb6",
+    "25c0b62b924e9600af93f67429fa323024c41c9fd6337f4cafcfd7b0c044d16d",
 };
 
 const mandatoryHandoff = "O Handoff é obrigatório";
+
+// Diretrizes permanentes do Matheus: D01 a D20, uma linha completa cada, na tabela do AGENTS.md.
+const guidelines = Array.from({ length: 20 }, (_, i) => `D${String(i + 1).padStart(2, "0")}`);
 
 const sections = {
   "MISSION_LOCK.md": ["Missão", "Escopo de referência", "Limites", "Registro por pedido"],
@@ -89,10 +94,12 @@ export function digest(content) {
   return createHash("sha256").update(content.replace(/\r\n/gu, "\n")).digest("hex");
 }
 
-function linkTargets(prose) {
+function linkTargets(markdown) {
+  const prose = markdown.replace(/`[^`\n]*`/gu, "");
   return [
     ...prose.matchAll(/\]\(\s*<?([^\s)>]+)>?(?:\s+[^)]*)?\)/gu),
     ...prose.matchAll(/^ {0,3}\[[^\]]+\]:\s*<?([^\s>]+)/gmu),
+    ...prose.matchAll(/<(?:a|img)\s[^>]*?(?:href|src)\s*=\s*["']([^"']+)["']/giu),
   ].map((match) => match[1].split("#")[0]);
 }
 
@@ -159,6 +166,14 @@ export function validateDocuments(contents, pathExists, digests = policyDigests)
     const prose = visibleMarkdown(contents[name] ?? "");
     if (!prose.includes("](HANDOFF.md)")) errors.push(`Handoff sem referência: ${name}`);
   }
+  const rows = (visible["AGENTS.md"] ?? "").split("\n");
+  for (const id of guidelines) {
+    const found = rows.filter((row) => row.startsWith(`| ${id} |`));
+    const cells = found[0]?.split("|").slice(2, 4) ?? [];
+    if (found.length !== 1 || cells.length !== 2 || !cells.every((cell) => cell.trim())) {
+      errors.push(`Diretriz permanente ausente, repetida ou incompleta: ${id}`);
+    }
+  }
   const index = visible["INDEX.md"] ?? "";
   for (const name of documents.filter((name) => name !== "INDEX.md")) {
     if (!index.includes(`](${name})`)) errors.push(`Índice sem referência: ${name}`);
@@ -174,7 +189,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   );
   const errors = validateDocuments(contents, (target, name) => {
     try {
-      const path = resolve(root, dirname(name), decodeURIComponent(target));
+      // no GitHub, link que começa com "/" parte da raiz do repositório
+      const base = target.startsWith("/") ? "." : dirname(name);
+      const path = resolve(root, base, `./${decodeURIComponent(target)}`);
       const rel = relative(root, path);
       return rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel) && existsSync(path);
     } catch {

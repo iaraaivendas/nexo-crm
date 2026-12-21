@@ -1,6 +1,9 @@
 ## Pedido e escopo
 ID NEXO-REQ, missão, manifesto, base/SHA candidato, executor e revisor. O que muda e fica intacto?
 
+## Valor e risco
+Problema que resolve, quem se beneficia, ponto da jornada comercial e como medir o resultado (D03, D19). Benefício esperado e possível prejuízo (D12). O que já existia e foi aproveitado (D05).
+
 ## Decisão
 Quem decide? Se houver escolha material: pergunta, opções, recomendação, risco e retorno. Aceitar a fatia não libera a próxima, merge ou deploy.
 

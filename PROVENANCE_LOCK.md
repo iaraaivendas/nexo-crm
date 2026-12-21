@@ -14,6 +14,8 @@
 
 Registre na PR um ID `NEXO-EVD-<número>`, o ID do pedido, o SHA exato testado, ambiente, comando, resultado e link do log. Identifique a origem de cada decisão e seu estado de aprovação. Diferencie proposta, implementação, teste e implantação.
 
+Endpoint, parâmetro, versão de API, tecnologia instalada e integração funcional só entram como fato quando conferidos no código, na documentação oficial ou em uma execução, com a fonte citada (D06). O que não foi conferido é declarado como não verificado.
+
 Datas de planos e auditorias descrevem o momento em que foram escritos. Revalide o código e os resultados atuais antes de declarar uma correção concluída. Não inclua segredos, dados de pacientes ou credenciais nos registros.
 
 ## Recibos e reutilização

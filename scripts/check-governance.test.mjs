@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import { digest, documents, policyDigests, validateDocuments } from "./check-governance.mjs";
+
+const root = fileURLToPath(new URL("..", import.meta.url));
 
 function fixture() {
   return Object.fromEntries(
@@ -109,6 +115,35 @@ test("bloqueia regra contraditória acrescentada a qualquer documento de políti
   }
 });
 
+test("todas as políticas estão no registro", () => {
+  assert.deepEqual(Object.keys(policyDigests).sort(), [
+    "AGENTS.md",
+    "ASSETS_LOCK.md",
+    "CLAUDE.md",
+    "GOVERNANCE_LOCK.md",
+    "HANDOFF.md",
+    "MISSION_LOCK.md",
+    "PROVENANCE_LOCK.md",
+    "docs/governanca-operacional.md",
+  ]);
+});
+
+test("na linha de comando, documento inválido termina com erro", (t) => {
+  const run = (cwd) =>
+    spawnSync(process.execPath, [join(cwd, "scripts/check-governance.mjs")], { encoding: "utf8" });
+  assert.equal(run(root).status, 0);
+  const empty = mkdtempSync(join(tmpdir(), "nexo-docs-"));
+  t.after(() => rmSync(empty, { recursive: true, force: true }));
+  mkdirSync(join(empty, "scripts"));
+  copyFileSync(
+    join(root, "scripts/check-governance.mjs"),
+    join(empty, "scripts/check-governance.mjs"),
+  );
+  const broken = run(empty);
+  assert.equal(broken.status, 1);
+  assert.match(broken.stderr, /Documento ausente: MISSION_LOCK\.md/u);
+});
+
 test("bloqueia Handoff opcional mesmo com o registro da política atualizado", () => {
   for (const name of ["GOVERNANCE_LOCK.md", "HANDOFF.md", "AGENTS.md"]) {
     const contents = fixture();
@@ -148,5 +183,47 @@ test("bloqueia link quebrado no README e no CLAUDE", () => {
       const errors = validateDocuments(contents, (target) => target !== "docs/nao-existe.md");
       assert.ok(errors.includes(`Link ausente em ${name}: docs/nao-existe.md`), `${name}: ${link}`);
     }
+  }
+});
+
+test("bloqueia diretriz permanente removida, repetida ou sem lugar de aplicação", () => {
+  for (const [from, to] of [
+    [/^\| D07 \|.*\n/mu, ""],
+    [/^(\| D07 \|.*\n)/mu, "$1$1"],
+    [/^(\| D07 \|[^|]*\|).*\n/mu, "$1 |\n"],
+  ]) {
+    const contents = fixture();
+    const before = contents["AGENTS.md"];
+    contents["AGENTS.md"] = before.replace(from, to);
+    assert.notEqual(contents["AGENTS.md"], before);
+    const digests = { ...policyDigests, "AGENTS.md": digest(contents["AGENTS.md"]) };
+    const errors = validateDocuments(contents, () => true, digests);
+    assert.deepEqual(errors, ["Diretriz permanente ausente, repetida ou incompleta: D07"]);
+  }
+});
+
+test("confere links em HTML e ignora exemplo de link em código", () => {
+  const contents = fixture();
+  contents["README.md"] += '\n<a href="docs/nao-existe.md">x</a> <img src="nao-existe.png">\n';
+  contents["README.md"] += "\nExemplo: `[texto](caminho/exemplo.md)`\n";
+  const missing = ["docs/nao-existe.md", "nao-existe.png", "caminho/exemplo.md"];
+  assert.deepEqual(
+    validateDocuments(contents, (target) => !missing.includes(target)),
+    ["Link ausente em README.md: docs/nao-existe.md", "Link ausente em README.md: nao-existe.png"],
+  );
+});
+
+test("a PR é julgada pelo verificador da main antes de qualquer código dela rodar", () => {
+  const workflow = readFileSync(join(root, ".github/workflows/governance.yml"), "utf8");
+  const jobs = workflow.split(/^ {2}(?=\w+:$)/mu).slice(-2);
+  assert.deepEqual(
+    jobs.map((job) => job.split(":")[0]),
+    ["governance", "aprovacao"],
+  );
+  for (const job of jobs) {
+    const runs = [...job.matchAll(/^ {8}run: (?!\|)(.*)$/gmu)].map((match) => match[1]);
+    assert.match(runs[0], /^node "\$RUNNER_TEMP\/check-request\.mjs"/u);
+    assert.match(job, /git show origin\/main:scripts\/check-request\.mjs/u);
+    assert.doesNotMatch(job, /base\.sha/u);
   }
 });
