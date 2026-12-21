@@ -4,7 +4,7 @@
   "repository": "iaraaivendas/nexo-crm",
   "pr_number": 2,
   "base_sha": "9c8535af875a148c855907e6fb02f0888a999ba2",
-  "source": "PR #2 e solicitação de evolução ECP, Coliseu e Red Team de 20/12/2026",
+  "source": "PR #2 e solicitação de evolução ECP, Coliseu e Red Team de 20/12/2026; extensão autorizada para continuidade entre IAs e handoff",
   "objective": "Organizar e tornar verificáveis as regras de continuidade do Nexo CRM.",
   "benefit": "Reduzir divergência de escopo, duplicidade, retrabalho e alegações sem evidência.",
   "risk": "R2",
@@ -12,7 +12,8 @@
     "Locks com IDs canônicos e inventário consistente.",
     "Check documental e diff com testes positivos e negativos.",
     "Workflow de governança sem segredos e sem mudança no deploy existente.",
-    "Revisão independente e proteções externas explicitamente pendentes até comprovação."
+    "Revisão independente e proteções externas explicitamente pendentes até comprovação.",
+    "Handoff integrado, com procedimento de retomada, checkpoint rastreável e validação documental."
   ],
   "exclusions": [
     "Código funcional do CRM e PR #1.",
@@ -25,6 +26,7 @@
     "AGENTS.md",
     "ASSETS_LOCK.md",
     "GOVERNANCE_LOCK.md",
+    "HANDOFF.md",
     "INDEX.md",
     "MISSION_LOCK.md",
     "PROVENANCE_LOCK.md",
