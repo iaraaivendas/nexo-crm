@@ -17,6 +17,7 @@
 ## Documentos
 
 - [README.md](README.md) — entrada e comandos.
+- [Explicação para IAs](docs/comunicacao-ias.md) — como ler este Índex e o Mission Lock; [llms.txt](llms.txt) é a porta de entrada por link.
 - [HANDOFF.md](HANDOFF.md) — protocolo permanente de continuidade; cada PR guarda o estado atual.
 - [MISSION_LOCK.md](MISSION_LOCK.md) — missão.
 - [ASSETS_LOCK.md](ASSETS_LOCK.md) — inventário.
@@ -37,7 +38,7 @@
 | Item | Fonte | Estado |
 | --- | --- | --- |
 | CI | [ci.yml](.github/workflows/ci.yml) | Configurado no repositório |
-| Governança | [governance.yml](.github/workflows/governance.yml) | Proposta na PR #2; obrigatoriedade e execução remota a comprovar |
+| Governança | [governance.yml](.github/workflows/governance.yml) | Em revisão na PR #2, com [execução remota comprovada](https://github.com/iaraaivendas/nexo-crm/actions/runs/50868615308); obrigatoriedade não ligada em 21/12/2026 |
 | Deploy | [deploy.yml](.github/workflows/deploy.yml) | Configurado para execução manual ou tag |
 | Serviços | [Compose de produção](docker-compose.prod.yml) | Configuração presente |
 | Versão em produção | `/opt/nexo/deployed.env` | Não verificada nesta revisão |

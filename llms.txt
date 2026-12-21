@@ -1,0 +1,30 @@
+# Nexo CRM
+
+> CRM multiempresa da I.Ara: WhatsApp, contatos, funis, agenda, indicadores e agentes de IA ligados por API. Este arquivo é a porta de entrada para qualquer IA. O Matheus decide escopo, fornecedor, gasto, merge e deploy. O estado atual fica na descrição de cada PR aberta.
+
+Leia nesta ordem. Se um link não abrir, diga qual e não deduza o conteúdo. Os links apontam para a branch main.
+
+## Comece aqui
+
+- [Explicação para IAs](https://raw.githubusercontent.com/iaraaivendas/nexo-crm/main/docs/comunicacao-ias.md): como ler o Índex e o Mission Lock, limites e teste de compreensão
+- [Mission Lock](https://raw.githubusercontent.com/iaraaivendas/nexo-crm/main/MISSION_LOCK.md): missão, escopo, princípios e limites
+- [Índex](https://raw.githubusercontent.com/iaraaivendas/nexo-crm/main/INDEX.md): mapa de componentes, documentos e entregas
+
+## Regras de trabalho
+
+- [AGENTS](https://raw.githubusercontent.com/iaraaivendas/nexo-crm/main/AGENTS.md): instruções para agentes e diretrizes D01 a D20
+- [CLAUDE](https://raw.githubusercontent.com/iaraaivendas/nexo-crm/main/CLAUDE.md): comandos, convenções e regras do código
+- [Governance Lock](https://raw.githubusercontent.com/iaraaivendas/nexo-crm/main/GOVERNANCE_LOCK.md): autoridade, pedido por PR e gates
+- [Assets Lock](https://raw.githubusercontent.com/iaraaivendas/nexo-crm/main/ASSETS_LOCK.md): inventário de ativos e IDs
+- [Provenance Lock](https://raw.githubusercontent.com/iaraaivendas/nexo-crm/main/PROVENANCE_LOCK.md): origem das informações e provas
+- [Handoff](https://raw.githubusercontent.com/iaraaivendas/nexo-crm/main/HANDOFF.md): como parar e retomar um pedido
+
+## Estado e produto
+
+- [PRs abertas](https://github.com/iaraaivendas/nexo-crm/pulls): estado atual, provas e próximo passo
+- [SPEC](https://raw.githubusercontent.com/iaraaivendas/nexo-crm/main/docs/SPEC.md): requisitos do produto
+
+## Optional
+
+- [Guia operacional](https://raw.githubusercontent.com/iaraaivendas/nexo-crm/main/docs/governanca-operacional.md): proteção do GitHub, revisão e produção
+- [Plano](https://raw.githubusercontent.com/iaraaivendas/nexo-crm/main/docs/PLANO.md): histórico de implementação
