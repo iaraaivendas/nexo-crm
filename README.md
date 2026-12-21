@@ -11,7 +11,8 @@ CRM SaaS multiempresa da I.Ara para conversas de WhatsApp, contatos, funis, agen
 | [ASSETS_LOCK.md](ASSETS_LOCK.md) | Inventário dos ativos e suas fontes |
 | [AGENTS.md](AGENTS.md) | Orientações para agentes e colaboradores |
 | [PROVENANCE_LOCK.md](PROVENANCE_LOCK.md) | Origem das decisões e evidências |
-| [GOVERNANCE_LOCK.md](GOVERNANCE_LOCK.md) | Fluxo Pedido = PR e aprovações |
+| [GOVERNANCE_LOCK.md](GOVERNANCE_LOCK.md) | Fluxo Pedido = PR, gates e aprovações |
+| [Guia operacional](docs/governanca-operacional.md) | Configuração externa, proteção da main e produção |
 
 Os identificadores são estáveis. O estado da implantação precisa ser confirmado no ambiente de destino. O índice descreve o código da base documentada.
 
@@ -38,7 +39,7 @@ pnpm typecheck
 pnpm test
 pnpm build
 node scripts/check-governance.mjs
-node --test scripts/check-governance.test.mjs
+node --test scripts/check-governance.test.mjs scripts/check-request.test.mjs
 ```
 
 Os testes de integração exigem serviços e banco de teste conforme [CI](.github/workflows/ci.yml) e configurações dos testes. O E2E de interface pode usar mocks. O comando `pnpm --filter @nexo/web e2e:real` tem configuração própria para a API real. Consulte o workflow antes de executá-lo.
@@ -46,3 +47,7 @@ Os testes de integração exigem serviços e banco de teste conforme [CI](.githu
 ## Entrega
 
 Cada pedido recebe um ID e uma PR com escopo, critérios de aceite, evidências e reversão. A aprovação e o merge em `main` cabem ao responsável pelo projeto. O [workflow de deploy](.github/workflows/deploy.yml) aceita execução manual ou tags `prod-*`. Seu acesso e aprovação devem ser verificados no GitHub antes de qualquer implantação. Nenhuma mudança documental autoriza deploy.
+
+### Retomar um pedido com outra IA
+
+Informe o link da PR e o ID do manifesto. A IA deve conferir o HEAD, ler os locks, analisar alterações e handoff, e continuar apenas no escopo revisado. O [CI de governança](.github/workflows/governance.yml) valida os documentos e o diff em PRs. A verificação de escopo usa o evento real da PR; os testes locais exercitam cenários controlados. A obrigatoriedade só existe quando Matheus configurar e provar as proteções do GitHub.
