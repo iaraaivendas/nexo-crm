@@ -1,0 +1,39 @@
+{
+  "request_id": "NEXO-REQ-001",
+  "mission_id": "NEXO-MIS-001",
+  "repository": "iaraaivendas/nexo-crm",
+  "pr_number": 2,
+  "base_sha": "9c8535af875a148c855907e6fb02f0888a999ba2",
+  "source": "PR #2 e solicitação de evolução ECP, Coliseu e Red Team de 20/12/2026",
+  "objective": "Organizar e tornar verificáveis as regras de continuidade do Nexo CRM.",
+  "benefit": "Reduzir divergência de escopo, duplicidade, retrabalho e alegações sem evidência.",
+  "risk": "R2",
+  "acceptance": [
+    "Locks com IDs canônicos e inventário consistente.",
+    "Check documental e diff com testes positivos e negativos.",
+    "Workflow de governança sem segredos e sem mudança no deploy existente.",
+    "Revisão independente e proteções externas explicitamente pendentes até comprovação."
+  ],
+  "exclusions": [
+    "Código funcional do CRM e PR #1.",
+    "Serviços e dados de produção, segredos, migrações e integrações reais.",
+    "Mudanças administrativas de branch protection e execução de deploy."
+  ],
+  "rollback": "Reverter os commits documentais e de governança em PR autorizada; revisar regras externas antes de remover checks exigidos.",
+  "allowed_paths": [
+    ".github/workflows/governance.yml",
+    "AGENTS.md",
+    "ASSETS_LOCK.md",
+    "GOVERNANCE_LOCK.md",
+    "INDEX.md",
+    "MISSION_LOCK.md",
+    "PROVENANCE_LOCK.md",
+    "README.md",
+    "docs/governanca-operacional.md",
+    "governance/requests/NEXO-REQ-001.json",
+    "scripts/check-governance.mjs",
+    "scripts/check-governance.test.mjs",
+    "scripts/check-request.mjs",
+    "scripts/check-request.test.mjs"
+  ]
+}
