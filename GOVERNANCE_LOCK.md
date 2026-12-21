@@ -3,26 +3,34 @@
 
 ## Pedido = PR
 
-1. Registre o pedido com ID único, objetivo, escopo, exclusões e critérios de aceite.
-2. Confira a base, o [Mission Lock](MISSION_LOCK.md), os ativos e as PRs abertas.
-3. Trabalhe em branch própria a partir da base confirmada. Vincule o pedido à PR.
-4. Faça as alterações necessárias e registre os testes executados e as limitações.
-5. Solicite revisão independente proporcional ao risco. Registre o responsável pela aprovação e o plano de reversão.
-6. O responsável pelo projeto decide o merge em `main`. O deploy exige a autorização e os controles do ambiente de produção.
-7. Registre o SHA implantado e a evidência de saúde quando houver implantação autorizada.
+1. Registre o pedido original em um arquivo novo `governance/requests/NEXO-REQ-<número>.json`. Use um ID livre, missão, repositório, PR, SHA da base, origem, objetivo, benefício, arquivos exatos, exclusões, risco, aceite e reversão. Para iniciar, reserve o ID e abra a PR quando autorizado. Complete o número antes da revisão.
+2. Confira o [Mission Lock](MISSION_LOCK.md), o [INDEX](INDEX.md), a especificação, o histórico e PRs abertas. Trabalhe em branch própria atualizada a partir da base.
+3. A PR reúne um pedido e seus commits. Ao retomar a mesma PR, conserve o ID. Uma nova PR recebe um novo ID, mesmo quando retoma um pedido anterior, e cita a origem.
+4. Atualize base ou escopo apenas com revalidação e revisão. O escopo permitido deve listar exatamente os arquivos do diff, inclusive o próprio registro. Renomeações contam os caminhos antigo e novo.
+5. Registre resultados e limitações no corpo da PR. Nenhum campo ou texto de aprovação no manifesto equivale à revisão GitHub por uma identidade autorizada.
+6. Matheus decide merge e deploy. Registre o SHA implantado e a saúde em separado.
 
 ## Limites de autoridade
 
-As regras de [CLAUDE.md](CLAUDE.md) sobre produção, segredos, migrações e aprovação do Matheus permanecem válidas. Agentes podem preparar mudanças dentro do pedido autorizado. Alterar produção, integrar a `main`, modificar integrações reais ou ampliar permissões exige decisão específica do responsável. Se houver conflito entre instruções, registre a divergência e peça decisão antes da ação afetada.
+Permissões da plataforma e autorização explícita do Matheus delimitam toda ação. [CLAUDE.md](CLAUDE.md), esta governança, o Mission Lock e decisões aprovadas devem ser lidos em conjunto. A especificação e o pedido delimitam o trabalho; sugestões de IAs são propostas. Conflitos suspendem somente a ação afetada. Não reinterprete um novo prompt como emenda automática a um lock. Matheus aprova mudanças de política e escopo. Permanecem as regras originais de produção, integração Ana/Evolution, preços, segredos e migrações aditivas. Agentes não devem ter credenciais administrativas ou de produção.
 
-## Modelo para a descrição da PR
+## Gates
 
-- Pedido e missão
-- Base e SHA da entrega
-- Escopo e exclusões
-- Critérios de aceite e evidências
-- Testes executados, resultado e testes pendentes
-- Riscos e reversão
-- Responsável pela aprovação
+| Gate | Controle | Evidência |
+| --- | --- | --- |
+| G0 | Pedido, missão e base | Manifesto novo vinculado à PR, base atual |
+| G1 | Escopo e continuidade | Diff exato validado; revisão de benefício e impacto |
+| G2 | Locks, IDs e índice | Verificador documental e contraprovas |
+| G3 | Engenharia | CI existente, lint, typecheck, testes, build e E2E |
+| G4 | Segurança e dados | Contraprovas proporcionais a permissões, RLS, integrações e migrações |
+| G5 | Coliseu e Red Team | Revisão independente do SHA, riscos, reversão; controles modificados exigem revisão específica |
+| G6 | Integração | Matheus autoriza merge após checks obrigatórios, revisão e base atualizados |
+| G7 | Produção | Autorização específica, SHA/artefato, saúde, evidência e recuperação |
 
-Uma PR aberta, uma verificação de código e uma implantação são estados distintos. Registre cada estado com sua evidência.
+Risco R0 documental, R1 mudança localizada, R2 contrato/gates/API/dados/permissões, R3 produção ou impacto irreversível. Use a maior classificação aplicável. O autor propõe a classificação; o revisor verifica. PASS exige evidência; FAIL exige correção; RETEST exige nova execução; BLOCKED indica dependência ou evidência ausente. Uma checagem local nunca substitui a execução do CI nem aprovação externa. A alteração de CI desta PR é R2.
+
+Os gates G0–G2 possuem verificadores em [governance.yml](.github/workflows/governance.yml). G3 usa [ci.yml](.github/workflows/ci.yml). Os demais dependem de revisão e de controles externos descritos em [governança operacional](docs/governanca-operacional.md). A própria PR consegue modificar o verificador: proteja os arquivos de política e exija revisão independente. Não altere testes, gates ou classificação para obter um PASS artificial. Verificação omitida, pulada, antiga ou sem evidência não é aprovação.
+
+## Handoff
+
+Na descrição da PR, mantenha pedido e origem, missão, base e SHA atual, objetivo e exclusões, arquivos e critérios, evidências de testes, riscos, reversão, resultado da revisão e próximo passo. Ao trocar de IA, leia a PR e o diff antes de executar. Reaproveite evidências válidas do mesmo SHA e só repita quando o código, ambiente ou requisito mudar. Não crie tarefas nem responsáveis fictícios. Não confunda revisão técnica com autorização do Matheus.
