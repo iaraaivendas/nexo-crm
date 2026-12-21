@@ -98,13 +98,21 @@ test("Funis: cria pipeline, adiciona etapa, reordena pelo teclado e arquiva", as
   // a etapa nova entra antes de Perdido; leva para cima de Ganho pelo teclado
   const alca = page.getByRole("button", { name: "Mover Avaliação" });
   await alca.focus();
+  // cada tecla só vale depois que a tela anuncia o passo anterior; mais rápido que isso ela se perde
+  const anuncio = (texto: string) => expect(page.getByText(texto, { exact: true })).toBeAttached();
   await page.keyboard.press("Space");
+  await anuncio("Avaliação sobre a posição 3.");
   await page.keyboard.press("ArrowUp");
+  await anuncio("Avaliação sobre a posição 2.");
   await page.keyboard.press("Space");
-  const nomes = await etapas
-    .getByRole("textbox", { name: "Nome da etapa" })
-    .evaluateAll((els) => els.map((e) => (e as HTMLInputElement).value));
-  expect(nomes).toEqual(["Novo", "Avaliação", "Ganho", "Perdido"]);
+  await anuncio("Avaliação solta na posição 2.");
+  await expect
+    .poll(() =>
+      etapas
+        .getByRole("textbox", { name: "Nome da etapa" })
+        .evaluateAll((els) => els.map((e) => (e as HTMLInputElement).value)),
+    )
+    .toEqual(["Novo", "Avaliação", "Ganho", "Perdido"]);
 
   await page.getByRole("button", { name: "Salvar etapas" }).click();
   await expect(page.getByText("Etapas de Indicações salvas.")).toBeVisible();
