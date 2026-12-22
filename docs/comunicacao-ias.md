@@ -58,8 +58,8 @@ Esta tabela é um registro datado e envelhece. Confira a PR antes de usar.
 | --- | --- | --- |
 | `main` | Commit `ee12aed`, com os locks, o Índex e os verificadores da [PR #2](https://github.com/iaraaivendas/nexo-crm/pull/2), integrada em 21/12/2026 | A versão da `main` não é a versão no ar |
 | Governança | Os checks rodam no GitHub em cada PR para a `main` e em cada push nela ([execução na `main`](https://github.com/iaraaivendas/nexo-crm/actions/runs/50895020170)) | Não são obrigatórios: a `main` está sem proteção, então avisam sem impedir o merge |
-| WhatsApp | O código da `main` conversa com a Evolution, e a SPEC registra a Ana usando a Evolution fora do CRM. A Uazapi foi escolhida pelo Matheus para o Nexo em 15/12/2026, com servidor contratado, conforme o [desenho da integração](https://github.com/iaraaivendas/nexo-crm/blob/feat/uazapi-fase1/docs/superpowers/specs/2026-12-15-whatsapp-uazapi-design.md) na PR #1 | A integração com a Uazapi está na [PR #1](https://github.com/iaraaivendas/nexo-crm/pull/1), sem merge e sem teste com número real. Este documento não troca provedor |
-| Produção | Existe rotina de deploy manual ou por tag | A versão no ar não foi verificada |
+| WhatsApp | O código da `main` conversa com a Evolution, e a [SPEC](SPEC.md#problema) registra a Ana usando a Evolution fora do CRM. A Uazapi foi escolhida pelo Matheus para o Nexo em 15/12/2026, com servidor contratado, conforme o [desenho da integração](https://github.com/iaraaivendas/nexo-crm/blob/feat/uazapi-fase1/docs/superpowers/specs/2026-12-15-whatsapp-uazapi-design.md) na PR #1 | A integração com a Uazapi está na [PR #1](https://github.com/iaraaivendas/nexo-crm/pull/1), sem merge e sem teste com número real. Este documento não troca provedor |
+| Produção | Existe [rotina de deploy](../.github/workflows/deploy.yml) manual ou por tag | A versão no ar não foi verificada |
 
 ## Como ler o Mission Lock
 
