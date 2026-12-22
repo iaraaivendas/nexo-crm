@@ -1,0 +1,50 @@
+{
+  "request_id": "NEXO-REQ-004",
+  "mission_id": "NEXO-MIS-001",
+  "repository": "iaraaivendas/nexo-crm",
+  "pr_number": 4,
+  "base_sha": "ee12aede985c8826b8f147cbf5209332525628a1",
+  "source": "Sucessora da PR #3 (NEXO-REQ-003), pedida pelo Matheus em 21/12/2026: mesmo conteúdo, base atualizada para a main depois do merge da PR #2 e os dois ajustes pendentes. Aberta pela conta do Márcio porque o GitHub não deixa o Matheus aprovar uma PR aberta pela conta dele. O pedido original continua o de 21/12/2026: explicar o Índex e a estrutura do Mission Lock para que todas as LLMs possam ler.",
+  "objective": "Explicar o Índex e o Mission Lock em um texto que qualquer IA consiga ler e que o Matheus consiga entregar por link.",
+  "benefit": "Menos retrabalho e menos suposição ao trocar de IA: todas partem do mesmo mapa, dos mesmos limites e das mesmas provas.",
+  "downside": "Mais um documento para manter. Ele explica sem criar regra, a parte com data envelhece e o lock prevalece em caso de divergência.",
+  "risk": "R0",
+  "acceptance": [
+    "docs/comunicacao-ias.md explica as quatro seções do Índex e as cinco partes do Mission Lock, com fonte para cada afirmação.",
+    "A fotografia datada descreve a main depois do merge da PR #2, e a escolha da Uazapi cita onde a decisão do Matheus está registrada.",
+    "llms.txt lista os documentos em ordem de leitura, com links diretos.",
+    "Uma IA sem contexto responde corretamente perguntas que não estão no texto, inclusive as que exigem dizer que não há prova.",
+    "Nenhum lock, diretriz, verificador, rotina ou código do CRM muda.",
+    "Todos os links locais existem e o verificador documental passa."
+  ],
+  "exclusions": [
+    "Mudança em locks, AGENTS.md, CLAUDE.md, HANDOFF.md, verificadores e rotinas do GitHub.",
+    "Código do CRM, PR #1, provedor de WhatsApp, produção e segredos.",
+    "Correção das linhas do Índex que ainda descrevem a PR #2 como em revisão: fica para um pedido próprio.",
+    "Fechar a PR #3: decisão do Matheus."
+  ],
+  "rollback": "Reverter o commit desta PR remove o documento, o llms.txt e as linhas do Índex e do README, sem efeito no sistema.",
+  "slices": [
+    {
+      "id": "NEXO-REQ-004-F01",
+      "type": "Melhoria",
+      "objective": "Explicação do Índex e do Mission Lock para qualquer IA, com porta de entrada por link, sobre a main atual.",
+      "responsible": "Claude Code, em sessão do Matheus; os commits saem pela conta iaraaivendas e a PR é aberta pela conta Suamarcanotopo",
+      "reviewer": "Agente leitor independente para a compreensão, sem valor de aprovação; só o Matheus aprova escopo e regras",
+      "paths": [
+        "INDEX.md",
+        "README.md",
+        "docs/comunicacao-ias.md",
+        "governance/requests/NEXO-REQ-004.json",
+        "llms.txt"
+      ]
+    }
+  ],
+  "allowed_paths": [
+    "INDEX.md",
+    "README.md",
+    "docs/comunicacao-ias.md",
+    "governance/requests/NEXO-REQ-004.json",
+    "llms.txt"
+  ]
+}

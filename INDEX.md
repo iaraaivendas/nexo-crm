@@ -17,6 +17,7 @@
 ## Documentos
 
 - [README.md](README.md) — entrada e comandos.
+- [Explicação para IAs](docs/comunicacao-ias.md) — como ler este Índex e o Mission Lock; [llms.txt](llms.txt) é a porta de entrada por link.
 - [HANDOFF.md](HANDOFF.md) — protocolo permanente de continuidade; cada PR guarda o estado atual.
 - [MISSION_LOCK.md](MISSION_LOCK.md) — missão.
 - [ASSETS_LOCK.md](ASSETS_LOCK.md) — inventário.
