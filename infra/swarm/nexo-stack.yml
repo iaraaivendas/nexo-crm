@@ -9,7 +9,9 @@
 #   NEXO_TAG=<commit> docker stack deploy --resolve-image never -c infra/swarm/nexo-stack.yml nexo
 # As imagens são construídas no próprio servidor (nexo/<alvo>:<commit>), porque o Swarm tem um nó
 # só. Segredos ficam em /opt/nexo/.env, nunca no repositório.
-# O backup para o R2 fica em nexo-backup.yml, somado com um segundo -c quando o R2 existir.
+# Backup: o serviço "dump" guarda uma cópia diária do banco em /opt/nexo/backups (14 mais novas),
+# no mesmo servidor, até o R2 existir. Uma cópia no mesmo disco NÃO protege de perda do servidor:
+# baixe os arquivos para outra máquina enquanto não houver o backup cifrado no R2 (docs/operacao.md).
 
 x-logging: &logging
   driver: local
@@ -75,6 +77,9 @@ services:
       EVOLUTION_PUBLIC_WEBHOOK_URL: ${EVOLUTION_PUBLIC_WEBHOOK_URL:-}
       UAZAPI_ADMIN_TOKEN: ${UAZAPI_ADMIN_TOKEN:-}
       WHATSAPP_TEST_ALLOWLIST: ${WHATSAPP_TEST_ALLOWLIST:-}
+      # Teto do heap do Node abaixo do limite do container (768M): o webhook da Evolution aceita corpo
+      # de 64 MB e 6 deles ao mesmo tempo levaram a api a 709 MB sem o teto e 660 MB com ele.
+      NODE_OPTIONS: --max-old-space-size=384
     volumes:
       - data:/app/.data
     networks:
@@ -112,6 +117,22 @@ services:
 
   postgres:
     image: postgres:16.16-alpine
+    # Pool de 10 por processo (api e worker) + migração + dump: 50 conexões sobram. Medido: 64 MB em
+    # repouso e 124 MB de pico com carga.
+    command:
+      [
+        "postgres",
+        "-c",
+        "shared_buffers=64MB",
+        "-c",
+        "max_connections=50",
+        "-c",
+        "work_mem=4MB",
+        "-c",
+        "maintenance_work_mem=32MB",
+        "-c",
+        "effective_cache_size=256MB",
+      ]
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
@@ -130,7 +151,53 @@ services:
     deploy:
       resources:
         limits:
-          memory: 1G
+          memory: 512M
+    logging: *logging
+
+  # Cópia diária do banco, com o papel nexo_backup (só leitura, acima do RLS). Confere o fim do
+  # arquivo ("dump complete") antes de aceitá-lo e só então apaga as antigas. Checa de hora em hora
+  # e copia quando a mais nova passa de 20 h, então um deploy no meio do dia não gera cópia a mais.
+  dump:
+    image: postgres:16.16-alpine
+    environment:
+      PGHOST: postgres
+      PGUSER: nexo_backup
+      PGPASSWORD: ${NEXO_BACKUP_DB_PASSWORD:?}
+      PGDATABASE: nexo
+      TZ: America/Sao_Paulo
+    command:
+      - sh
+      - -c
+      - |
+        set -eu
+        # Sobe junto com o banco: espera ele aceitar conexão antes da primeira cópia.
+        until pg_isready -q -t 5; do sleep 5; done
+        while true; do
+          espera=3600
+          last=$$(ls -1t /backups/nexo-*.sql.gz 2>/dev/null | head -n 1 || true)
+          if [ -z "$$last" ] || [ -n "$$(find "$$last" -mmin +1200)" ]; then
+            f=/backups/nexo-$$(date +%Y%m%d-%H%M).sql.gz
+            if pg_dump --no-owner | gzip > "$$f.tmp" && gzip -t "$$f.tmp" && zcat "$$f.tmp" | tail -n 10 | grep -q "dump complete"; then
+              mv "$$f.tmp" "$$f"
+              ls -1t /backups/nexo-*.sql.gz | tail -n +15 | xargs -r rm -f
+              echo "backup ok: $$f"
+            else
+              rm -f "$$f.tmp"
+              echo "BACKUP FALHOU" >&2
+              # Falhou: tenta de novo em 5 minutos, não em 1 hora.
+              espera=300
+            fi
+          fi
+          sleep $$espera
+        done
+    volumes:
+      - ${NEXO_BACKUPS_DIR:-/opt/nexo/backups}:/backups
+    networks:
+      - interna
+    deploy:
+      resources:
+        limits:
+          memory: 128M
     logging: *logging
 
   redis:

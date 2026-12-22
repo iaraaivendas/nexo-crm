@@ -32,6 +32,8 @@ set -a
 . "$ENV_FILE"
 set +a
 export NEXO_TAG="$TAG" NEXO_SRC="$SRC"
+# O Swarm não cria a pasta de um bind mount: sem ela, o serviço dump não sobe.
+install -d -m 700 "${NEXO_BACKUPS_DIR:-/opt/nexo/backups}"
 HOST="${NEXO_PUBLIC_HOST:-crm.iaraautomacoes.com.br}"
 
 wait_postgres() {
