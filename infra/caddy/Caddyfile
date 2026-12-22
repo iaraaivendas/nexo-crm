@@ -1,5 +1,16 @@
 # Caddy de produção: HTTPS automático, a interface (arquivos estáticos) e o proxy da API.
 # O domínio vem de NEXO_HOST (docker-compose.prod.yml).
+# Atrás de outro proxy (servidor compartilhado, infra/swarm/nexo-stack.yml), NEXO_HOST=":80": o
+# Traefik faz o HTTPS e o Caddy só serve HTTP na rede interna. NEXO_API_UPSTREAM troca o nome da
+# API quando a rede tem outros serviços.
+{
+	servers {
+		# O IP real do cliente vem no X-Forwarded-For só quando quem conecta está numa rede privada
+		# (o proxy da frente). Direto da internet, o cabeçalho continua sendo ignorado.
+		trusted_proxies static private_ranges
+	}
+}
+
 {$NEXO_HOST:crm.iaraautomacoes.com.br} {
 	encode zstd gzip
 
@@ -23,7 +34,7 @@
 		request_body {
 			max_size 70MB
 		}
-		reverse_proxy api:3000
+		reverse_proxy {$NEXO_API_UPSTREAM:api:3000}
 	}
 
 	# API e tempo real (WebSocket incluído). O maior envio é o arquivo da caixa (16 MB).
@@ -32,7 +43,7 @@
 		request_body {
 			max_size 20MB
 		}
-		reverse_proxy api:3000
+		reverse_proxy {$NEXO_API_UPSTREAM:api:3000}
 	}
 
 	# Interface: arquivos com hash ficam em cache por um ano; o resto é revalidado,

@@ -1,0 +1,166 @@
+# Nexo num servidor compartilhado que já roda Docker Swarm com Traefik (o servidor da Ana).
+# É o docker-compose.prod.yml adaptado: o Traefik do servidor faz o HTTPS e entrega ao Caddy do
+# Nexo (NEXO_HOST=":80") pela rede externa "redeia". Só o serviço web entra nessa rede; banco,
+# Redis, api e worker ficam na rede própria do Nexo. Nada da Ana muda: tudo aqui tem o prefixo
+# "nexo_", que o nome da stack põe.
+#
+# Uso (infra/swarm/deploy.sh faz tudo isso):
+#   set -a; . /opt/nexo/.env; set +a
+#   NEXO_TAG=<commit> docker stack deploy --resolve-image never -c infra/swarm/nexo-stack.yml nexo
+# As imagens são construídas no próprio servidor (nexo/<alvo>:<commit>), porque o Swarm tem um nó
+# só. Segredos ficam em /opt/nexo/.env, nunca no repositório.
+# O backup para o R2 fica em nexo-backup.yml, somado com um segundo -c quando o R2 existir.
+
+x-logging: &logging
+  driver: local
+  options:
+    max-size: "20m"
+    max-file: "5"
+
+x-node-env: &node-env
+  NODE_ENV: production
+  DATABASE_URL: postgres://nexo:${NEXO_DB_PASSWORD:?}@postgres:5432/nexo
+  REDIS_URL: redis://redis:6379
+  APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:?}
+  BETTER_AUTH_URL: ${BETTER_AUTH_URL:?}
+  EVOLUTION_BASE_URL: ${EVOLUTION_BASE_URL:-}
+  EVOLUTION_GLOBAL_APIKEY: ${EVOLUTION_GLOBAL_APIKEY:-}
+  UAZAPI_BASE_URL: ${UAZAPI_BASE_URL:-}
+  PUBLIC_WEBHOOK_BASE_URL: ${PUBLIC_WEBHOOK_BASE_URL:-}
+  R2_ACCOUNT_ID: ${R2_ACCOUNT_ID:-}
+  R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
+  R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
+  R2_BUCKET: ${R2_BUCKET:-}
+  STORAGE_LOCAL_DIR: ${STORAGE_LOCAL_DIR:-}
+  GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+  GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+  GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-}
+
+services:
+  web:
+    image: nexo/web:${NEXO_TAG:?}
+    environment:
+      # O Traefik faz o HTTPS; o Caddy serve HTTP na rede interna.
+      NEXO_HOST: ":80"
+      # Nome completo do serviço: a rede do Traefik tem serviços de outras stacks.
+      NEXO_API_UPSTREAM: nexo_api:3000
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - interna
+      - redeia
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+      labels:
+        traefik.enable: "true"
+        traefik.docker.network: redeia
+        traefik.http.routers.nexo_web.rule: Host(`${NEXO_PUBLIC_HOST:-crm.iaraautomacoes.com.br}`)
+        traefik.http.routers.nexo_web.entrypoints: websecure
+        traefik.http.routers.nexo_web.tls.certresolver: letsencryptresolver
+        traefik.http.services.nexo_web.loadbalancer.server.port: "80"
+    logging: *logging
+
+  api:
+    image: nexo/api:${NEXO_TAG:?}
+    environment:
+      <<: *node-env
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?}
+      RESEND_API_KEY: ${RESEND_API_KEY:?}
+      SUPERADMIN_EMAIL: ${SUPERADMIN_EMAIL:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      EVOLUTION_WEBHOOK_SECRET: ${EVOLUTION_WEBHOOK_SECRET:-}
+      EVOLUTION_PUBLIC_WEBHOOK_URL: ${EVOLUTION_PUBLIC_WEBHOOK_URL:-}
+      UAZAPI_ADMIN_TOKEN: ${UAZAPI_ADMIN_TOKEN:-}
+      WHATSAPP_TEST_ALLOWLIST: ${WHATSAPP_TEST_ALLOWLIST:-}
+    volumes:
+      - data:/app/.data
+    networks:
+      - interna
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/api/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    deploy:
+      resources:
+        limits:
+          memory: 768M
+    logging: *logging
+
+  worker:
+    image: nexo/worker:${NEXO_TAG:?}
+    environment: *node-env
+    volumes:
+      - data:/app/.data
+    networks:
+      - interna
+    deploy:
+      resources:
+        limits:
+          memory: 768M
+    logging: *logging
+
+  postgres:
+    image: postgres:16.16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      NEXO_DB_PASSWORD: ${NEXO_DB_PASSWORD:?}
+      NEXO_BACKUP_DB_PASSWORD: ${NEXO_BACKUP_DB_PASSWORD:?}
+    volumes:
+      - pg:/var/lib/postgresql/data
+      # Caminho absoluto: o Swarm não aceita caminho relativo ao arquivo.
+      - ${NEXO_SRC:-/opt/nexo/src}/infra/postgres-prod:/docker-entrypoint-initdb.d:ro
+    networks:
+      - interna
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d nexo"]
+      interval: 5s
+      retries: 30
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+    logging: *logging
+
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - redis:/data
+    networks:
+      - interna
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 30
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+    logging: *logging
+
+networks:
+  # attachable: o deploy.sh roda as migrações num container avulso nesta rede.
+  interna:
+    driver: overlay
+    attachable: true
+  redeia:
+    external: true
+
+volumes:
+  pg:
+  redis:
+  data:
+  caddy_data:
+  caddy_config:
