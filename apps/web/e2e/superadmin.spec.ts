@@ -31,9 +31,7 @@ test("Superadmin cria organização com plano e entra como", async ({ page }) =>
 
   await page.getByRole("button", { name: "Entrar como superadmin em Odonto Sorriso Leve" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Painel" })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Principal" }).first()).toContainText(
-    "Odonto Sorriso Leve",
-  );
+  await expect(page.getByRole("banner").first()).toContainText("Odonto Sorriso Leve");
 });
 
 test("Superadmin: agente com chave mostrada uma vez, revogação e limites do plano", async ({

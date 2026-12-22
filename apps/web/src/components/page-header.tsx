@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { cn } from "../lib/utils.ts";
 
-/** Cabeçalho de página: título em Fraunces, linha de apoio e ações à direita. */
+/** Cabeçalho de página: título em IBM Plex Sans, linha de apoio e ações à direita. */
 export function PageHeader({
   title,
   subtitle,

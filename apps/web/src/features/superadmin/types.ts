@@ -52,18 +52,22 @@ export interface OrgPatch {
   limitOverrides?: Partial<PlanLimits>;
 }
 
-/** `POST /api/superadmin/organizations/:id/connections` */
-export interface ConnectionLink {
-  instanceName: string;
-  mode: "link" | "create";
-}
+/**
+ * `POST /api/superadmin/organizations/:id/connections`: sem `provider` vale a Evolution. Na Uazapi,
+ * `create` cria a instância e `link` vincula uma que já existe, com o token dela (vai só neste
+ * envio e nunca volta nas respostas).
+ */
+export type ConnectionLink =
+  | { provider?: "evolution"; instanceName: string; mode: "link" | "create" }
+  | { provider: "uazapi"; instanceName: string; mode: "create" }
+  | { provider: "uazapi"; instanceName: string; mode: "link"; token: string };
 
 export interface WebhookEventRow {
   id: string;
-  source: "evolution" | "agent_api";
+  source: "evolution" | "agent_api" | "uazapi";
   organization: { id: string; name: string } | null;
   event: string;
-  /** instância da Evolution ou nome do agente */
+  /** instância da Evolution ou da Uazapi, ou nome do agente */
   origin: string;
   receivedAt: string;
   processedAt: string | null;

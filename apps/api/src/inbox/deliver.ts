@@ -3,8 +3,10 @@ import { messagePreview, orgTimezone, recordMessageTimeline, withOrg } from "@ne
 import { EvolutionError, type MediaToSend } from "@nexo/evolution";
 import type { RealtimeEvent } from "@nexo/shared";
 import { mediaKey } from "@nexo/storage";
+import { UazapiError } from "@nexo/uazapi";
 import { and, eq, isNull, ne, notLike } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
+import { assertTestRecipient, senderFor } from "../whatsapp/sender.ts";
 
 type MessageRow = typeof schema.messages.$inferSelect;
 type Conversation = typeof schema.conversations.$inferSelect;
@@ -112,6 +114,15 @@ export async function createOutgoingMessage(
 }
 
 function failureText(error: unknown): string {
+  if (error instanceof UazapiError) {
+    // Nunca repete `error.message` nem o corpo: o que vai para a tela é sempre um destes textos.
+    if (error.code === "WHATSAPP_REACHOUT_TIMELOCK") {
+      return "O WhatsApp bloqueou por um tempo novas conversas neste número.";
+    }
+    if (error.status === 429) return "Muitos envios seguidos. Tente de novo em instantes.";
+    if (error.status === 401) return "Conexão da Uazapi recusada. Avise a I.Ara.";
+    return "Não foi possível enviar pelo WhatsApp.";
+  }
   if (error instanceof EvolutionError) {
     return error.status === 404
       ? "WhatsApp desconectado ou instância não encontrada"
@@ -124,8 +135,8 @@ function failureText(error: unknown): string {
 }
 
 /**
- * Envia pela Evolution uma mensagem já gravada como `enviando` e grava o
- * resultado: `enviada` com o waMessageId, ou `falhou` com o motivo.
+ * Envia, pelo provedor da conexão (Evolution ou Uazapi), uma mensagem já gravada como `enviando`
+ * e grava o resultado: `enviada` com o waMessageId, ou `falhou` com o motivo.
  */
 export async function deliverMessage(
   app: FastifyInstance,
@@ -139,6 +150,8 @@ export async function deliverMessage(
         phone: schema.contacts.phone,
         waJid: schema.contacts.waJid,
         instanceName: schema.whatsappConnections.instanceName,
+        provider: schema.whatsappConnections.provider,
+        credentialsEncrypted: schema.whatsappConnections.credentialsEncrypted,
       })
       .from(schema.messages)
       .innerJoin(schema.conversations, eq(schema.conversations.id, schema.messages.conversationId))
@@ -156,15 +169,23 @@ export async function deliverMessage(
 
   let result: { waMessageId: string } | { error: string };
   try {
-    if (!app.evolution) throw new Error("WhatsApp não configurado no servidor");
-    if (!loaded.instanceName) throw new Error("Conversa sem conexão de WhatsApp");
+    if (!loaded.instanceName || !loaded.provider) {
+      throw new Error("Conversa sem conexão de WhatsApp");
+    }
     if (!to) throw new Error("Contato sem número de WhatsApp");
+    // Antes de qualquer provedor: em desenvolvimento, só sai para os números da lista de teste.
+    assertTestRecipient(app.config.whatsappTestAllowlist, to);
+    const sender = senderFor(app, {
+      provider: loaded.provider,
+      instanceName: loaded.instanceName,
+      credentialsEncrypted: loaded.credentialsEncrypted,
+    });
     if (message.type === "text") {
-      result = await app.evolution.sendText(loaded.instanceName, to, message.text ?? "");
+      result = await sender.sendText(to, message.text ?? "");
     } else {
       const file = message.mediaKey ? await app.storage.getObject(message.mediaKey) : null;
       if (!file) throw new Error("Arquivo da mensagem não encontrado");
-      result = await app.evolution.sendMedia(loaded.instanceName, to, {
+      result = await sender.sendMedia(to, {
         mediatype: mediaTypeOf(file.contentType),
         mimetype: file.contentType,
         fileName: message.mediaFileName ?? undefined,

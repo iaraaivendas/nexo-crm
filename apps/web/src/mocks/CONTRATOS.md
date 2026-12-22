@@ -22,8 +22,12 @@ Fonte: `docs/SPEC.md` (vence em conflito) e blocos *Interfaces* do `docs/PLANO.m
 | 403 | `{ error: "no_organization" }` | usuário sem organização ativa chamando `/api/org/*` |
 | 403 | `{ error: "plan_limit", limit: LimitKey, requiredPlan: Plan | null }` | o plano não comporta a ação (abre o aviso "Disponível no plano …"; `null` quando nenhum plano comporta: "Limite do plano atingido") |
 | 403 | `{ error: "read_only" }` | item que passou do limite do plano (funil ou conexão) |
+| 403 | `{ error: "deal_forbidden", message }` | vendedor (`usuario`) editando card de outra pessoa, ou card sem responsável com algo além de se atribuir |
+| 403 | `{ error: "contact_forbidden", message }` | vendedor editando contato cujo card mais recente não é dele |
 | 404 | `{ error: "not_found" }` | id inexistente ou de outra organização |
 | 409 | `{ error: "ai_handling" }` | envio numa conversa que a Ana está conduzindo |
+| 409 | `{ error: "not_ai_handling" }` | "Assumir conversa" quando a Ana já não está atendendo |
+| 409 | `{ error: "not_paused" }` | "Devolver para a Ana" numa conversa que ninguém assumiu |
 | 409 | `{ error: "stage_in_use", stageId }` | remover etapa usada pelo mapa de um agente |
 | 409 | `{ error: "stage_has_deals", stageId, count }` | remover etapa que ainda tem cards |
 | 409 | `{ error: "fora_do_horario", openingHours: TimeRange[] }` | agendamento fora do funcionamento da unidade sem `confirmOutsideHours: true` |
@@ -99,7 +103,8 @@ Limite `users` = membros ativos + convites pendentes.
 
 ```ts
 type ConnectionStatus = "connected" | "disconnected" | "connecting";
-interface Connection { id: string; instanceName: string; phone: string | null; profileName: string | null; status: ConnectionStatus; lastEventAt: string | null; readOnly: boolean }
+type ConnectionProvider = "evolution" | "uazapi" | "meta";
+interface Connection { id: string; instanceName: string; provider: ConnectionProvider; phone: string | null; profileName: string | null; status: ConnectionStatus; lastEventAt: string | null; readOnly: boolean }
 interface ConnectionQr { status: ConnectionStatus; qrBase64: string | null /* data URL */ }
 ```
 
@@ -112,6 +117,8 @@ interface ConnectionQr { status: ConnectionStatus; qrBase64: string | null /* da
 | GET | `/api/org/conversations/:id` | — | `ConversationDetail` |
 | PATCH | `/api/org/conversations/:id` | `{ assignedTo?: string \| null, status?: "aberta" \| "resolvida" }` | `ConversationDetail` (grava timeline `atribuicao`) |
 | POST | `/api/org/conversations/:id/read` | — | `204` (zera `unread`) |
+| POST | `/api/org/conversations/:id/takeover` | — | `ConversationDetail` (`aiHandling: false`, `aiPaused: true`, atribuída a quem clicou; timeline `sistema` "assumiu a conversa") · `409 not_ai_handling` |
+| POST | `/api/org/conversations/:id/handback` | — | `ConversationDetail` (`aiPaused: false`; `aiHandling` volta se o card ainda for da Ana; timeline `sistema` "devolveu a conversa para a Ana") · `409 not_paused` |
 | GET | `/api/org/conversations/:id/messages` | `?before=<nextBefore>` (cursor opaco; data ISO ainda aceita) | `MessagePage` (50 por página, ordem crescente; mensagens no mesmo instante não se perdem) |
 | POST | `/api/org/conversations/:id/messages` | JSON `{ text }` ou multipart `file` (+ `text` opcional, ≤ 16 MB) | `201 Message` (`status: "enviando"`) · `409 ai_handling` |
 | POST | `/api/org/messages/:id/retry` | — | `Message` (`status: "enviando"`) · `409 { error: "not_failed" }` |
@@ -137,6 +144,7 @@ interface ConversationSummary {
   unread: number; lastMessageAt: string;
   lastMessage: { text: string; type: Message["type"]; author: MessageAuthor } | null;
   aiHandling: boolean;        // card no pipeline do agente, etapa aberta, sem handoff e sem humano
+  aiPaused: boolean;          // alguém clicou "Assumir conversa": a Ana fica pausada até devolverem
   handoff: Handoff | null;
   awaitingSince: string | null;
   deal: { id: string; pipelineId: string; stageId: string; stageName: string; stageColor: string } | null;
@@ -154,7 +162,7 @@ interface MessagePage { items: Message[]; nextBefore: string | null } // cursor 
 | GET | `/api/org/contacts/facets` | — | `{ tags: { name: string; count: number }[]; origins: { name: string; count: number }[] }` (registrar antes de `/:id`) |
 | POST | `/api/org/contacts` | `ContactCreate` | `201 ContactDetail` · `409 { error: "duplicate", existingId }` · `422` |
 | GET | `/api/org/contacts/:id` | — | `ContactDetail` |
-| PATCH | `/api/org/contacts/:id` | `ContactPatch` | `ContactDetail` (timeline `edicao`) |
+| PATCH | `/api/org/contacts/:id` | `ContactPatch` | `ContactDetail` (timeline `edicao`) · `403 contact_forbidden` (usuario cujo card mais recente do contato não é dele) |
 | GET | `/api/org/contacts/:id/timeline` | `?type=mensagem,etapa,handoff,agendamento,atribuicao,edicao,sistema` | `TimelineEvent[]` (mais novos primeiro) |
 | POST | `/api/org/contacts/:id/conversations` | — | `ConversationDetail` (abre ou cria na conexão padrão) |
 
@@ -198,7 +206,7 @@ type TimelineEvent = { id: string; occurredAt: string; author: TimelineAuthor } 
 | GET | `/api/org/deals` | `?pipelineId&assignedTo=<id>\|me\|none&tag&stageId&from&to&q` | `Deal[]` | todos |
 | GET | `/api/org/deals/:id` | — | `Deal` · `404` | todos |
 | POST | `/api/org/deals` | `DealCreate` | `201 Deal` · `403 read_only` | todos |
-| PATCH | `/api/org/deals/:id` | `DealPatch` | `Deal` (timeline `etapa`, evento `deal.moved`) · `403 read_only` | todos |
+| PATCH | `/api/org/deals/:id` | `DealPatch` | `Deal` (timeline `etapa`, evento `deal.moved`) · `403 read_only` · `403 deal_forbidden` | admin: todos · usuario: só o card em que é o responsável (sem responsável: só `{ assignedTo: <ele> }`) |
 
 ```ts
 interface Stage { id: string; name: string; key: string; color: string; order: number; kind: "open" | "won" | "lost"; isInitial: boolean; usedByAgent: boolean }
@@ -318,7 +326,7 @@ interface Agent { id: string; name: string; pipeline: { id: string; name: string
 | GET | `/api/superadmin/organizations/:id` | — | `OrgDetail` |
 | PATCH | `/api/superadmin/organizations/:id` | `{ plan?, limitOverrides? }` | `OrgDetail` |
 | POST | `/api/superadmin/organizations/:id/enter` | — | `200 { organizationId }` (define a organização ativa; grava `audit_log`) |
-| POST | `/api/superadmin/organizations/:id/connections` | `{ instanceName, mode: "link" \| "create" }` | `201 Connection` · `403 plan_limit whatsappConnections` |
+| POST | `/api/superadmin/organizations/:id/connections` | `{ instanceName, mode: "link" \| "create" }` (Evolution, sem `provider`) ou `{ provider: "uazapi", instanceName, mode: "create" }` ou `{ provider: "uazapi", instanceName, mode: "link", token }` | `201 Connection` (nunca traz o token) · `403 plan_limit whatsappConnections` · `409 instance_taken` · `422` (nome ou token inválido; `link` na Uazapi sem token) · `503 uazapi_not_configured` · `422 uazapi_invalid_instance` · `502 uazapi_webhook_failed` |
 | POST | `/api/superadmin/organizations/:id/agents` | `{ name, pipelineId, stageMap, fieldMap }` | `201 Agent` · `403 plan_limit agentApi` |
 | POST | `/api/superadmin/organizations/:id/agents/:agentId/keys` | — | `201 { id, prefix, plain }` (`plain` só aqui) |
 | DELETE | `/api/superadmin/organizations/:id/agents/:agentId/keys/:keyId` | — | `204` (revoga) |
@@ -333,7 +341,7 @@ interface OrgSummary {
 }
 interface OrgDetail extends OrgSummary { limits: PlanLimits; limitOverrides: Partial<PlanLimits>; connections: Connection[]; members: Member[]; agents: Agent[]; pipelines: { id: string; name: string; stages: { key: string; name: string }[] }[] /* só os ativos, etapas na ordem */ }
 interface Health {
-  events: { id: string; source: "evolution" | "agent_api"; organization: { id: string; name: string } | null; event: string; origin: string; receivedAt: string; processedAt: string | null; error: string | null }[];
+  events: { id: string; source: "evolution" | "agent_api" | "uazapi"; organization: { id: string; name: string } | null; event: string; origin: string; receivedAt: string; processedAt: string | null; error: string | null }[];
   connections: { organization: { id: string; name: string }; instanceName: string; status: ConnectionStatus; lastEventAt: string | null }[];
   googleLinks: { organization: { id: string; name: string }; userName: string; lastSyncAt: string | null; lastError: string | null }[];
   pendingEvents: { olderThanMinutes: number /* 5 */; count: number; oldestReceivedAt: string | null } /* sem processar nem erro há mais de 5 min: job perdido ou worker parado */;
@@ -384,7 +392,7 @@ Quando o PLANO não fecha com a SPEC, a SPEC venceu. O que a tela precisou e o P
 30. **Bolha enviada aparece na hora**: a resposta do `POST …/messages` entra direto no cache com `status: "enviando"`; os eventos `message.updated` trazem enviada → entregue → lida (ou falhou).
 31. **Gancho de teste do modo mock**: com `VITE_MOCKS=1` existe `window.__nexoMock.receive(conversationId?, text?)`, que simula uma mensagem do contato (o mesmo que acontece sozinho a cada ~40 s). Não existe no build de produção.
 32. **Funil na URL**: `/funil?pipelineId&stageId&assignedTo&tag&q&from&to`. `assignedTo` aceita id, `me` ou `none` (como a API); `from`/`to` são dias (`YYYY-MM-DD`, fim inclusivo) do filtro "Criado" e viram ISO com fim exclusivo em `GET /api/org/deals`, que filtra por data de criação do card. Trocar filtro substitui a entrada do histórico.
-33. **Colunas do kanban**: etapas abertas e de ganho são colunas, na ordem; as etapas de perda (no RA-15: Não compareceu e Inativo) ficam empilhadas numa coluna lateral mais estreita, como no layout. Cada coluna mostra contagem e soma dos valores (ou "Sem valor").
+33. **Colunas do kanban**: etapas abertas e de ganho são colunas, na ordem; as etapas de perda (no RA-15: Não compareceu e Inativo) ficam empilhadas numa coluna lateral mais estreita, como no layout. Cada coluna mostra contagem e soma dos valores (a soma some quando nenhum card tem valor).
 34. **Arrastar só com mouse ou caneta.** No toque, as colunas rolam na horizontal (uma por vez, com encaixe) e o card muda de etapa pelo botão "Mover card" (SPEC: "Celular: colunas roláveis na horizontal, mover por menu"). O mesmo botão é o caminho pelo teclado e leva também para outro funil (escolhe funil e etapa), como pede a SPEC F5.
 35. **Mover é otimista**: o card troca de coluna na hora e volta, com aviso, se o `PATCH` falhar. Funil só leitura (acima do limite do plano) mostra o aviso, não deixa arrastar nem criar card.
 36. **Filtro "Unidade"** do layout ficou de fora: a SPEC F5 pede responsável, tag, etapa e período, e unidade é um campo do card (aparece na segunda linha). Filtro de etapa mostra só a coluna escolhida, que é o destino dos números do Painel.
@@ -425,5 +433,5 @@ Quando o PLANO não fecha com a SPEC, a SPEC venceu. O que a tela precisou e o P
 71. **`OrgDetail.pipelines`** (só os ativos, com as etapas na ordem) foi acrescentado ao contrato: o diálogo "Novo agente" precisa escolher o funil e montar o mapa `status_funil → etapa` com as etapas reais dessa organização, e o superadmin não tem `GET /api/org/pipelines` de outra organização.
 72. **Plano e limites** (página da organização): trocar o plano e "Ajustar limites desta organização" (acordeão com os quatro limites numéricos, vazio = segue o plano, e API de agentes/módulo de IA em "segue o plano · liberado · bloqueado") vão juntos em "Salvar plano" (`PATCH { plan, limitOverrides }`). As barras de uso mostram o efeito já com os ajustes. Rebaixar não apaga nada (texto da SPEC no cartão).
 73. **Agentes e chaves**: "Novo agente" pede nome (Ana por padrão), funil, mapa `status_funil → etapa` (começa com uma linha por etapa do funil, chave = chave da etapa) e mapa de campos (`procedimento`, `unidade`, `temperatura`, `pre_reserva` por padrão). Ao criar, a tela já gera a primeira chave e a mostra. A chave completa aparece uma vez só, num diálogo com "Copiar chave" e "Já guardei"; depois, só o prefixo. "Revogar" pede confirmação. Sem API de agentes no plano, "Novo agente" abre "Disponível no plano X" antes da API (decisão 59).
-74. **"Vincular número"**: nome da instância e o modo, "Instância que já existe" (`link`) ou "Criar instância nova" (`create`); passou do limite de números do plano → aviso do plano antes da API (e `403 plan_limit` tratado igual). A conexão nova aparece em Conexões de WhatsApp; quem lê o QR é o admin em Configurações › Conexões.
-75. **Saúde** (atualiza a cada 30 s): "Eventos com erro" (origem Evolution ou API de agentes, evento, organização, instância ou agente, erro e quando chegou), cada um com "Reprocessar"; reprocessado sem erro, sai da lista. Embaixo, as conexões de WhatsApp de todas as organizações (fora do ar primeiro) e as contas Google com o último erro de sincronização.
+74. **"Vincular número"**: o rádio "Como conectar" escolhe o provedor: "Uazapi (recomendado)" (padrão), "Evolution (servidor próprio)" e "API oficial da Meta" (desabilitada, "Em breve"). Na Uazapi, "Nome da conexão" e "Criar conexão"; "Já tenho a instância" mostra "Token da instância" (`type="password"`, `autoComplete="off"`) e troca o botão para "Vincular instância". Na Evolution, nome da instância e o modo, "Instância que já existe" (`link`) ou "Criar instância nova" (`create`), como antes. O token sai do campo ao enviar, ao trocar de provedor e ao fechar o diálogo, e nenhuma resposta o devolve. Passou do limite de números do plano → aviso do plano antes da API (e `403 plan_limit` tratado igual). A conexão nova aparece em Conexões de WhatsApp com o chip do provedor ("Uazapi", "Evolution" ou "API oficial", em `Connection.provider`); quem lê o QR é o admin em Configurações › Conexões, igual nos dois provedores.
+75. **Saúde** (atualiza a cada 30 s): "Eventos com erro" (origem Evolution, Uazapi ou API de agentes, evento, organização, instância ou agente, erro e quando chegou), cada um com "Reprocessar"; reprocessado sem erro, sai da lista. Embaixo, as conexões de WhatsApp de todas as organizações (fora do ar primeiro) e as contas Google com o último erro de sincronização.

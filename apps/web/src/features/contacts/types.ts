@@ -85,6 +85,8 @@ export interface ContactCreate {
 /** `PATCH /api/org/contacts/:id` */
 export interface ContactPatch {
   name?: string;
+  /** Recusado (409 phone_locked) se o contato já conversa no WhatsApp. */
+  phone?: string;
   email?: string | null;
   origin?: string | null;
   tags?: string[];

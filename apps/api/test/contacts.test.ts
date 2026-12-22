@@ -126,6 +126,41 @@ describe("ficha do contato", () => {
     expect((await patch(contactId, { name: " " })).statusCode).toBe(422);
     expect((await patch(contactId, { email: "não-é-email" })).statusCode).toBe(422);
   });
+
+  it("PATCH de telefone normaliza, grava na linha do tempo e recusa inválido ou de outro contato", async () => {
+    const res = await patch(contactId, { phone: "(51) 99623-3390" });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().phone).toBe("+5551996233390");
+    const [ev] = await schema.withOrg(ctx.db, orgId, (tx) =>
+      tx.select().from(schema.timelineEvents).where(eq(schema.timelineEvents.contactId, contactId)),
+    );
+    expect(ev?.data).toEqual({ fields: ["phone"] });
+
+    expect((await patch(contactId, { phone: "123" })).statusCode).toBe(422);
+    const other = await seedContact(orgId, "Outro", "+5551900000002");
+    const dup = await patch(contactId, { phone: "+55 51 90000-0002" });
+    expect(dup.statusCode).toBe(409);
+    expect(dup.json()).toEqual({ error: "duplicate", existingId: other.id });
+  });
+
+  it("PATCH de telefone de contato que já conversa no WhatsApp → 409, o número é o da conversa", async () => {
+    const [conn] = await schema.withOrg(ctx.db, orgId, (tx) =>
+      tx
+        .insert(schema.whatsappConnections)
+        .values({ organizationId: orgId, instanceName: "nexo-dev", status: "connected" })
+        .returning(),
+    );
+    await schema.withOrg(ctx.db, orgId, (tx) =>
+      tx
+        .insert(schema.conversations)
+        .values({ organizationId: orgId, connectionId: conn?.id, contactId }),
+    );
+    const res = await patch(contactId, { phone: "+5551996233390" });
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error).toBe("phone_locked");
+    // o nome continua editável
+    expect((await patch(contactId, { name: "Paciente Novo" })).statusCode).toBe(200);
+  });
 });
 
 const get = (url: string) => ctx.app.inject({ method: "GET", url, headers: { cookie: me.cookie } });
@@ -273,6 +308,8 @@ describe("linha do tempo", () => {
           stageId: (await schema.initialStage(tx, p.id))?.id ?? "",
           contactId,
           title: "Paciente Teste",
+          // o vendedor só edita o contato cujo card mais recente é dele
+          assignedTo: me.userId,
         })
         .returning();
       await tx.insert(schema.timelineEvents).values({
@@ -285,7 +322,7 @@ describe("linha do tempo", () => {
         data: {
           pipelineName: "Vendas",
           from: null,
-          to: { name: "Novo", color: "#9FB1B1" },
+          to: { name: "Novo", color: "#2F6FB0" },
           fromPipelineName: null,
           note: null,
         },

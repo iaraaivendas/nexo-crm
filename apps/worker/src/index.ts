@@ -15,6 +15,7 @@ import {
   QUEUE_NAMES,
 } from "@nexo/shared";
 import { createStorage, storageConfigFromEnv } from "@nexo/storage";
+import { createUazapiClient, uazapiWebhookUrl } from "@nexo/uazapi";
 import { Queue, Worker } from "bullmq";
 import { Redis } from "ioredis";
 import { applyAgentLeadEvent } from "./agent/apply-lead-event.ts";
@@ -25,6 +26,7 @@ import { checkConnectionStates } from "./maintenance/connection-state.ts";
 import { failStuckSends, requeueEvent, requeueStuckEvents } from "./maintenance/sweep.ts";
 import { downloadMedia, markMediaFailed } from "./media/download.ts";
 import { createPublisher } from "./publish.ts";
+import { processUazapiEvent } from "./uazapi/handlers.ts";
 
 const env = process.env;
 const isProduction = env.NODE_ENV === "production";
@@ -51,6 +53,13 @@ const evolution =
         apiKey: env.EVOLUTION_GLOBAL_APIKEY,
       })
     : null;
+// Baixa mídia e confere o estado e o aviso das conexões: usa o token de cada instância, então não
+// precisa do token de administrador.
+const uazapi = env.UAZAPI_BASE_URL ? createUazapiClient({ baseUrl: env.UAZAPI_BASE_URL }) : null;
+// A mesma base pública da API: a conferência monta a URL do aviso igual à que a API gravou na Uazapi.
+const publicWebhookBase = env.PUBLIC_WEBHOOK_BASE_URL || null;
+const webhookUrl = (connectionId: string, secret: string) =>
+  publicWebhookBase ? uazapiWebhookUrl(publicWebhookBase, connectionId, secret) : null;
 
 const cipher = createCipher(encryptionKey);
 const google =
@@ -76,20 +85,22 @@ const mediaQueue = new Queue<MediaJob>(QUEUE_NAMES.mediaDownload, {
   },
 });
 
+const enqueueMedia = async (media: MediaJob) => {
+  await mediaQueue.add("download", media, { jobId: media.messageId });
+};
+
 // Concorrência 1: eventos da Evolution processados na ordem em que chegaram.
 const evolutionWorker = new Worker<EventJob>(
   QUEUE_NAMES.evolutionEvents,
-  (job) =>
-    processEvolutionEvent(
-      {
-        db,
-        publish,
-        enqueueMedia: async (media) => {
-          await mediaQueue.add("download", media, { jobId: media.messageId });
-        },
-      },
-      job.data.eventId,
-    ),
+  (job) => processEvolutionEvent({ db, publish, enqueueMedia }, job.data.eventId),
+  { connection, prefix: "nexo", concurrency: 1 },
+);
+
+// Concorrência 1: eventos da Uazapi, também na ordem em que chegaram. Não precisa do cliente
+// da Evolution: o que o aviso traz já basta para gravar a mensagem.
+const uazapiWorker = new Worker<EventJob>(
+  QUEUE_NAMES.uazapiEvents,
+  (job) => processUazapiEvent({ db, publish, enqueueMedia }, job.data.eventId),
   { connection, prefix: "nexo", concurrency: 1 },
 );
 
@@ -100,12 +111,11 @@ const agentWorker = new Worker<EventJob>(
   { connection, prefix: "nexo", concurrency: 1 },
 );
 
+// Roda sempre que há armazenamento. A Evolution e a Uazapi são opcionais: a mídia de uma conexão
+// cujo provedor não está configurado lança e o BullMQ tenta de novo.
 const mediaWorker = new Worker<MediaJob>(
   QUEUE_NAMES.mediaDownload,
-  async (job) => {
-    if (!evolution) throw new Error("EVOLUTION_BASE_URL/EVOLUTION_GLOBAL_APIKEY não definidas");
-    await downloadMedia({ db, evolution, storage, publish }, job.data);
-  },
+  (job) => downloadMedia({ db, evolution, uazapi, cipher, storage, publish }, job.data),
   { connection, prefix: "nexo", concurrency: 3 },
 );
 
@@ -139,6 +149,9 @@ if (google) {
 evolutionWorker.on("failed", (job, error) => {
   console.error(`[worker] evento ${job?.id} falhou`, error);
 });
+uazapiWorker.on("failed", (job, error) => {
+  console.error(`[worker] evento da Uazapi ${job?.id} falhou`, error);
+});
 agentWorker.on("failed", (job, error) => {
   console.error(`[worker] evento de agente ${job?.id} falhou`, error);
 });
@@ -153,7 +166,8 @@ mediaWorker.on("failed", (job, error) => {
 
 // Manutenção: a cada minuto, devolve à fila os eventos que ficaram sem job e marca como
 // falhos os envios presos em "enviando"; a cada 3 min, confere o estado das conexões na
-// Evolution (o aviso "WhatsApp desconectado" não depende só do webhook chegar).
+// Evolution e na Uazapi (o aviso "WhatsApp desconectado" não depende só do webhook chegar) e
+// religa o aviso que a Uazapi tenha desligado.
 const MAINTENANCE_QUEUE = "maintenance";
 const eventQueueOptions = {
   connection,
@@ -169,6 +183,7 @@ const eventQueueOptions = {
 const eventQueues: Record<WebhookSource, Queue<EventJob>> = {
   evolution: new Queue<EventJob>(QUEUE_NAMES.evolutionEvents, eventQueueOptions),
   agent_api: new Queue<EventJob>(QUEUE_NAMES.agentEvents, eventQueueOptions),
+  uazapi: new Queue<EventJob>(QUEUE_NAMES.uazapiEvents, eventQueueOptions),
 };
 const maintenanceQueue = new Queue(MAINTENANCE_QUEUE, { connection, prefix: "nexo" });
 const maintenanceWorker = new Worker(
@@ -185,10 +200,18 @@ const maintenanceWorker = new Worker(
           `[worker] varredura: ${requeued} evento(s) devolvido(s) à fila, ${failed} envio(s) preso(s) marcado(s) como falha`,
         );
       }
-    } else if (job.name === "connection-state" && evolution) {
-      const changed = await checkConnectionStates({ db, evolution, publish });
-      if (changed)
-        console.log(`[worker] estado de ${changed} conexão(ões) corrigido pela Evolution`);
+    } else if (job.name === "connection-state" && (evolution || uazapi)) {
+      const changed = await checkConnectionStates({
+        db,
+        publish,
+        cipher,
+        evolution,
+        uazapi,
+        webhookUrl,
+      });
+      if (changed) {
+        console.log(`[worker] estado de ${changed} conexão(ões) corrigido pelo provedor`);
+      }
     }
   },
   { connection, prefix: "nexo", concurrency: 1 },
@@ -197,7 +220,7 @@ const scheduled = { removeOnComplete: 100, removeOnFail: 500 };
 maintenanceQueue
   .upsertJobScheduler("sweep", { every: 60_000 }, { name: "sweep", data: {}, opts: scheduled })
   .catch((error) => console.error("[worker] não agendou a varredura", error));
-if (evolution) {
+if (evolution || uazapi) {
   maintenanceQueue
     .upsertJobScheduler(
       "connection-state",
@@ -218,12 +241,13 @@ googlePollWorker.on("failed", (_job, error) => {
 });
 
 console.log(
-  `Nexo worker iniciado (armazenamento: ${storage.driver}; Google: ${google ? "ligado" : "desligado"})`,
+  `Nexo worker iniciado (armazenamento: ${storage.driver}; Google: ${google ? "ligado" : "desligado"}; Uazapi: ${uazapi ? "ligada" : "desligada"})`,
 );
 
 async function shutdown() {
   await Promise.all([
     evolutionWorker.close(),
+    uazapiWorker.close(),
     agentWorker.close(),
     mediaWorker.close(),
     googleSyncWorker.close(),
@@ -236,6 +260,7 @@ async function shutdown() {
     maintenanceQueue.close(),
     eventQueues.evolution.close(),
     eventQueues.agent_api.close(),
+    eventQueues.uazapi.close(),
   ]);
   publisher.disconnect();
   connection.disconnect();

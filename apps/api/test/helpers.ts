@@ -35,6 +35,9 @@ export const testConfig: AppConfig = {
     webhookSecret: "segredo-do-webhook-de-teste",
     publicWebhookUrl: null,
   },
+  uazapi: { baseUrl: null, adminToken: null },
+  publicWebhookBaseUrl: null,
+  whatsappTestAllowlist: [],
   storage: { r2: null, localDir: mkdtempSync(join(tmpdir(), "nexo-api-storage-")) },
   google: null,
 };
@@ -65,6 +68,7 @@ export async function createTestApp(
       mails.push(mail);
     },
     evolution: null,
+    uazapi: null,
     queues,
     realtime,
     ...deps,

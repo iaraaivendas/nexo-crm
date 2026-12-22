@@ -5,6 +5,7 @@ import { useState } from "react";
 import { AgentCard } from "../../../components/agents/agent-card.tsx";
 import { Avatar } from "../../../components/avatar.tsx";
 import { CfgCard } from "../../../components/config/parts.tsx";
+import { ProviderChip } from "../../../components/connections/provider-chip.tsx";
 import { PageHeader } from "../../../components/page-header.tsx";
 import { showPlanLimit } from "../../../components/plan-limit-dialog.tsx";
 import { EmptyState, ErrorState, errorMessage } from "../../../components/states.tsx";
@@ -131,6 +132,7 @@ function ConnectionsCard({ org }: { org: OrgDetail }) {
                 <span className="connrow-title">
                   <strong className="mono">{c.instanceName}</strong>
                   <span className={cn("chip", CONN[c.status].chip)}>{CONN[c.status].text}</span>
+                  <ProviderChip provider={c.provider} />
                   {c.readOnly ? <span className="chip chip-mute">só leitura</span> : null}
                 </span>
                 <span className="muted connrow-meta">

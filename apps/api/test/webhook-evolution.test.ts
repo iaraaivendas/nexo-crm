@@ -59,6 +59,30 @@ describe("POST /webhooks/evolution/:secret", () => {
     expect(await events()).toHaveLength(0);
   });
 
+  it("instância com o nome de uma conexão Uazapi → igual a desconhecida: 200, nada gravado, nada na fila", async () => {
+    // Conexão Uazapi não tem apikey: sem o filtro de provedor o aviso da Evolution seria aceito
+    // e gravado na organização dela.
+    const org = await seedOrganization(ctx.db, { plan: "premium" });
+    await schema.withOrg(ctx.db, org.id, (tx) =>
+      tx.insert(schema.whatsappConnections).values({
+        organizationId: org.id,
+        instanceName: "x",
+        provider: "uazapi",
+        credentialsEncrypted: ctx.app.cipher.encrypt("TOKEN-DA-INSTANCIA"),
+      }),
+    );
+
+    const desconhecida = await post({ ...fixture("connection.update"), instance: "desconhecida" });
+    const res = await post({ ...fixture("connection.update"), instance: "x" });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.statusCode).toBe(desconhecida.statusCode);
+    expect(res.json()).toEqual(desconhecida.json());
+    expect(await events()).toHaveLength(0);
+    const counts = await ctx.queues?.evolutionEvents.getJobCounts("waiting", "delayed", "active");
+    expect((counts?.waiting ?? 0) + (counts?.delayed ?? 0) + (counts?.active ?? 0)).toBe(0);
+  });
+
   it("apikey que não bate com a da conexão → 200 e descarta", async () => {
     await connection();
     const res = await post({ ...fixture("connection.update"), apikey: "OUTRA" });

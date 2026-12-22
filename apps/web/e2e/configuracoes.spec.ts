@@ -14,10 +14,7 @@ async function loginNoPlano(page: Page, plano: "essencial" | "profissional" | "p
 }
 
 async function abrirSecao(page: Page, secao: string) {
-  await page
-    .getByRole("navigation", { name: "Principal" })
-    .getByRole("link", { name: "Configurações" })
-    .click();
+  await page.getByRole("banner").getByRole("link", { name: "Configurações" }).click();
   await page
     .getByRole("navigation", { name: "Seções de configuração" })
     .getByRole("link", { name: secao })
@@ -236,10 +233,7 @@ test("Agenda e unidades, Minha conta e Organização", async ({ page }) => {
 
 test("Usuário sem papel de admin só vê Minha conta", async ({ page }) => {
   await login(page, USUARIO);
-  await page
-    .getByRole("navigation", { name: "Principal" })
-    .getByRole("link", { name: "Configurações" })
-    .click();
+  await page.getByRole("banner").getByRole("link", { name: "Configurações" }).click();
   await expect(page).toHaveURL(/\/configuracoes\/minha-conta/);
   const secoes = page.getByRole("navigation", { name: "Seções de configuração" });
   await expect(secoes.getByRole("link")).toHaveCount(1);

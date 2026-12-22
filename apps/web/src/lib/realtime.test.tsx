@@ -165,4 +165,27 @@ describe("useRealtimeInvalidation", () => {
       expect.arrayContaining([["conversation", "c1"], ["contact", "k1"], ["deals"]]),
     );
   });
+
+  it("card movido recarrega o funil, mas não no meio de uma gravação de card desta tela", () => {
+    vi.stubGlobal("WebSocket", FakeSocket);
+    const qc = new QueryClient();
+    const invalidate = vi.spyOn(qc, "invalidateQueries");
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={qc}>{children}</QueryClientProvider>
+    );
+    renderHook(() => useRealtimeInvalidation("org-a"), { wrapper });
+    const moved = { type: "deal.moved", dealId: "d1", pipelineId: "p1", stageId: "s1" };
+    const emit = () => FakeSocket.all[0]?.onmessage?.({ data: JSON.stringify(moved) });
+    const reloads = () =>
+      invalidate.mock.calls.filter(([filters]) => filters?.queryKey?.[0] === "deals").length;
+
+    emit();
+    expect(reloads()).toBe(1);
+    void qc
+      .getMutationCache()
+      .build(qc, { mutationKey: ["deal-update"], mutationFn: () => new Promise(() => {}) })
+      .execute(undefined);
+    emit();
+    expect(reloads()).toBe(1);
+  });
 });

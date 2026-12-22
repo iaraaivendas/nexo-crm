@@ -4,6 +4,7 @@
  * Contratos: `src/mocks/CONTRATOS.md`.
  */
 import {
+  INSTANCE_NAME_PATTERN,
   type LimitKey,
   normalizePhone,
   PLAN_LIMITS,
@@ -12,6 +13,7 @@ import {
 } from "@nexo/shared";
 import type { AppointmentInput, AppointmentStatus, TimeRange } from "../features/agenda/types.ts";
 import type { MemberRole } from "../features/auth/types.ts";
+import type { ConnectionProvider } from "../features/connections/types.ts";
 import type { DealFields } from "../features/deals/types.ts";
 import type { StageInput } from "../features/pipelines/types.ts";
 import { computeDashboard } from "./dashboard.ts";
@@ -79,6 +81,32 @@ const planLimit = (limit: LimitKey, needed: number | true): Result =>
 
 const nowIso = () => new Date().toISOString();
 const str = (v: unknown): string | undefined => (typeof v === "string" ? v : undefined);
+
+/**
+ * Quem edita cards e contatos (mesma regra da API, apps/api/src/deals/permissions.ts): dono e
+ * gestor (admin) e superadmin editam tudo; o vendedor (usuario) só o card em que é o responsável
+ * e, no card sem responsável, só se atribui. O contato segue o card mais recente dele.
+ */
+const DEAL_FORBIDDEN = {
+  error: "deal_forbidden",
+  message: "Só o responsável, o gestor ou o dono editam este card.",
+};
+const CONTACT_FORBIDDEN = {
+  error: "contact_forbidden",
+  message: "Só o responsável pelo card, o gestor ou o dono editam este contato.",
+};
+const editsAll = (user: DbUser, role: MemberRole) => role === "admin" || user.role === "superadmin";
+function canEditDeal(
+  user: DbUser,
+  role: MemberRole,
+  deal: { assignedTo: string | null },
+  body: Record<string, unknown>,
+): boolean {
+  if (editsAll(user, role)) return true;
+  if (deal.assignedTo) return deal.assignedTo === user.id;
+  const keys = Object.keys(body).filter((k) => body[k] !== undefined);
+  return keys.length === 1 && keys[0] === "assignedTo" && body.assignedTo === user.id;
+}
 
 /* ── Tabela de rotas ─────────────────────────────────────────────────── */
 
@@ -527,6 +555,53 @@ on("PATCH", "/api/org/conversations/:id", "org", ({ db, org, params, body, user 
   return ok(convDetail(db, c));
 });
 
+/** "Assumir conversa": a conversa passa para quem clicou e a Ana fica pausada no contato. */
+on("POST", "/api/org/conversations/:id/takeover", "org", ({ db, org, params, user }) => {
+  const c = orgConvs(db, org).find((x) => x.id === params.id);
+  if (!c) return notFound();
+  if (!c.aiHandling) return fail(409, { error: "not_ai_handling" });
+  c.aiHandling = false;
+  c.aiPaused = true;
+  c.assignedTo = user.id;
+  aiTimeline(db, org, c.contactId, user, "assumiu a conversa");
+  publish({ type: "conversation.updated", conversationId: c.id });
+  return ok(convDetail(db, c));
+});
+
+/** "Devolver para a Ana": a Ana volta a conduzir se o card ainda for dela (etapa aberta, sem bastão). */
+on("POST", "/api/org/conversations/:id/handback", "org", ({ db, org, params, user }) => {
+  const c = orgConvs(db, org).find((x) => x.id === params.id);
+  if (!c) return notFound();
+  if (!c.aiPaused) return fail(409, { error: "not_paused" });
+  const agentPipelines = new Set(
+    db.agents.filter((a) => a.orgId === org.id).map((a) => a.pipelineId),
+  );
+  const deal = db.deals
+    .filter((d) => d.contactId === c.contactId && agentPipelines.has(d.pipelineId))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+  const stage = deal
+    ? db.pipelines.find((p) => p.id === deal.pipelineId)?.stages.find((s) => s.id === deal.stageId)
+    : undefined;
+  c.aiPaused = false;
+  c.aiHandling = Boolean(stage && stage.kind === "open" && !deal?.handoff?.active);
+  aiTimeline(db, org, c.contactId, user, "devolveu a conversa para a Ana");
+  publish({ type: "conversation.updated", conversationId: c.id });
+  return ok(convDetail(db, c));
+});
+
+function aiTimeline(db: Db, org: DbOrg, contactId: string, user: DbUser, text: string) {
+  db.timeline.push({
+    id: newId("tl"),
+    orgId: org.id,
+    contactId,
+    dealId: null,
+    type: "sistema",
+    occurredAt: nowIso(),
+    author: { type: "user", id: user.id, name: user.name },
+    data: { text },
+  } as DbTimeline);
+}
+
 on("POST", "/api/org/conversations/:id/read", "org", ({ db, org, params }) => {
   const c = orgConvs(db, org).find((x) => x.id === params.id);
   if (!c) return notFound();
@@ -717,10 +792,26 @@ on("GET", "/api/org/contacts/:id", "org", ({ db, org, params }) => {
   return c ? ok(toContactDetail(db, c)) : notFound();
 });
 
-on("PATCH", "/api/org/contacts/:id", "org", ({ db, org, params, body, user }) => {
+on("PATCH", "/api/org/contacts/:id", "org", ({ db, org, params, body, user, role }) => {
   const c = db.contacts.find((x) => x.id === params.id && x.orgId === org.id);
   if (!c) return notFound();
+  const latest = mainDeal(db, c.id);
+  if (latest && !editsAll(user, role) && latest.assignedTo !== user.id)
+    return fail(403, CONTACT_FORBIDDEN);
   const changed: string[] = [];
+  if (body.phone !== undefined) {
+    const phone = normalizePhone(str(body.phone) ?? "");
+    if (!phone) return invalid("phone", "Telefone inválido. Use DDD e número.");
+    if (phone !== c.phone) {
+      // como na API: o número de quem já conversa é o da conversa
+      if (db.conversations.some((x) => x.contactId === c.id))
+        return fail(409, { error: "phone_locked" });
+      const dup = db.contacts.find((x) => x.orgId === org.id && x.phone === phone);
+      if (dup) return fail(409, { error: "duplicate", existingId: dup.id });
+      c.phone = phone;
+      changed.push("telefone");
+    }
+  }
   if (body.name !== undefined) {
     const name = str(body.name)?.trim();
     if (!name) return invalid("name", "Informe o nome");
@@ -849,7 +940,7 @@ on("POST", "/api/org/pipelines", "admin", ({ db, org, body }) => {
         id: `${id}_novo`,
         key: "novo",
         name: "Novo",
-        color: "#9FB1B1",
+        color: "#2F6FB0",
         order: 0,
         kind: "open",
         isInitial: true,
@@ -858,7 +949,7 @@ on("POST", "/api/org/pipelines", "admin", ({ db, org, body }) => {
         id: `${id}_ganho`,
         key: "ganho",
         name: "Ganho",
-        color: "#0E6E63",
+        color: "#2E8B57",
         order: 1,
         kind: "won",
         isInitial: false,
@@ -867,7 +958,7 @@ on("POST", "/api/org/pipelines", "admin", ({ db, org, body }) => {
         id: `${id}_perdido`,
         key: "perdido",
         name: "Perdido",
-        color: "#B9C6C4",
+        color: "#7B7F80",
         order: 2,
         kind: "lost",
         isInitial: false,
@@ -1049,9 +1140,10 @@ on("POST", "/api/org/deals", "org", ({ db, org, body, user }) => {
   return created(toDeal(db, d));
 });
 
-on("PATCH", "/api/org/deals/:id", "org", ({ db, org, params, body, user }) => {
+on("PATCH", "/api/org/deals/:id", "org", ({ db, org, params, body, user, role }) => {
   const d = db.deals.find((x) => x.id === params.id && x.orgId === org.id);
   if (!d) return notFound();
+  if (!canEditDeal(user, role, d, body)) return fail(403, DEAL_FORBIDDEN);
   if (readOnlyPipelineIds(db, org).has(d.pipelineId)) return fail(403, { error: "read_only" });
   const fromPipeline = orgPipelines(db, org).find((x) => x.id === d.pipelineId) as DbPipeline;
   const fromStage = fromPipeline.stages.find((s) => s.id === d.stageId);
@@ -1471,9 +1563,25 @@ on(
   ({ db, params, body }) => {
     const org = findOrg(db, params.id);
     if (!org) return notFound();
+    // sem `provider` vale a Evolution; na Uazapi, `link` exige o token da instância
+    const provider: ConnectionProvider | null =
+      body.provider === undefined || body.provider === "evolution"
+        ? "evolution"
+        : body.provider === "uazapi"
+          ? "uazapi"
+          : null;
+    if (!provider) return invalid("provider", "Escolha como conectar");
+    if (body.mode !== "link" && body.mode !== "create")
+      return invalid("mode", "Escolha criar ou vincular");
     const instanceName = str(body.instanceName)?.trim() ?? "";
-    if (!/^[a-z0-9-]{3,40}$/.test(instanceName))
-      return invalid("instanceName", "Use letras minúsculas, números e hífens");
+    if (!INSTANCE_NAME_PATTERN.test(instanceName))
+      return invalid("instanceName", "Use de 2 a 64 letras, números, _ ou -");
+    // o token só é conferido aqui: o mock nunca o guarda nem o devolve
+    if (provider === "uazapi" && body.mode === "link" && !(str(body.token)?.trim() ?? ""))
+      return invalid("token", "Informe o token da instância");
+    // o nome é único entre todas as organizações e provedores
+    if (db.connections.some((c) => c.instanceName === instanceName))
+      return fail(409, { error: "instance_taken" });
     const count = db.connections.filter((c) => c.orgId === org.id).length;
     if (count + 1 > limitsOf(org).whatsappConnections)
       return planLimit("whatsappConnections", count + 1);
@@ -1481,6 +1589,7 @@ on(
       id: newId("c"),
       orgId: org.id,
       instanceName,
+      provider,
       phone: null,
       profileName: null,
       status: "disconnected" as const,

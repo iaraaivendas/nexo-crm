@@ -14,9 +14,9 @@ export interface StageSeed {
 
 /** Todo funil novo nasce com Novo (inicial), Ganho e Perdido. */
 export const NEW_PIPELINE_STAGES: StageSeed[] = [
-  { key: "novo", name: "Novo", color: "#9FB1B1", order: 0, kind: "open", isInitial: true },
-  { key: "ganho", name: "Ganho", color: "#0E6E63", order: 1, kind: "won", isInitial: false },
-  { key: "perdido", name: "Perdido", color: "#B9C6C4", order: 2, kind: "lost", isInitial: false },
+  { key: "novo", name: "Novo", color: "#2F6FB0", order: 0, kind: "open", isInitial: true },
+  { key: "ganho", name: "Ganho", color: "#2E8B57", order: 1, kind: "won", isInitial: false },
+  { key: "perdido", name: "Perdido", color: "#7B7F80", order: 2, kind: "lost", isInitial: false },
 ];
 
 export async function createPipeline(

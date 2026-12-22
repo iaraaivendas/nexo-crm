@@ -4,8 +4,6 @@
 @import "@fontsource/ibm-plex-sans/400-italic.css";
 @import "@fontsource/ibm-plex-sans/500.css";
 @import "@fontsource/ibm-plex-sans/600.css";
-@import "@fontsource/fraunces/500.css";
-@import "@fontsource/fraunces/600.css";
 @import "@fontsource/ibm-plex-mono/400.css";
 @import "@fontsource/ibm-plex-mono/500.css";
 @import "./styles/transitions.css";
@@ -52,7 +50,7 @@
   --r-xl: 16px;
 
   --font-text: "IBM Plex Sans", system-ui, sans-serif;
-  --font-title: "Fraunces", "Iowan Old Style", Georgia, serif;
+  --font-title: var(--font-text);
   --font-num: "IBM Plex Mono", ui-monospace, monospace;
 
   /* micro-interações (design system): passo do botão, elevação do card */
@@ -82,10 +80,10 @@
   --radius: 12px;
 
   /* transitions-dev: cores dos componentes ajustadas ao tema */
-  --tabs-bar-bg: var(--line-2);
-  --tabs-pill-bg: var(--ink);
+  --tabs-bar-bg: transparent;
+  --tabs-pill-bg: var(--accent);
   --tabs-text-muted: var(--ink-2);
-  --tabs-text-active: #ffffff;
+  --tabs-text-active: var(--ink);
   --tt-bg: var(--ink);
   --tt-fg: #ffffff;
   --shimmer-base: #0a554c;
@@ -102,6 +100,10 @@
   --color-surface: var(--surface);
   --color-ink: var(--ink);
   --color-ink-2: var(--ink-2);
+  /* tons do layout de referência do Pipefy (components/pipefy) */
+  --color-ink-3: #8a9799;
+  --color-chip: #eeeae1;
+  --color-primary-hover: #0b5a51;
   --color-muted-ink: var(--muted-ink);
   --color-nav: var(--nav);
   --color-line: var(--line);

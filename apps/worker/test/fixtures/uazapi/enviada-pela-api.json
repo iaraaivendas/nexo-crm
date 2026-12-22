@@ -1,0 +1,28 @@
+{
+  "EventType": "messages",
+  "owner": "5511999990000",
+  "token": "T1",
+  "BaseUrl": "https://srv.uazapi.com",
+  "instanceName": "nexo-teste",
+  "chat": {
+    "id": "r1",
+    "wa_chatid": "5511888888888@s.whatsapp.net",
+    "wa_name": "Cliente Teste",
+    "wa_isGroup": false
+  },
+  "message": {
+    "id": "5511999990000:3EB0API000001",
+    "chatid": "5511888888888@s.whatsapp.net",
+    "sender": "5511999990000@s.whatsapp.net",
+    "senderName": "Empresa",
+    "fromMe": true,
+    "isGroup": false,
+    "wasSentByApi": true,
+    "messageTimestamp": 1765800000000,
+    "fileURL": "",
+    "messageid": "3EB0API000001",
+    "messageType": "ExtendedTextMessage",
+    "text": "Mensagem enviada pelo CRM",
+    "content": "Mensagem enviada pelo CRM"
+  }
+}

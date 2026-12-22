@@ -66,6 +66,8 @@ export interface ConversationSummary {
   lastMessage: { text: string; type: MessageType; author: MessageAuthor } | null;
   /** a Ana está conduzindo: card no pipeline do agente, sem handoff, etapa aberta */
   aiHandling: boolean;
+  /** alguém assumiu a conversa ("Assumir conversa"): a Ana fica pausada até devolverem */
+  aiPaused: boolean;
   handoff: Handoff | null;
   /** contato falou por último e espera um humano desde este instante */
   awaitingSince: string | null;

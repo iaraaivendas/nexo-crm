@@ -25,7 +25,7 @@ test("superadmin entra com o código do app autenticador; código errado mostra 
   await expect(page.getByRole("heading", { level: 1, name: "Organizações" })).toBeVisible();
 });
 
-const NAV = ["Painel", "Caixa", "Funil", "Contatos", "Agenda", "Relatórios", "Configurações"];
+const NAV = ["Painel", "Caixa", "Funil", "Contatos", "Agenda", "Relatórios"];
 
 test("sem sessão vai para o login e, ao entrar, mostra o Painel e a navegação", async ({
   page,
@@ -43,6 +43,8 @@ test("sem sessão vai para o login e, ao entrar, mostra o Painel e a navegação
   for (const label of NAV) {
     await expect(nav.getByRole("link", { name: label, exact: false }).first()).toBeVisible();
   }
+  // Configurações é a engrenagem da barra do topo, como no Pipefy
+  await expect(page.getByRole("banner").getByRole("link", { name: "Configurações" })).toBeVisible();
 });
 
 test("senha errada mostra o erro", async ({ page }) => {

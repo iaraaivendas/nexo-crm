@@ -57,7 +57,11 @@ test("Agenda: o pedido da Ana no card abre o formulário preenchido", async ({ p
     .getByRole("navigation", { name: "Principal" })
     .getByRole("link", { name: "Funil" })
     .click();
-  const link = page.locator(".kcard-pre-link").first();
+  // o card mostra o pedido; o link para a Agenda fica no card aberto
+  const card = page.locator("[data-deal-id]", { hasText: "Pedido da Ana" }).first();
+  await expect(card).toBeVisible();
+  await card.click();
+  const link = page.getByRole("dialog").getByRole("link", { name: "Criar agendamento" });
   await expect(link).toBeVisible();
   await link.click();
 

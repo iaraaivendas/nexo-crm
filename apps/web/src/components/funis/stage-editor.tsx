@@ -43,14 +43,14 @@ const KIND_LABEL: Record<StageKind, string> = {
   lost: "Perda",
 };
 const PALETTE = [
-  "#9FB1B1",
-  "#7AA7C7",
-  "#C9A227",
-  "#C26A0E",
+  "#2F6FB0",
+  "#7A4FB5",
   "#0E6E63",
-  "#14262B",
-  "#B3261E",
-  "#B9C6C4",
+  "#C26A0E",
+  "#2E8B57",
+  "#4A6B8A",
+  "#B4443A",
+  "#7B7F80",
 ];
 
 /** "pela Ana" / "pelo agente Sofia" */
@@ -166,7 +166,7 @@ export function StageEditor({
         uid,
         name: "",
         key: "",
-        color: PALETTE[list.length % PALETTE.length] ?? "#9FB1B1",
+        color: PALETTE[list.length % PALETTE.length] ?? "#2F6FB0",
         order: 0,
         kind: "open",
         isInitial: false,

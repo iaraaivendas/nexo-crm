@@ -5,6 +5,7 @@ import { installShutdown } from "./lib/shutdown.ts";
 import { loggerOptions } from "./logger.ts";
 import { createQueues } from "./queues.ts";
 import { createRealtimeHub } from "./realtime/hub.ts";
+import { testLockLogLine } from "./whatsapp/sender.ts";
 
 const config = loadConfig();
 const db = createDb(config.databaseUrl);
@@ -25,6 +26,7 @@ app.addHook("onClose", async () => {
 const port = Number(process.env.PORT ?? 3000);
 try {
   await app.listen({ port, host: "0.0.0.0" });
+  app.log.info(testLockLogLine(config.whatsappTestAllowlist));
   installShutdown(app);
 } catch (error) {
   app.log.error(error);

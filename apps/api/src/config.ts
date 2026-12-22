@@ -21,6 +21,15 @@ export interface AppConfig {
     /** URL pública do webhook para instâncias criadas pelo CRM (dev: túnel). */
     publicWebhookUrl: string | null;
   };
+  /** Uazapi (API não oficial do WhatsApp). Sem UAZAPI_BASE_URL a API sobe sem cliente da Uazapi. */
+  uazapi: { baseUrl: string | null; adminToken: string | null };
+  /** URL pública da API, base do webhook que a Uazapi chama (dev: túnel). */
+  publicWebhookBaseUrl: string | null;
+  /**
+   * Trava de envio em desenvolvimento: com a lista preenchida, só sai mensagem para esses números
+   * (só dígitos). Lista vazia não restringe nada (produção).
+   */
+  whatsappTestAllowlist: string[];
   /** R2 com as variáveis R2_*; sem elas, disco local (STORAGE_LOCAL_DIR). */
   storage: StorageConfig;
   /** OAuth do Google Calendar; sem GOOGLE_CLIENT_ID/SECRET a agenda funciona sem Google. */
@@ -31,6 +40,22 @@ function required(name: string, fallback?: string): string {
   const value = process.env[name] ?? fallback;
   if (!value) throw new Error(`Variável de ambiente ${name} não definida`);
   return value;
+}
+
+/**
+ * "+55 (51) 90000-0001, 5511988887777" vira ["5551900000001", "5511988887777"]. Valor preenchido
+ * sem nenhum número não vira lista vazia (que liberaria todos os envios): a API não sobe.
+ */
+function parseTestAllowlist(raw: string | undefined): string[] {
+  if (!raw?.trim()) return [];
+  const numbers = raw
+    .split(",")
+    .map((item) => item.replace(/\D/g, ""))
+    .filter(Boolean);
+  if (numbers.length === 0) {
+    throw new Error("WHATSAPP_TEST_ALLOWLIST preenchida, mas sem nenhum número válido");
+  }
+  return numbers;
 }
 
 export function loadConfig(): AppConfig {
@@ -57,6 +82,12 @@ export function loadConfig(): AppConfig {
       webhookSecret: process.env.EVOLUTION_WEBHOOK_SECRET || null,
       publicWebhookUrl: process.env.EVOLUTION_PUBLIC_WEBHOOK_URL || null,
     },
+    uazapi: {
+      baseUrl: process.env.UAZAPI_BASE_URL || null,
+      adminToken: process.env.UAZAPI_ADMIN_TOKEN || null,
+    },
+    publicWebhookBaseUrl: process.env.PUBLIC_WEBHOOK_BASE_URL || null,
+    whatsappTestAllowlist: parseTestAllowlist(process.env.WHATSAPP_TEST_ALLOWLIST),
     storage: storageConfigFromEnv(process.env),
     google:
       process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET

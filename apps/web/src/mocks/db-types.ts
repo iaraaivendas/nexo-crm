@@ -1,7 +1,7 @@
 import type { Plan, PlanLimits } from "@nexo/shared";
 import type { AppointmentStatus, Location, SyncStatus } from "../features/agenda/types.ts";
 import type { MemberRole, PlatformRole } from "../features/auth/types.ts";
-import type { ConnectionStatus } from "../features/connections/types.ts";
+import type { ConnectionProvider, ConnectionStatus } from "../features/connections/types.ts";
 import type { ContactAiFields, TimelineEvent } from "../features/contacts/types.ts";
 import type {
   Handoff,
@@ -53,6 +53,7 @@ export interface DbConnection {
   id: string;
   orgId: string;
   instanceName: string;
+  provider: ConnectionProvider;
   phone: string | null;
   profileName: string | null;
   status: ConnectionStatus;
@@ -83,6 +84,8 @@ export interface DbConversation {
   unread: number;
   lastMessageAt: string;
   aiHandling: boolean;
+  /** alguém assumiu a conversa: a Ana fica pausada até devolverem */
+  aiPaused?: boolean;
 }
 export interface DbMessage {
   id: string;
@@ -191,7 +194,7 @@ export interface DbGoogleBlock {
 export interface DbWebhookEvent {
   id: string;
   orgId: string | null;
-  source: "evolution" | "agent_api";
+  source: "evolution" | "agent_api" | "uazapi";
   event: string;
   origin: string;
   receivedAt: string;

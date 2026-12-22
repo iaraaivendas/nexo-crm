@@ -11,9 +11,9 @@ import { Button } from "../ui/button.tsx";
 import { Textarea } from "../ui/input.tsx";
 import { toast } from "../ui/toast.tsx";
 
-/** Texto exato pedido pelo PLANO (Task 17) para o compositor bloqueado. */
+/** Compositor bloqueado: a equipe responde depois do bastão ou assumindo a conversa. */
 export const AI_LOCK_TEXT =
-  "Ana está atendendo esta conversa. Você poderá responder quando ela passar o bastão para a equipe.";
+  "Ana está atendendo esta conversa. Para responder agora, clique em “Assumir conversa”.";
 
 const MAX_BYTES = 16 * 1024 * 1024;
 const ACCEPT = "image/*,application/pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,application/zip";
