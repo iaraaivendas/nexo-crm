@@ -58,8 +58,8 @@ function NavBadge({ count }: { count: number }) {
 }
 
 /** Contador no título. O som vem dos eventos em tempo real (lib/realtime.ts). */
-function useUnreadAlerts() {
-  const counts = useConversationCounts();
+function useUnreadAlerts(hasOrganization: boolean) {
+  const counts = useConversationCounts({ enabled: hasOrganization });
   const unread = counts.data?.unread ?? 0;
   useEffect(() => {
     setTitleCount(unread);
@@ -154,7 +154,7 @@ export function AppShell({
 }) {
   const session = useSession();
   useRealtimeInvalidation(session.organization?.id ?? null);
-  const unread = useUnreadAlerts();
+  const unread = useUnreadAlerts(Boolean(session.organization));
   const signOut = useSignOutAndLeave();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const isActive = (item: NavItem) =>

@@ -234,3 +234,85 @@ describe("ativar o app autenticador", { timeout: 20_000 }, () => {
     expect(secretFromTotpUri("não é uma URI")).toBe("");
   });
 });
+
+describe("superadmin com o segundo fator desligado no servidor", { timeout: 20_000 }, () => {
+  it("a API responde two_factor_required com o `me` antigo em cache: recarrega o `me` e vai para /ativar-verificacao", async () => {
+    let meCalls = 0;
+    stubApi({
+      "/api/me": () => json(superadminMe(++meCalls === 1)),
+      "/api/superadmin/organizations": () => json({ error: "two_factor_required" }, 403),
+    });
+    const router = renderApp("/superadmin/organizacoes");
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Ative a verificação em duas etapas" }),
+    ).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/ativar-verificacao");
+    expect(meCalls).toBeGreaterThan(1);
+  });
+
+  it("app autenticador já cadastrado (TOTP_ALREADY_ENABLED) não aparece como senha incorreta", async () => {
+    stubApi({
+      "/api/me": () => json(superadminMe(false)),
+      "/api/auth/two-factor/enable": () =>
+        json({ code: "TOTP_ALREADY_ENABLED", message: "TOTP is already enabled" }, 400),
+    });
+    renderApp("/ativar-verificacao");
+    await userEvent.type(await screen.findByLabelText("Senha"), "nexo1234");
+    await userEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    expect(
+      await screen.findByText(/Esta conta já tem um app autenticador cadastrado/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Senha incorreta. Tente de novo.")).not.toBeInTheDocument();
+  });
+
+  it("senha errada (INVALID_PASSWORD) continua dizendo senha incorreta", async () => {
+    stubApi({
+      "/api/me": () => json(superadminMe(false)),
+      "/api/auth/two-factor/enable": () =>
+        json({ code: "INVALID_PASSWORD", message: "Invalid password" }, 400),
+    });
+    renderApp("/ativar-verificacao");
+    await userEvent.type(await screen.findByLabelText("Senha"), "errada99");
+    await userEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    expect(await screen.findByText("Senha incorreta. Tente de novo.")).toBeInTheDocument();
+  });
+});
+
+describe("superadmin fora de uma organização", { timeout: 20_000 }, () => {
+  it("não consulta os contadores da Caixa", async () => {
+    const calls = stubApi({
+      "/api/me": () => json(superadminMe(true)),
+      "/api/superadmin/organizations": () => json([]),
+    });
+    renderApp("/superadmin/organizacoes");
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Organizações" }),
+    ).toBeInTheDocument();
+    expect(calls).not.toContain("/api/org/conversations/counts");
+  });
+
+  it("abrir Agenda explica que é preciso entrar em uma organização, em vez de voltar calado", async () => {
+    stubApi({ "/api/me": () => json(superadminMe(true)) });
+    const router = renderApp("/agenda");
+    expect(
+      await screen.findByText("Entre em uma organização para ver esta página"),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Ver organizações" })).toHaveAttribute(
+      "href",
+      "/superadmin/organizacoes",
+    );
+    expect(router.state.location.pathname).toBe("/agenda");
+  });
+
+  it("a página inicial continua levando às organizações", async () => {
+    stubApi({
+      "/api/me": () => json(superadminMe(true)),
+      "/api/superadmin/organizations": () => json([]),
+    });
+    const router = renderApp("/");
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Organizações" }),
+    ).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/superadmin/organizacoes");
+  });
+});
