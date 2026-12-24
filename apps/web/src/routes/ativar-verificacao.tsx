@@ -6,7 +6,7 @@ import { Button } from "../components/ui/button.tsx";
 import { Input } from "../components/ui/input.tsx";
 import { meQuery, useEnableTwoFactor, useVerifyTwoFactor } from "../features/auth/api.ts";
 import { qrDataUrl, secretFromTotpUri } from "../features/auth/two-factor.ts";
-import { isApiError } from "../lib/api.ts";
+import { apiErrorCode, isApiError } from "../lib/api.ts";
 import { useShake } from "../lib/use-shake.ts";
 
 export const Route = createFileRoute("/ativar-verificacao")({
@@ -20,6 +20,8 @@ export const Route = createFileRoute("/ativar-verificacao")({
 });
 
 const TOO_MANY = "Muitas tentativas. Espere um minuto e tente de novo.";
+const ALREADY_ENABLED =
+  "Esta conta já tem um app autenticador cadastrado. Saia e entre de novo usando o código do app. Se o código não for pedido, fale com o suporte do Nexo.";
 
 interface Setup {
   totpURI: string;
@@ -56,13 +58,15 @@ function PasswordStep({ onReady }: { onReady: (setup: Setup) => void }) {
       onSuccess: onReady,
       onError: (err) => {
         setError(
-          isApiError(err) && err.status === 400
-            ? "Senha incorreta. Tente de novo."
-            : isApiError(err) && err.status === 401
-              ? "Sua sessão terminou. Entre de novo."
-              : isApiError(err) && err.status === 429
-                ? TOO_MANY
-                : "Não foi possível continuar agora. Tente de novo.",
+          apiErrorCode(err) === "TOTP_ALREADY_ENABLED"
+            ? ALREADY_ENABLED
+            : isApiError(err) && err.status === 400
+              ? "Senha incorreta. Tente de novo."
+              : isApiError(err) && err.status === 401
+                ? "Sua sessão terminou. Entre de novo."
+                : isApiError(err) && err.status === 429
+                  ? TOO_MANY
+                  : "Não foi possível continuar agora. Tente de novo.",
         );
         shake.show();
       },
