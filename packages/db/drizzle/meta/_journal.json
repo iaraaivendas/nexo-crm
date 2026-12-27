@@ -141,6 +141,13 @@
       "when": 1797374260768,
       "tag": "0019_whatsapp_provider",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798397255664,
+      "tag": "0020_agent_notices",
+      "breakpoints": true
     }
   ]
 }

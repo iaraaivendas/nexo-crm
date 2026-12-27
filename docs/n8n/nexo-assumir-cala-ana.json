@@ -1,0 +1,224 @@
+{
+  "name": "Nexo - Assumir cala a Ana",
+  "active": false,
+  "nodes": [
+    {
+      "id": "6a1f3c9e-2b7d-4e5a-8c1f-a0b1c2d3e4f1",
+      "name": "Aviso do Nexo",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, 0],
+      "webhookId": "b7c2e9f4-1d3a-4e8b-9c6f-a2d4f6b8c0e1",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "nexo-assumir",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "6a1f3c9e-2b7d-4e5a-8c1f-a0b1c2d3e4f2",
+      "name": "Validar aviso",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [220, 0],
+      "parameters": {
+        "jsCode": "// Confere o corpo do aviso do Nexo. Nada aqui grava: inválido volta 400.\nconst body = $input.first().json.body ?? {};\nconst uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;\nconst eventos = [\"conversa.assumida\", \"conversa.devolvida\", \"teste\"];\nconst erros = [];\nif (!uuid.test(String(body.event_id ?? \"\"))) erros.push(\"event_id\");\nif (!eventos.includes(body.evento)) erros.push(\"evento\");\nif (typeof body.em !== \"string\" || Number.isNaN(Date.parse(body.em))) erros.push(\"em\");\nconst telefone = String(body.telefone ?? \"\").replace(/\\D/g, \"\");\nconst teste = body.evento === \"teste\";\nif (!teste && !/^55\\d{10,11}$/.test(telefone)) erros.push(\"telefone\");\nreturn [\n  {\n    json: {\n      valido: erros.length === 0,\n      erros,\n      teste,\n      event_id: body.event_id ?? null,\n      evento: body.evento ?? null,\n      em: body.em ?? null,\n      telefone,\n    },\n  },\n];"
+      }
+    },
+    {
+      "id": "6a1f3c9e-2b7d-4e5a-8c1f-a0b1c2d3e4f3",
+      "name": "Aviso válido?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [440, 0],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.valido }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "6a1f3c9e-2b7d-4e5a-8c1f-a0b1c2d3e4f4",
+      "name": "Responder 400",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [660, 160],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: false, erros: $json.erros }) }}",
+        "options": {
+          "responseCode": 400
+        }
+      }
+    },
+    {
+      "id": "6a1f3c9e-2b7d-4e5a-8c1f-a0b1c2d3e4f5",
+      "name": "É teste?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [660, -40],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c2",
+              "leftValue": "={{ $json.teste }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "6a1f3c9e-2b7d-4e5a-8c1f-a0b1c2d3e4f6",
+      "name": "Responder teste",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [880, -160],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: true, teste: true }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "id": "6a1f3c9e-2b7d-4e5a-8c1f-a0b1c2d3e4f7",
+      "name": "Gravar no estado_lead",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [880, 40],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "-- Parâmetros, nesta ordem: event_id, evento, em e telefone (só dígitos, com 55).\n-- Tudo numa transação: grava o aviso e muda o estado_lead juntos, ou nada.\nWITH aviso AS (\n  SELECT $1::uuid AS event_id, $2::text AS evento, $3::timestamptz AS em,\n         regexp_replace($4::text, '\\D', '', 'g') AS digitos\n), formas AS (\n  -- o mesmo celular com e sem o nono dígito\n  SELECT event_id, evento, em,\n         CASE WHEN length(digitos) = 12 THEN substr(digitos, 1, 4) || '9' || substr(digitos, 5)\n              ELSE digitos END AS com9,\n         CASE WHEN length(digitos) = 13 AND substr(digitos, 5, 1) = '9'\n              THEN substr(digitos, 1, 4) || substr(digitos, 6)\n              ELSE digitos END AS sem9\n  FROM aviso\n), alvo AS (\n  -- usa o formato que já existe no estado_lead ou nas mensagens; senão, com o nono dígito\n  SELECT f.event_id, f.evento, f.em,\n         COALESCE(\n           (SELECT e.telefone FROM estado_lead e WHERE e.telefone IN (f.com9, f.sem9) LIMIT 1),\n           (SELECT m.telefone FROM mensagens m WHERE m.telefone IN (f.com9, f.sem9)\n              ORDER BY m.criado_em DESC LIMIT 1),\n           f.com9\n         ) AS telefone\n  FROM formas f\n), registro AS (\n  -- event_id repetido não entra; aviso mais antigo que o último aplicado também não\n  INSERT INTO nexo_avisos_assumir (event_id, telefone, evento, em)\n  SELECT a.event_id, a.telefone, a.evento, a.em\n  FROM alvo a\n  WHERE NOT EXISTS (\n    SELECT 1 FROM nexo_avisos_assumir x WHERE x.telefone = a.telefone AND x.em > a.em\n  )\n  ON CONFLICT (event_id) DO NOTHING\n  RETURNING telefone, evento\n), assumir AS (\n  -- Assumir: a Ana fica muda por 48 h a partir de agora (o Nexo renova antes de vencer)\n  INSERT INTO estado_lead (telefone, status_funil, atualizado_em)\n  SELECT r.telefone, 'atendimento_humano', now() FROM registro r\n  WHERE r.evento = 'conversa.assumida'\n  ON CONFLICT (telefone) DO UPDATE\n    SET status_funil = 'atendimento_humano', atualizado_em = now()\n  RETURNING telefone\n), devolver AS (\n  -- Devolver: só quem está em silêncio; recua para além das 48 h e a Ana volta\n  -- tratando o contato como \"atendimento retomado\"\n  UPDATE estado_lead e SET atualizado_em = now() - interval '49 hours'\n  FROM registro r\n  WHERE r.evento = 'conversa.devolvida'\n    AND e.telefone = r.telefone\n    AND e.status_funil IN ('atendimento_humano', 'handoff', 'aguardando_confirmacao_lucas')\n  RETURNING e.telefone\n)\nSELECT (SELECT count(*) FROM registro)::int AS aplicado,\n       (SELECT count(*) FROM assumir)::int AS assumidos,\n       (SELECT count(*) FROM devolver)::int AS devolvidos;",
+        "options": {
+          "queryReplacement": "={{ [$json.event_id, $json.evento, $json.em, $json.telefone] }}"
+        }
+      }
+    },
+    {
+      "id": "6a1f3c9e-2b7d-4e5a-8c1f-a0b1c2d3e4f8",
+      "name": "Responder 200",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1100, 40],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: true, aplicado: $json.aplicado, assumidos: $json.assumidos, devolvidos: $json.devolvidos }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Aviso do Nexo": {
+      "main": [
+        [
+          {
+            "node": "Validar aviso",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar aviso": {
+      "main": [
+        [
+          {
+            "node": "Aviso válido?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aviso válido?": {
+      "main": [
+        [
+          {
+            "node": "É teste?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder 400",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "É teste?": {
+      "main": [
+        [
+          {
+            "node": "Responder teste",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Gravar no estado_lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gravar no estado_lead": {
+      "main": [
+        [
+          {
+            "node": "Responder 200",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

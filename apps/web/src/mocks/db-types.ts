@@ -4,6 +4,7 @@ import type { MemberRole, PlatformRole } from "../features/auth/types.ts";
 import type { ConnectionProvider, ConnectionStatus } from "../features/connections/types.ts";
 import type { ContactAiFields, TimelineEvent } from "../features/contacts/types.ts";
 import type {
+  AgentNotice,
   Handoff,
   MessageAuthor,
   MessageMedia,
@@ -86,6 +87,8 @@ export interface DbConversation {
   aiHandling: boolean;
   /** alguém assumiu a conversa: a Ana fica pausada até devolverem */
   aiPaused?: boolean;
+  /** último aviso ao n8n (Assumir/Devolver) */
+  aiNotice?: AgentNotice | null;
 }
 export interface DbMessage {
   id: string;
@@ -166,6 +169,9 @@ export interface DbAgent {
   active: boolean;
   lastEventAt: string | null;
   lastError: string | null;
+  /** Webhook do n8n (só https); o segredo, no mock, é só "existe ou não" */
+  webhookUrl?: string | null;
+  webhookSecretSet?: boolean;
 }
 export interface DbApiKey {
   id: string;

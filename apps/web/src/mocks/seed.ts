@@ -558,6 +558,8 @@ export function createDb(now: number, plan: Plan, connection: "connected" | "dis
         active: true,
         lastEventAt: iso(now - 3 * MIN),
         lastError: null,
+        webhookUrl: "https://n8n.exemplo.com/webhook/nexo-assumir",
+        webhookSecretSet: true,
       },
       {
         id: "agent_sorriso",

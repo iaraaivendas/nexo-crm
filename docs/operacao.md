@@ -258,6 +258,40 @@ de acontecer, com a rota e o id do registro, mesmo que a conexão caia no meio.
   O comando desliga o segundo fator e derruba as sessões abertas. No próximo login, o Nexo pede para
   ativar o app de novo. Esse comando nunca vai para chat, ticket ou script automático.
 
+## Assumir cala a Ana: ligar e desligar
+
+Como funciona: [docs/integracao-n8n.md](integracao-n8n.md#assumir-conversa-nexo--n8n). Cada passo abaixo que mexe no n8n, no Postgres da Ana, na Evolution ou em número real só acontece com o ok do Matheus na hora, um de cada vez.
+
+### Ligar
+
+1. **Publicar o Nexo** com a entrega do Assumir (seção "Atualizar (deploy)"). A migration `0020_agent_notices` só acrescenta: cria a tabela `agent_notices` e duas colunas vazias em `agents`. Quem entrega os avisos é o worker, então confira em `dc logs worker` que ele subiu sem erro.
+2. **Criar a tabela de controle no Postgres da Ana**, uma vez: rode o conteúdo de [docs/n8n/nexo-assumir-tabela.sql](n8n/nexo-assumir-tabela.sql) no banco que o workflow da Ana usa. Ele só cria a tabela `nexo_avisos_assumir` e um índice.
+3. **Importar o workflow no n8n:** Workflows › Import from file › [docs/n8n/nexo-assumir-cala-ana.json](n8n/nexo-assumir-cala-ana.json). Ele chega inativo e com o nome "Nexo - Assumir cala a Ana". O fluxo da Ana não muda.
+4. **Gerar o segredo no Nexo:** Superadmin › organização › Agentes › Ana › **Gerar segredo**. O valor aparece uma vez só, já no formato `Bearer nexo_wh_...`. Clique em **Copiar valor**.
+5. **Colar o segredo no n8n:** no nó "Aviso do Nexo", crie uma credencial **Header Auth** com Name `Authorization` e Value igual ao valor copiado. Depois clique em **Pronto, já colei** no Nexo. No nó "Gravar no estado_lead", escolha a credencial Postgres que a Ana já usa.
+6. **Ativar o workflow** no n8n e copiar a **Production URL** do nó "Aviso do Nexo" (termina em `/webhook/nexo-assumir`).
+7. **Colar o endereço no Nexo:** no mesmo card do agente, campo "Endereço do webhook do n8n", **Salvar endereço** e depois **Testar ligação**. Tem que aparecer "O n8n respondeu: ligação funcionando." O teste não mexe em nenhum contato.
+8. **Testar com o número de teste**, com a `WHATSAPP_TEST_ALLOWLIST` ligada:
+   - do número de teste, mande uma mensagem para a clínica e espere a Ana responder;
+   - no Nexo, abra a conversa e clique em **Assumir conversa**. A faixa passa de "Avisando a Ana…" para "Ana em silêncio.";
+   - mande outra mensagem do número de teste: a Ana não pode responder;
+   - responda pelo Nexo e confira se a Ana continua calada;
+   - clique em **Devolver para a Ana** e mande outra mensagem: a Ana volta a responder.
+9. **Só depois do teste**, e com decisão do Matheus, desligar o `MODO_TESTE` da Ana e importar os clientes reais.
+
+### Desligar ou voltar atrás
+
+Do mais leve ao mais completo:
+
+1. **Devolva antes as conversas assumidas** que devem voltar para a Ana logo. Depois de desligar, o Nexo não renova mais o silêncio, e esses contatos voltam para a Ana sozinhos quando vencerem as 48 h do último aviso.
+2. **Pausar só o n8n:** desative o workflow "Nexo - Assumir cala a Ana". O `estado_lead` não muda mais. No Nexo, a faixa passa a mostrar "O aviso não chegou à Ana. Tentando de novo." e o worker continua tentando, no máximo a cada 5 minutos, até o workflow voltar.
+3. **Desligar no Nexo:** no Superadmin, apague o endereço do webhook e salve. Os avisos que estavam na fila passam a "Agente sem ligação com o n8n" e param de sair. O botão Assumir continua organizando a equipe no Nexo, mas a tela diz que a Ana não foi avisada.
+4. **Voltar a versão do código** (seção "Voltar uma versão"). A versão anterior roda no banco novo: ela ignora a tabela `agent_notices` e as colunas novas.
+
+A tabela `nexo_avisos_assumir` pode ficar no Postgres da Ana: ela não muda nada no atendimento. Apagá-la é decisão do Matheus.
+
+**Segredo vazou:** gere outro em Superadmin › Agentes › **Gerar outro segredo** e troque o Value da credencial Header Auth no n8n. Até a troca, os avisos voltam recusados pelo n8n e o Nexo segue tentando.
+
 ## Antes de pôr clientes no ar (bloqueia o go-live)
 
 - **R2 configurado** no `.env` (bucket da mídia e bucket de backup, cada um com o seu token), a chave

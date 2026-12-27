@@ -46,6 +46,8 @@ const CODE_MESSAGES: Record<string, string> = {
   contact_forbidden: "Só o responsável pelo card, o gestor ou o dono editam este contato.",
   not_ai_handling: "A Ana já não está atendendo esta conversa.",
   not_paused: "Esta conversa já está com a Ana.",
+  already_paused: "Esta conversa já foi assumida.",
+  webhook_not_configured: "Salve o endereço do n8n e gere o segredo antes de testar.",
 };
 
 export function errorMessage(error: unknown): string {
