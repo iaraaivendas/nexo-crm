@@ -1,4 +1,5 @@
 export * from "./agent-api.ts";
+export * from "./agent-webhook.ts";
 export const APP_NAME = "Nexo";
 
 export * from "./phone.ts";
