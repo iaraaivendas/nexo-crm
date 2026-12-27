@@ -82,7 +82,7 @@ export async function orgDetail(db: schema.Db, id: string) {
       .select()
       .from(schema.whatsappConnections)
       .where(eq(schema.whatsappConnections.organizationId, id));
-    const agents = await presentAgents(tx, id);
+    const agents = await presentAgents(tx, id, { withWebhookUrl: true });
     const pipelines = await tx
       .select({ id: schema.pipelines.id, name: schema.pipelines.name })
       .from(schema.pipelines)

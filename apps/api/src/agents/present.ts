@@ -2,8 +2,15 @@ import type { Tx } from "@nexo/db";
 import * as schema from "@nexo/db";
 import { asc, eq, inArray } from "drizzle-orm";
 
-/** `Agent[]` do contrato, com as chaves (nunca o texto puro). */
-export async function presentAgents(tx: Tx, organizationId: string) {
+/**
+ * `Agent[]` do contrato, com as chaves (nunca o texto puro). O endereço do webhook do n8n só
+ * vai para o superadmin; o segredo nunca sai daqui, nem cifrado.
+ */
+export async function presentAgents(
+  tx: Tx,
+  organizationId: string,
+  { withWebhookUrl = false }: { withWebhookUrl?: boolean } = {},
+) {
   const a = schema.agents;
   const rows = await tx
     .select({ agent: a, pipelineName: schema.pipelines.name })
@@ -31,6 +38,11 @@ export async function presentAgents(tx: Tx, organizationId: string) {
     active: agent.active,
     lastEventAt: agent.lastEventAt?.toISOString() ?? null,
     lastError: agent.lastError,
+    webhook: {
+      url: withWebhookUrl ? agent.webhookUrl : null,
+      secretSet: agent.webhookSecretEncrypted !== null,
+      ready: agent.active && agent.webhookUrl !== null && agent.webhookSecretEncrypted !== null,
+    },
     keys: keys
       .filter((k) => k.agentId === agent.id)
       .map((k) => ({
