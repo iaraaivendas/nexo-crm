@@ -77,7 +77,7 @@ afterEach(() => {
 });
 
 describe("submenu WhatsApp", () => {
-  it("admin: a barra principal abre o WhatsApp nas Conversas, com os três módulos", async () => {
+  it("admin: a barra principal abre o WhatsApp nas Conversas, com os quatro módulos", async () => {
     stubApi(me("admin"));
     const router = renderApp("/funil");
     const [principal] = await screen.findAllByRole("navigation", { name: "Principal" });
@@ -86,7 +86,7 @@ describe("submenu WhatsApp", () => {
     await userEvent.click(within(principal as HTMLElement).getByRole("link", { name: "WhatsApp" }));
     expect(router.state.location.pathname).toBe("/caixa");
     const nav = await submenu();
-    expect(labels(nav)).toEqual(["Conversas", "Agentes de IA", "Conexões"]);
+    expect(labels(nav)).toEqual(["Conversas", "Agentes de IA", "Conexões", "Importação"]);
     expect(within(nav).getByRole("link", { name: "Conversas" })).toHaveAttribute(
       "aria-current",
       "page",
@@ -118,6 +118,26 @@ describe("submenu WhatsApp", () => {
       "page",
     );
     expect(screen.getByRole("heading", { level: 1, name: "Conexões" })).toBeInTheDocument();
+  });
+
+  it("Importação abre dentro do WhatsApp, só para admin", async () => {
+    stubApi(me("admin"));
+    renderApp("/whatsapp/importar");
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Importação" }),
+    ).toBeInTheDocument();
+    expect(within(await submenu()).getByRole("link", { name: "Importação" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(screen.getByRole("tab", { name: "Contatos" })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("usuário comum que abre Importação pelo endereço vê o aviso, não a tela", async () => {
+    stubApi(me("usuario"));
+    renderApp("/whatsapp/importar");
+    expect(await screen.findByText("Só quem é admin abre esta parte")).toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Contatos" })).toBeNull();
   });
 
   it("plano sem API de agentes: o módulo continua no menu e explica o plano", async () => {

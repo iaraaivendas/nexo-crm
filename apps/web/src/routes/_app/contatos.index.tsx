@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Plus, Search, SearchX, Users } from "lucide-react";
+import { Plus, Search, SearchX, Upload, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Avatar } from "../../components/avatar.tsx";
 import { NewContactDialog } from "../../components/contatos/new-contact-dialog.tsx";
@@ -15,6 +15,7 @@ import {
 import { Input } from "../../components/ui/input.tsx";
 import { SoftText } from "../../components/ui/motion-text.tsx";
 import { SkeletonLines } from "../../components/ui/reveal.tsx";
+import { useSession } from "../../features/auth/api.ts";
 import { CONTACT_PAGE, useContactFacets, useContactPages } from "../../features/contacts/api.ts";
 import type { ContactSummary } from "../../features/contacts/types.ts";
 import { usePipelines } from "../../features/pipelines/api.ts";
@@ -82,6 +83,7 @@ function ContactRow({ c, now, first }: { c: ContactSummary; now: number; first: 
 }
 
 function ContatosPage() {
+  const { isAdmin } = useSession();
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const now = useNow();
@@ -210,15 +212,25 @@ function ContatosPage() {
           />
         }
         actions={
-          <Button
-            variant="primary"
-            onClick={() => setSearch({ novo: true })}
-            aria-label="Novo contato"
-            className="contatos-new"
-          >
-            <Plus aria-hidden="true" />
-            <span className="contatos-new-label">Novo contato</span>
-          </Button>
+          <>
+            {isAdmin ? (
+              <Button asChild className="contatos-new">
+                <Link to="/whatsapp/importar" aria-label="Importar contatos">
+                  <Upload aria-hidden="true" />
+                  <span className="contatos-new-label">Importar</span>
+                </Link>
+              </Button>
+            ) : null}
+            <Button
+              variant="primary"
+              onClick={() => setSearch({ novo: true })}
+              aria-label="Novo contato"
+              className="contatos-new"
+            >
+              <Plus aria-hidden="true" />
+              <span className="contatos-new-label">Novo contato</span>
+            </Button>
+          </>
         }
       />
       <div className="page-body">

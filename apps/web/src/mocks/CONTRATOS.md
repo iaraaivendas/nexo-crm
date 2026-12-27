@@ -195,6 +195,26 @@ type TimelineEvent = { id: string; occurredAt: string; author: TimelineAuthor } 
 
 `mensagem` é um resumo por dia (não uma linha por mensagem), para a linha do tempo não virar a conversa inteira.
 
+## Importação (só admin)
+
+O navegador lê o arquivo e manda o texto em `content`; a API processa e descarta (nada guardado, nada no log). Prévia e confirmação recebem o mesmo corpo.
+
+| Método | Caminho | Corpo | Resposta |
+| --- | --- | --- | --- |
+| POST | `/api/org/imports/contacts/preview` | `{ content, mapping: { phone, name?, email?, tags?, origin?, notes? } }` (valor = nome da coluna) | `{ totals: { criar, atualizar, igual, recusar }, rows: ContactPreviewRow[] }` · `422` coluna que não existe |
+| POST | `/api/org/imports/contacts` | igual à prévia | `{ totals }` |
+| POST | `/api/org/imports/history/preview` | `HistoryRequest` | `{ totals: { novas, repetidas, sistema, recusadas }, conversations: { novas, existentes }, contactsToCreate, refused: { line, reason }[] }` |
+| POST | `/api/org/imports/history` | igual à prévia | `{ totals }` |
+
+```ts
+interface ContactPreviewRow { line: number; action: "criar" | "atualizar" | "igual" | "recusar"; reason?: string; name?: string; phone?: string; changes?: string[] }
+type HistoryRequest =
+  | { format: "whatsapp"; content: string; contactId: string; connectionId: string; clinicAuthor: string }
+  | { format: "csv"; content: string; connectionId: string; contactAuthors: string[] };
+```
+
+No mock, a importação de contatos segue as regras da API (só preenche o vazio, soma tags, não mexe no opt-in); a de histórico só conta as mensagens do arquivo e não grava nada.
+
 ## Funis e cards
 
 | Método | Caminho | Corpo / query | Resposta | Papel |

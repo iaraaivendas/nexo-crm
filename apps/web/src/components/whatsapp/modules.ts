@@ -1,6 +1,10 @@
-import { Bot, type LucideIcon, MessagesSquare, Smartphone } from "lucide-react";
+import { Bot, type LucideIcon, MessagesSquare, Smartphone, Upload } from "lucide-react";
 
-export type WhatsappPath = "/caixa" | "/whatsapp/agentes" | "/whatsapp/conexoes";
+export type WhatsappPath =
+  | "/caixa"
+  | "/whatsapp/agentes"
+  | "/whatsapp/conexoes"
+  | "/whatsapp/importar";
 
 export interface WhatsappModule {
   to: WhatsappPath;
@@ -18,6 +22,7 @@ export const WHATSAPP_MODULES: readonly WhatsappModule[] = [
   { to: "/caixa", label: "Conversas", icon: MessagesSquare, adminOnly: false },
   { to: "/whatsapp/agentes", label: "Agentes de IA", icon: Bot, adminOnly: true },
   { to: "/whatsapp/conexoes", label: "Conexões", icon: Smartphone, adminOnly: true },
+  { to: "/whatsapp/importar", label: "Importação", icon: Upload, adminOnly: true },
 ];
 
 const within = (pathname: string, to: string) => pathname === to || pathname.startsWith(`${to}/`);

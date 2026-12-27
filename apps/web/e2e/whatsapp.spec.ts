@@ -28,7 +28,7 @@ test("o submenu cabe em 360 px e some dentro da conversa", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 780 });
   await login(page);
   const submenu = page.getByRole("navigation", { name: "WhatsApp" });
-  for (const path of ["/caixa", "/whatsapp/agentes", "/whatsapp/conexoes"]) {
+  for (const path of ["/caixa", "/whatsapp/agentes", "/whatsapp/conexoes", "/whatsapp/importar"]) {
     await page.goto(path);
     await expect(submenu).toBeVisible();
     const overflow = await page.evaluate(
