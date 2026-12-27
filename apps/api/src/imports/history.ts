@@ -364,11 +364,12 @@ export async function importHistory(
           lastMessagePreview: preview,
         })
         .onConflictDoNothing();
-      [conversation] = await tx
+      const [created] = await tx
         .select()
         .from(cv)
         .where(and(eq(cv.contactId, contactId), eq(cv.connectionId, body.connectionId)));
-      if (!conversation) continue;
+      if (!created) continue;
+      conversation = created;
     } else if (!conversation.lastMessageAt || last.at > conversation.lastMessageAt) {
       await tx
         .update(cv)
