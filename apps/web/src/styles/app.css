@@ -2176,6 +2176,29 @@ select.input {
 .ai-banner-title {
   font-weight: 600;
 }
+/* Aviso à Ana que não chegou ou não pôde sair: tom de atenção, com o motivo ao lado. */
+.ai-banner.is-warn {
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+  border-bottom-color: currentColor;
+}
+.ai-banner-text,
+.ai-banner-notice {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 6px;
+  min-width: 0;
+}
+.ai-banner-detail {
+  font-size: 12px;
+}
+@media (max-width: 639.98px) {
+  .ai-banner {
+    flex-wrap: wrap;
+    padding: 8px 12px;
+  }
+}
 
 .thread-wrap {
   flex: 1;
@@ -5978,6 +6001,16 @@ button.mev {
 }
 .agent-block h4 {
   margin: 0;
+}
+.agent-webhook-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.agent-webhook-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 .agent-map {
   list-style: none;

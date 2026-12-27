@@ -31,6 +31,7 @@ import {
   setSession,
 } from "./state.ts";
 import {
+  agentReady,
   limitsOf,
   mainDeal,
   readOnlyConnectionIds,
@@ -555,14 +556,45 @@ on("PATCH", "/api/org/conversations/:id", "org", ({ db, org, params, body, user 
   return ok(convDetail(db, c));
 });
 
+/**
+ * Simula o worker entregando o aviso ao n8n: "pendente" agora e "entregue" pouco depois. Com
+ * `?n8n=fora` na URL, fica em "falhou" (para ver a faixa de erro).
+ */
+function noticeAnaMock(
+  db: Db,
+  org: DbOrg,
+  c: Db["conversations"][number],
+  action: "assumida" | "devolvida",
+) {
+  if (!db.agents.some((a) => a.orgId === org.id && agentReady(a))) return;
+  const contact = db.contacts.find((x) => x.id === c.contactId);
+  if (!contact?.phone) {
+    c.aiNotice = { action, status: "sem_telefone", attempts: 0, error: null };
+    return;
+  }
+  const notice = { action, status: "pendente" as const, attempts: 0, error: null };
+  c.aiNotice = notice;
+  const down = new URLSearchParams(window.location.search).get("n8n") === "fora";
+  window.setTimeout(() => {
+    if (c.aiNotice !== notice) return;
+    c.aiNotice = down
+      ? { action, status: "falhou", attempts: 1, error: "O n8n respondeu 503." }
+      : { action, status: "entregue", attempts: 1, error: null };
+    publish({ type: "conversation.updated", conversationId: c.id });
+  }, 1200);
+}
+
 /** "Assumir conversa": a conversa passa para quem clicou e a Ana fica pausada no contato. */
 on("POST", "/api/org/conversations/:id/takeover", "org", ({ db, org, params, user }) => {
   const c = orgConvs(db, org).find((x) => x.id === params.id);
   if (!c) return notFound();
-  if (!c.aiHandling) return fail(409, { error: "not_ai_handling" });
+  if (c.aiPaused) return fail(409, { error: "already_paused" });
+  const linked = db.agents.some((a) => a.orgId === org.id && agentReady(a));
+  if (!c.aiHandling && !linked) return fail(409, { error: "not_ai_handling" });
   c.aiHandling = false;
   c.aiPaused = true;
   c.assignedTo = user.id;
+  noticeAnaMock(db, org, c, "assumida");
   aiTimeline(db, org, c.contactId, user, "assumiu a conversa");
   publish({ type: "conversation.updated", conversationId: c.id });
   return ok(convDetail(db, c));
@@ -584,6 +616,7 @@ on("POST", "/api/org/conversations/:id/handback", "org", ({ db, org, params, use
     : undefined;
   c.aiPaused = false;
   c.aiHandling = Boolean(stage && stage.kind === "open" && !deal?.handoff?.active);
+  noticeAnaMock(db, org, c, "devolvida");
   aiTimeline(db, org, c.contactId, user, "devolveu a conversa para a Ana");
   publish({ type: "conversation.updated", conversationId: c.id });
   return ok(convDetail(db, c));
@@ -1482,7 +1515,7 @@ const orgDetail = (db: Db, org: DbOrg) => ({
     .filter((c) => c.orgId === org.id)
     .map((c) => toConnection(db, org, c)),
   members: db.members.filter((m) => m.orgId === org.id).map((m) => toMember(db, m)),
-  agents: db.agents.filter((a) => a.orgId === org.id).map((a) => toAgent(db, a)),
+  agents: db.agents.filter((a) => a.orgId === org.id).map((a) => toAgent(db, a, true)),
   pipelines: db.pipelines
     .filter((p) => p.orgId === org.id && !p.archivedAt)
     .map((p) => ({
@@ -1621,8 +1654,62 @@ on("POST", "/api/superadmin/organizations/:id/agents", "superadmin", ({ db, para
     lastError: null,
   };
   db.agents.push(agent);
-  return created(toAgent(db, agent));
+  return created(toAgent(db, agent, true));
 });
+
+/** Só o endereço do webhook do n8n (o mock não edita o resto do agente). */
+on(
+  "PATCH",
+  "/api/superadmin/organizations/:id/agents/:agentId",
+  "superadmin",
+  ({ db, params, body }) => {
+    const agent = db.agents.find((a) => a.id === params.agentId && a.orgId === params.id);
+    if (!agent) return notFound();
+    if (body.webhookUrl !== undefined) {
+      const url = body.webhookUrl === null ? null : (str(body.webhookUrl)?.trim() ?? "");
+      if (url !== null && !/^https:\/\/[^\s/@]+(\/\S*)?$/.test(url)) {
+        return invalid("webhookUrl", "Use um endereço https, sem usuário e senha");
+      }
+      agent.webhookUrl = url;
+    }
+    if (typeof body.active === "boolean") agent.active = body.active;
+    return ok(toAgent(db, agent, true));
+  },
+);
+
+/** Segredo do webhook: aparece só nesta resposta. */
+on(
+  "POST",
+  "/api/superadmin/organizations/:id/agents/:agentId/webhook-secret",
+  "superadmin",
+  ({ db, params }) => {
+    const agent = db.agents.find((a) => a.id === params.agentId && a.orgId === params.id);
+    if (!agent) return notFound();
+    const bytes = crypto.getRandomValues(new Uint8Array(32));
+    const secret = `nexo_wh_${[...bytes]
+      .map((b) => BASE62[b % 62])
+      .join("")
+      .padEnd(43, "x")}`;
+    agent.webhookSecretSet = true;
+    return created({ secret });
+  },
+);
+
+/** "Testar ligação": no mock, responde ok se estiver ligado (com `?n8n=fora`, 503). */
+on(
+  "POST",
+  "/api/superadmin/organizations/:id/agents/:agentId/webhook-test",
+  "superadmin",
+  ({ db, params }) => {
+    const agent = db.agents.find((a) => a.id === params.agentId && a.orgId === params.id);
+    if (!agent) return notFound();
+    if (!agent.webhookUrl || !agent.webhookSecretSet) {
+      return fail(409, { error: "webhook_not_configured" });
+    }
+    const down = new URLSearchParams(window.location.search).get("n8n") === "fora";
+    return ok(down ? { ok: false, error: "O n8n respondeu 503." } : { ok: true });
+  },
+);
 
 const BASE62 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 on(

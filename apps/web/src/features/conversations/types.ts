@@ -49,6 +49,24 @@ export interface Handoff {
   since: string | null;
 }
 
+/** Estado do aviso ao n8n de que a equipe assumiu ou devolveu a conversa. */
+export type AgentNoticeStatus =
+  | "pendente"
+  | "enviando"
+  | "entregue"
+  | "falhou"
+  | "sem_telefone"
+  | "sem_ligacao";
+
+export interface AgentNotice {
+  action: "assumida" | "devolvida";
+  /** `entregue` só quando o n8n confirmou que gravou */
+  status: AgentNoticeStatus;
+  attempts: number;
+  /** motivo da última falha, sem endereço nem segredo */
+  error: string | null;
+}
+
 export type ConversationFilter =
   | "todas"
   | "minhas"
@@ -68,6 +86,10 @@ export interface ConversationSummary {
   aiHandling: boolean;
   /** alguém assumiu a conversa ("Assumir conversa"): a Ana fica pausada até devolverem */
   aiPaused: boolean;
+  /** há agente ligado ao n8n: Assumir aparece mesmo sem o Nexo saber que a Ana conduz */
+  agentLinked: boolean;
+  /** último aviso ao n8n desta conversa */
+  aiNotice: AgentNotice | null;
   handoff: Handoff | null;
   /** contato falou por último e espera um humano desde este instante */
   awaitingSince: string | null;

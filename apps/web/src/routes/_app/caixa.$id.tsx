@@ -13,7 +13,12 @@ import {
 } from "lucide-react";
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Avatar } from "../../components/avatar.tsx";
-import { PausedBanner, TakeOverButton } from "../../components/caixa/ai-takeover.tsx";
+import {
+  AgentLinkedBanner,
+  HandbackNotice,
+  PausedBanner,
+  TakeOverButton,
+} from "../../components/caixa/ai-takeover.tsx";
 import { Composer } from "../../components/caixa/composer.tsx";
 import { conversationTone } from "../../components/caixa/conversation-list.tsx";
 import { MessageBubble } from "../../components/caixa/message-bubble.tsx";
@@ -132,7 +137,11 @@ function ConversationPage() {
           <TakeOverButton conversation={c} />
         </div>
       ) : null}
+      {!c.aiHandling && !c.aiPaused && c.agentLinked ? (
+        <AgentLinkedBanner conversation={c} />
+      ) : null}
       {c.aiPaused && !c.aiHandling ? <PausedBanner conversation={c} /> : null}
+      <HandbackNotice conversation={c} />
       <MessageThread key={c.id} conversation={c} />
       <Composer conversation={c} />
     </>
