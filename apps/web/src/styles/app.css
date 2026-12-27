@@ -1172,6 +1172,55 @@ select.input {
   right: -12px;
 }
 
+/* Submenu do WhatsApp (Conversas, Agentes de IA, Conexões), abaixo da barra do topo */
+.wa-nav {
+  flex: none;
+  display: flex;
+  gap: 4px;
+  padding: 0 20px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.wa-nav::-webkit-scrollbar {
+  display: none;
+}
+.wa-nav-link {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-bottom: 2px solid transparent;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.wa-nav-link:hover {
+  color: var(--ink);
+}
+.wa-nav-link[aria-current="page"] {
+  border-bottom-color: var(--color-primary);
+  color: var(--ink);
+}
+.wa-nav-link svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+@media (max-width: 1023.98px) {
+  .wa-nav {
+    padding: 0 8px;
+  }
+  /* conversa aberta no celular: a tela é toda da conversa, como já é sem a barra de baixo */
+  .no-bottom-nav > .wa-nav {
+    display: none;
+  }
+}
+
 /* Aviso fixo de conexão */
 .conn-banner {
   display: flex;

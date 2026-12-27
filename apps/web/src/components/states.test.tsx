@@ -23,15 +23,15 @@ describe("errorMessage", () => {
     );
   });
 
-  it("erros da conexão pela Uazapi têm frase própria, mesmo com status 5xx", () => {
+  it("erros da conexão pela Orkesio têm frase própria, mesmo com status 5xx", () => {
     expect(errorMessage(new ApiError(503, { error: "uazapi_not_configured" }))).toBe(
-      "A Uazapi ainda não está configurada no servidor.",
+      "A Orkesio ainda não está configurada no servidor.",
     );
     expect(errorMessage(new ApiError(422, { error: "uazapi_invalid_instance" }))).toBe(
       "Token da instância inválido.",
     );
     expect(errorMessage(new ApiError(502, { error: "uazapi_webhook_failed" }))).toBe(
-      "Não foi possível configurar o aviso da Uazapi. Tente de novo.",
+      "Não foi possível configurar o aviso da Orkesio. Tente de novo.",
     );
   });
 });

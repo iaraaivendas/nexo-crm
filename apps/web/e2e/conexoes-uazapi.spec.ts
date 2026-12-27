@@ -33,11 +33,11 @@ test.afterEach(async ({ page }) => {
   await page.evaluate(() => localStorage.removeItem("nexoMockConnection")).catch(() => undefined);
 });
 
-test("superadmin cria uma conexão Uazapi", async ({ page }) => {
+test("superadmin cria uma conexão pela Orkesio", async ({ page }) => {
   const dialogo = await abrirVincular(page);
 
   const grupo = dialogo.getByRole("group", { name: "Como conectar" });
-  await expect(grupo.getByRole("radio", { name: "Uazapi (recomendado)" })).toBeChecked();
+  await expect(grupo.getByRole("radio", { name: "Orkesio (recomendado)" })).toBeChecked();
   await expect(
     grupo.getByRole("radio", { name: "Evolution (servidor próprio)" }),
   ).not.toBeChecked();
@@ -59,11 +59,11 @@ test("superadmin cria uma conexão Uazapi", async ({ page }) => {
 
   const nova = linhaDaConexao(page, "aurora-vendas");
   await expect(nova).toHaveCount(1);
-  await expect(nova.getByText("Uazapi", { exact: true })).toBeVisible();
+  await expect(nova.getByText("Orkesio", { exact: true })).toBeVisible();
   await expect(nova).toContainText("Desconectado");
 });
 
-test("superadmin vincula instância Uazapi existente e o token não aparece na página", async ({
+test("superadmin vincula instância da Orkesio existente e o token não aparece na página", async ({
   page,
 }) => {
   const TOKEN = "tok-uazapi-segredo-12345";
@@ -84,7 +84,7 @@ test("superadmin vincula instância Uazapi existente e o token não aparece na p
   await token.fill(TOKEN);
   await dialogo.getByRole("radio", { name: "Evolution (servidor próprio)" }).check();
   await expect(dialogo.getByLabel("Token da instância")).toHaveCount(0);
-  await dialogo.getByRole("radio", { name: "Uazapi (recomendado)" }).check();
+  await dialogo.getByRole("radio", { name: "Orkesio (recomendado)" }).check();
   await expect(dialogo.getByRole("button", { name: "Criar conexão" })).toBeVisible();
   await dialogo.getByRole("button", { name: "Já tenho a instância" }).click();
   await expect(dialogo.getByLabel("Token da instância")).toHaveValue("");
@@ -94,7 +94,7 @@ test("superadmin vincula instância Uazapi existente e o token não aparece na p
   await expect(dialogo).toBeHidden();
 
   const nova = linhaDaConexao(page, "aurora-suporte");
-  await expect(nova.getByText("Uazapi", { exact: true })).toBeVisible();
+  await expect(nova.getByText("Orkesio", { exact: true })).toBeVisible();
 
   // o token foi só para o servidor: nem na tela, nem no endereço, nem no armazenamento
   expect(await page.content()).not.toContain(TOKEN);
@@ -139,7 +139,7 @@ test("admin vê o provedor e abre o QR", async ({ page }) => {
   await abrirConexoes(page);
 
   const principal = linhaDaConexao(page, "aurora-principal");
-  await expect(principal.getByText("Uazapi", { exact: true })).toBeVisible();
+  await expect(principal.getByText("Orkesio", { exact: true })).toBeVisible();
   await expect(
     linhaDaConexao(page, "aurora-zona-sul").getByText("Evolution", { exact: true }),
   ).toBeVisible();
@@ -159,7 +159,7 @@ test("Configurações › WhatsApp no celular não estoura a largura", async ({ 
   await page.goto("/configuracoes/conexoes");
   const lista = page.getByRole("list", { name: "Números de WhatsApp" });
   await expect(lista.getByRole("listitem")).toHaveCount(2);
-  await expect(lista.getByText("Uazapi", { exact: true })).toBeVisible();
+  await expect(lista.getByText("Orkesio", { exact: true })).toBeVisible();
   await expect(lista.getByText("Evolution", { exact: true })).toBeVisible();
 
   const estouro = await page.evaluate(() => ({

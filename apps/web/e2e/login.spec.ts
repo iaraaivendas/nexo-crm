@@ -25,7 +25,7 @@ test("superadmin entra com o código do app autenticador; código errado mostra 
   await expect(page.getByRole("heading", { level: 1, name: "Organizações" })).toBeVisible();
 });
 
-const NAV = ["Painel", "Caixa", "Funil", "Contatos", "Agenda", "Relatórios"];
+const NAV = ["Painel", "WhatsApp", "Funil", "Contatos", "Agenda", "Relatórios"];
 
 test("sem sessão vai para o login e, ao entrar, mostra o Painel e a navegação", async ({
   page,

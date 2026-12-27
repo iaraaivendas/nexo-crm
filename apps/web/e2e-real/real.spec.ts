@@ -3,7 +3,7 @@ import { expect, type Page, test } from "@playwright/test";
 /** Usuário semeado por apps/api/test/e2e-server.ts (senha de teste da API). */
 const ADMIN = { email: "admin@exemplo.com", password: "senha-de-teste-123" };
 const CONTROL = "http://localhost:3001";
-const NAV = ["Painel", "Caixa", "Funil", "Contatos", "Agenda", "Relatórios"];
+const NAV = ["Painel", "WhatsApp", "Funil", "Contatos", "Agenda", "Relatórios"];
 
 async function login(page: Page) {
   await page.goto("/login");
@@ -49,7 +49,7 @@ test("Task 17: mensagem recebida aparece com contador pelo tempo real, abrir zer
 }) => {
   const [id] = (await seeded()).conversations;
   await login(page);
-  await go(page, "Caixa");
+  await go(page, "WhatsApp", "Conversas");
   const item = page.locator(`.conv[href="/caixa/${id}"]`);
   await expect(item).toContainText("Joana");
 
