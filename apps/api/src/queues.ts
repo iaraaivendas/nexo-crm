@@ -9,6 +9,8 @@ export interface Queues {
   mediaDownload: Queue<EventJob>;
   googleSync: Queue<GoogleSyncJob>;
   googlePoll: Queue<GooglePollJob>;
+  /** Só acorda a entrega dos avisos ao n8n: o aviso em si mora no banco. */
+  agentNotices: Queue;
   close(): Promise<void>;
 }
 
@@ -32,6 +34,7 @@ export function createQueues(redisUrl: string, prefix = "nexo"): Queues {
     mediaDownload: make<EventJob>(QUEUE_NAMES.mediaDownload),
     googleSync: make<GoogleSyncJob>(QUEUE_NAMES.googleSync),
     googlePoll: make<GooglePollJob>(QUEUE_NAMES.googlePoll),
+    agentNotices: new Queue(QUEUE_NAMES.agentNotices, { connection, prefix }),
   };
   return {
     ...queues,
@@ -40,4 +43,20 @@ export function createQueues(redisUrl: string, prefix = "nexo"): Queues {
       connection.disconnect();
     },
   };
+}
+
+/**
+ * Acorda a entrega dos avisos logo depois do clique. Melhor esforço: com o Redis fora o aviso
+ * continua no banco e sai na próxima volta do agendamento do worker (5 s).
+ */
+export async function wakeAgentNotices(queues: Queues | null): Promise<void> {
+  try {
+    await queues?.agentNotices.add(
+      "deliver",
+      {},
+      { jobId: "wake", removeOnComplete: true, removeOnFail: true },
+    );
+  } catch {
+    // o agendamento do worker entrega
+  }
 }
