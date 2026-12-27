@@ -1,4 +1,5 @@
 // Tabelas do Nexo. Cada arquivo de domínio é reexportado aqui.
+export * from "./agent-notices.ts";
 export * from "./agents.ts";
 export * from "./api-keys.ts";
 export * from "./appointments.ts";

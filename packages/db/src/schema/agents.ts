@@ -20,6 +20,12 @@ export const agents = pgTable(
     active: boolean("active").notNull().default(true),
     lastEventAt: timestamp("last_event_at", { withTimezone: true }),
     lastError: text("last_error"),
+    /**
+     * Webhook do n8n que recebe "conversa assumida/devolvida" (só https). O segredo é gerado
+     * pelo Nexo, mostrado uma vez e guardado cifrado (AES-256-GCM).
+     */
+    webhookUrl: text("webhook_url"),
+    webhookSecretEncrypted: text("webhook_secret_encrypted"),
   },
   (t) => [
     index("agents_organization_id_idx").on(t.organizationId),
