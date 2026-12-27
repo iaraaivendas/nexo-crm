@@ -19,6 +19,7 @@ import { createUazapiClient, uazapiWebhookUrl } from "@nexo/uazapi";
 import { Queue, Worker } from "bullmq";
 import { Redis } from "ioredis";
 import { applyAgentLeadEvent } from "./agent/apply-lead-event.ts";
+import { deliverAgentNotices } from "./agent/deliver-notices.ts";
 import { processEvolutionEvent } from "./evolution/process-event.ts";
 import { pollGoogleEvents } from "./google/poll-events.ts";
 import { syncAppointment } from "./google/sync-appointment.ts";
@@ -146,6 +147,31 @@ if (google) {
     .catch((error) => console.error("[worker] não agendou a leitura do Google", error));
 }
 
+// Concorrência 1: avisos de Assumir/Devolver ao n8n. O aviso mora no banco (gravado junto com o
+// clique); a fila só acorda a entrega. A cada 5 s pega os que estão na hora (novos, novas
+// tentativas e renovações do silêncio); a API também acorda a fila logo depois do clique.
+const agentNoticesQueue = new Queue(QUEUE_NAMES.agentNotices, { connection, prefix: "nexo" });
+const agentNoticesWorker = new Worker(
+  QUEUE_NAMES.agentNotices,
+  async () => {
+    const { delivered, failed } = await deliverAgentNotices({ db, cipher, publish });
+    if (delivered || failed) {
+      console.log(`[worker] avisos ao n8n: ${delivered} entregue(s), ${failed} com falha`);
+    }
+  },
+  { connection, prefix: "nexo", concurrency: 1 },
+);
+agentNoticesQueue
+  .upsertJobScheduler(
+    "agent-notices",
+    { every: 5_000 },
+    { name: "deliver", data: {}, opts: { removeOnComplete: true, removeOnFail: 100 } },
+  )
+  .catch((error) => console.error("[worker] não agendou a entrega dos avisos ao n8n", error));
+agentNoticesWorker.on("failed", (_job, error) => {
+  console.error("[worker] entrega dos avisos ao n8n falhou", error);
+});
+
 evolutionWorker.on("failed", (job, error) => {
   console.error(`[worker] evento ${job?.id} falhou`, error);
 });
@@ -253,11 +279,13 @@ async function shutdown() {
     googleSyncWorker.close(),
     googlePollWorker.close(),
     maintenanceWorker.close(),
+    agentNoticesWorker.close(),
   ]);
   await Promise.all([
     mediaQueue.close(),
     googlePollQueue.close(),
     maintenanceQueue.close(),
+    agentNoticesQueue.close(),
     eventQueues.evolution.close(),
     eventQueues.agent_api.close(),
     eventQueues.uazapi.close(),
