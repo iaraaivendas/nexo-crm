@@ -26,6 +26,16 @@ const orgRoles = {
   usuario: orgAc.newRole(orgAccess.memberAc.statements),
 };
 
+/** Redes privadas e locais: só os proxies da frente (Traefik, Caddy) conectam a partir delas. */
+const PRIVATE_PROXY_RANGES = [
+  "10.0.0.0/8",
+  "172.16.0.0/12",
+  "192.168.0.0/16",
+  "127.0.0.0/8",
+  "::1/128",
+  "fc00::/7",
+];
+
 export interface AuthDeps {
   db: Db;
   config: AppConfig;
@@ -54,7 +64,13 @@ export function createAuth({ db, config, sendMail }: AuthDeps) {
       },
     },
     session: { expiresIn: 60 * 60 * 24 * 30, updateAge: 60 * 60 * 24 },
-    advanced: { useSecureCookies: config.isProduction },
+    advanced: {
+      useSecureCookies: config.isProduction,
+      // Em produção a requisição chega pelo Traefik e pelo Caddy, que somam os IPs da rede interna
+      // ao X-Forwarded-For. Pulando esses saltos da direita para a esquerda, o limite de tentativas
+      // do login conta por cliente, não num balde único de todo mundo.
+      ipAddress: { trustedProxies: PRIVATE_PROXY_RANGES },
+    },
     databaseHooks: {
       session: {
         create: {

@@ -26,11 +26,13 @@ export function useConversations(filter: ConversationFilter, q: string) {
   });
 }
 
-export function useConversationCounts() {
+/** `enabled: false` quando não há organização aberta (superadmin fora de uma clínica). */
+export function useConversationCounts({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: ["conversation-counts"],
     queryFn: () => apiFetch<ConversationCounts>("/api/org/conversations/counts"),
     refetchInterval: 60_000,
+    enabled,
   });
 }
 

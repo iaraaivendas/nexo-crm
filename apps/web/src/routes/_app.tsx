@@ -1,7 +1,8 @@
-import { createFileRoute, Outlet, redirect, useRouterState } from "@tanstack/react-router";
+import { createFileRoute, Link, Outlet, redirect, useRouterState } from "@tanstack/react-router";
 import { Building2 } from "lucide-react";
 import { AppShell } from "../components/app-shell.tsx";
 import { EmptyState } from "../components/states.tsx";
+import { Button } from "../components/ui/button.tsx";
 import { meQuery, useSession } from "../features/auth/api.ts";
 
 export const Route = createFileRoute("/_app")({
@@ -13,7 +14,9 @@ export const Route = createFileRoute("/_app")({
       throw redirect({ to: "/ativar-verificacao" });
     }
     const inSuperadmin = location.pathname.startsWith("/superadmin");
-    if (me.user.role === "superadmin" && !me.organization && !inSuperadmin) {
+    // fora de uma organização, o início do superadmin é a lista de organizações; as outras páginas
+    // explicam que é preciso entrar em uma (AppLayout), em vez de voltar caladas para a lista
+    if (me.user.role === "superadmin" && !me.organization && location.pathname === "/") {
       throw redirect({ to: "/superadmin/organizacoes" });
     }
     if (inSuperadmin && me.user.role !== "superadmin") throw redirect({ to: "/" });
@@ -37,7 +40,19 @@ function AppLayout() {
         pathname.startsWith("/agenda")
       }
     >
-      {needsOrg ? (
+      {needsOrg && session.isSuperadmin ? (
+        <EmptyState
+          icon={Building2}
+          title="Entre em uma organização para ver esta página"
+          text="Como superadmin, você vê o Painel, a Caixa, a Agenda, os Relatórios e as outras páginas de uma clínica depois de abrir a organização dela em Organizações › Entrar como."
+          action={
+            <Button asChild variant="primary">
+              <Link to="/superadmin/organizacoes">Ver organizações</Link>
+            </Button>
+          }
+          className="page-body"
+        />
+      ) : needsOrg ? (
         <EmptyState
           icon={Building2}
           title="Você ainda não faz parte de uma organização"
