@@ -99,3 +99,52 @@ test("a importação cabe em 360 px", async ({ page }) => {
   );
   expect(overflow).toBeLessThanOrEqual(0);
 });
+
+test("admin desfaz a importação e o contato criado sai de Contatos", async ({ page }) => {
+  await openImport(page);
+  await page
+    .locator('input[type="file"]')
+    .setInputFiles(csv("Nome;Celular\nUlisses Desfeito;(51) 99000-0079\n"));
+  await page.getByRole("button", { name: "Ver prévia" }).click();
+  await page.getByRole("button", { name: "Importar 1 contato" }).click();
+  await expect(page.getByText("Importação concluída")).toBeVisible();
+
+  await page.getByRole("button", { name: "Desfazer esta importação" }).click();
+  const dialog = page.getByRole("dialog", { name: "Desfazer esta importação?" });
+  await expect(dialog.getByRole("list", { name: "Sai do Nexo" })).toContainText("1 contato criado");
+  await dialog.getByRole("button", { name: "Desfazer importação" }).click();
+  await expect(page.getByText("Importação desfeita.")).toBeVisible();
+  await expect(page.getByRole("list", { name: "Últimas importações" })).toContainText(
+    "Desfeita em",
+  );
+
+  await page
+    .getByRole("navigation", { name: "Principal" })
+    .getByRole("link", { name: "Contatos" })
+    .click();
+  await page.getByRole("searchbox", { name: /Buscar por nome/ }).fill("Ulisses");
+  await expect(page.getByText("Nenhum contato com esses filtros")).toBeVisible();
+});
+
+test("a confirmação de desfazer cabe em 360 px", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await login(page);
+  await page.goto("/whatsapp/importar");
+  await page
+    .locator('input[type="file"]')
+    .setInputFiles(csv("Nome;Telefone\nVera Teste;51990000080\n"));
+  await page.getByRole("button", { name: "Ver prévia" }).click();
+  await page.getByRole("button", { name: "Importar 1 contato" }).click();
+  await page.getByRole("button", { name: "Desfazer esta importação" }).click();
+  const dialog = page.getByRole("dialog", { name: "Desfazer esta importação?" });
+  await expect(dialog.getByRole("list", { name: "Sai do Nexo" })).toBeVisible();
+  for (const name of ["Cancelar", "Desfazer importação"]) {
+    const box = await dialog.getByRole("button", { name }).boundingBox();
+    expect(box?.height, name).toBeGreaterThanOrEqual(44);
+    expect((box?.x ?? -1) + (box?.width ?? 0), name).toBeLessThanOrEqual(360);
+  }
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+});

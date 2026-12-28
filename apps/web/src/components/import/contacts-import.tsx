@@ -18,6 +18,7 @@ import { toast } from "../ui/toast.tsx";
 import { FilePick, type PickedFile } from "./file-pick.tsx";
 import { DoneBox, ImportNotes, RefusedRows, TotalChips } from "./parts.tsx";
 import { joinPt, plural } from "./read-file.ts";
+import { UndoDialog } from "./undo-dialog.tsx";
 
 const FIELDS: { key: ContactField; label: string; guesses: string[] }[] = [
   { key: "name", label: "Nome", guesses: ["nome", "name", "nomecompleto", "cliente", "paciente"] },
@@ -85,6 +86,7 @@ export function ContactImport() {
   const [mapping, setMapping] = useState<Mapping | null>(null);
   const preview = useContactImportPreview();
   const apply = useContactImport();
+  const [undoing, setUndoing] = useState<string | null>(null);
 
   const table = useMemo(() => (file ? parseCsvTable(file.text) : null), [file]);
   const headers = table?.headers.filter(Boolean) ?? [];
@@ -114,12 +116,18 @@ export function ContactImport() {
 
   if (apply.data) {
     const t = apply.data.totals;
+    const batchId = apply.data.batchId;
     return (
       <CfgCard labelledBy={`${id}-titulo`} title="Contatos">
         <DoneBox
           actions={
             <>
               <Button onClick={startOver}>Importar outro arquivo</Button>
+              {batchId ? (
+                <Button variant="ghost" className="btn--danger" onClick={() => setUndoing(batchId)}>
+                  Desfazer esta importação
+                </Button>
+              ) : null}
               <Button asChild variant="ghost">
                 <Link to="/contatos">Ver contatos</Link>
               </Button>
@@ -132,6 +140,7 @@ export function ContactImport() {
             {plural(t.recusar, "linha recusada", "linhas recusadas")}.
           </p>
         </DoneBox>
+        <UndoDialog batchId={undoing} onClose={() => setUndoing(null)} onUndone={startOver} />
       </CfgCard>
     );
   }

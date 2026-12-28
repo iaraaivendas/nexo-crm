@@ -48,6 +48,8 @@ const CODE_MESSAGES: Record<string, string> = {
   not_paused: "Esta conversa já está com a Ana.",
   already_paused: "Esta conversa já foi assumida.",
   webhook_not_configured: "Salve o endereço do n8n e gere o segredo antes de testar.",
+  import_undone: "Esta importação já foi desfeita.",
+  import_expired: "Passou o prazo de 7 dias para desfazer esta importação.",
 };
 
 export function errorMessage(error: unknown): string {

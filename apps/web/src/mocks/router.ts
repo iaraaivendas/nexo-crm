@@ -912,11 +912,92 @@ on("POST", "/api/org/imports/contacts/preview", "admin", ({ db, org, body }) => 
   });
 });
 
-on("POST", "/api/org/imports/contacts", "admin", ({ db, org, body }) => {
+/**
+ * Lotes de importação, para desfazer (só na memória da aba). O mock apaga os contatos que o
+ * lote criou e devolve os campos dos que ele completou; a API ainda confere o que alguém mudou.
+ */
+type MockBatch = {
+  id: string;
+  orgId: string;
+  kind: "contatos" | "historico";
+  format: "csv" | "whatsapp";
+  createdAt: string;
+  createdByName: string;
+  totals: Record<string, number>;
+  status: "ativa" | "desfeita";
+  undoneAt: string | null;
+  undoneByName: string | null;
+  created: string[];
+  patched: {
+    id: string;
+    email: string | null;
+    tags: string[];
+    origin: string | null;
+    notes: string | null;
+  }[];
+  result: unknown;
+};
+const mockBatches: MockBatch[] = [];
+const UNDO_WINDOW_MS = 7 * 24 * 3600_000;
+
+function saveMockBatch(
+  b: Omit<MockBatch, "id" | "createdAt" | "status" | "undoneAt" | "undoneByName" | "result">,
+) {
+  const batch: MockBatch = {
+    ...b,
+    id: crypto.randomUUID(),
+    createdAt: nowIso(),
+    status: "ativa",
+    undoneAt: null,
+    undoneByName: null,
+    result: null,
+  };
+  mockBatches.unshift(batch);
+  return batch.id;
+}
+
+function mockUndoSummary(db: Db, b: MockBatch) {
+  const contatos = b.created.filter((id) => db.contacts.some((c) => c.id === id)).length;
+  return {
+    remove: {
+      mensagens: b.kind === "historico" ? (b.totals.novas ?? 0) : 0,
+      conversas: b.kind === "historico" && b.format === "whatsapp" ? 1 : 0,
+      contatos,
+      revertidos: b.patched.length,
+    },
+    keep: { conversas: 0, contatos: 0, revertidos: 0 },
+  };
+}
+
+on("POST", "/api/org/imports/contacts", "admin", ({ db, org, body, user }) => {
   const rows = planMockContacts(db, org, body);
   if (!Array.isArray(rows)) return rows;
+  const before = new Set(db.contacts.map((c) => c.id));
+  const patched = rows.flatMap((r) => {
+    const c =
+      r.action === "atualizar"
+        ? db.contacts.find((x) => x.orgId === org.id && x.phone === r.phone)
+        : null;
+    return c
+      ? [{ id: c.id, email: c.email, tags: [...c.tags], origin: c.origin, notes: c.notes }]
+      : [];
+  });
   for (const r of rows) r.apply?.();
-  return ok({ totals: contactImportTotals(rows) });
+  const totals = contactImportTotals(rows);
+  const created = db.contacts.filter((c) => !before.has(c.id)).map((c) => c.id);
+  const batchId =
+    created.length || patched.length
+      ? saveMockBatch({
+          orgId: org.id,
+          kind: "contatos",
+          format: "csv",
+          createdByName: user.name,
+          totals,
+          created,
+          patched,
+        })
+      : null;
+  return ok({ totals, batchId });
 });
 
 /** O mock só conta as mensagens do arquivo: a conferência com o que já existe é da API. */
@@ -944,9 +1025,74 @@ on("POST", "/api/org/imports/history/preview", "admin", ({ body }) =>
   }),
 );
 
-on("POST", "/api/org/imports/history", "admin", ({ body }) =>
-  ok({ totals: mockHistoryTotals(body) }),
-);
+on("POST", "/api/org/imports/history", "admin", ({ body, org, user }) => {
+  const totals = mockHistoryTotals(body);
+  const format = body.format === "csv" ? "csv" : "whatsapp";
+  const batchId = totals.novas
+    ? saveMockBatch({
+        orgId: org.id,
+        kind: "historico",
+        format,
+        createdByName: user.name,
+        totals,
+        created: [],
+        patched: [],
+      })
+    : null;
+  return ok({ totals, batchId });
+});
+
+on("GET", "/api/org/imports", "admin", ({ org }) => {
+  const now = Date.now();
+  return ok({
+    items: mockBatches
+      .filter((b) => b.orgId === org.id)
+      .slice(0, 20)
+      .map(({ orgId: _o, created: _c, patched: _p, ...b }) => {
+        const until = new Date(b.createdAt).getTime() + UNDO_WINDOW_MS;
+        return {
+          ...b,
+          undoUntil: new Date(until).toISOString(),
+          canUndo: b.status === "ativa" && now <= until,
+        };
+      }),
+  });
+});
+
+function undoableBatch(org: DbOrg, id: string): MockBatch | Result {
+  const b = mockBatches.find((x) => x.id === id && x.orgId === org.id);
+  if (!b) return notFound();
+  if (b.status === "desfeita") return fail(409, { error: "import_undone" });
+  if (Date.now() > new Date(b.createdAt).getTime() + UNDO_WINDOW_MS)
+    return fail(409, { error: "import_expired" });
+  return b;
+}
+
+on("POST", "/api/org/imports/:id/undo/preview", "admin", ({ db, org, params }) => {
+  const b = undoableBatch(org, params.id ?? "");
+  return "kind" in b ? ok(mockUndoSummary(db, b)) : b;
+});
+
+on("POST", "/api/org/imports/:id/undo", "admin", ({ db, org, params, user }) => {
+  const b = undoableBatch(org, params.id ?? "");
+  if (!("kind" in b)) return b;
+  const summary = mockUndoSummary(db, b);
+  for (const id of b.created) {
+    const i = db.contacts.findIndex((c) => c.id === id);
+    if (i >= 0) db.contacts.splice(i, 1);
+  }
+  for (const p of b.patched) {
+    const c = db.contacts.find((x) => x.id === p.id);
+    if (c) Object.assign(c, { email: p.email, tags: p.tags, origin: p.origin, notes: p.notes });
+  }
+  Object.assign(b, {
+    status: "desfeita",
+    undoneAt: nowIso(),
+    undoneByName: user.name,
+    result: summary,
+  });
+  return ok(summary);
+});
 
 /** Valores existentes para os filtros da lista (registrado antes de `/:id`). */
 on("GET", "/api/org/contacts/facets", "org", ({ db, org }) => {

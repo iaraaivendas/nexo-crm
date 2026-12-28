@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type ApiCall, json, renderInRouter, stubApi } from "../../test/render.tsx";
@@ -37,9 +37,42 @@ const contact = {
 const contactTotals = { criar: 1, atualizar: 1, igual: 0, recusar: 1 };
 const historyTotals = { novas: 2, repetidas: 0, sistema: 0, recusadas: 0 };
 
-function stub({ connections = [connection] }: { connections?: unknown[] } = {}) {
+const BATCH = "0b7e2f0a-3333-4333-8333-000000000003";
+const undoSummary = {
+  remove: { mensagens: 0, conversas: 0, contatos: 1, revertidos: 1 },
+  keep: { conversas: 0, contatos: 1, revertidos: 0 },
+};
+const batch = (extra: Record<string, unknown> = {}) => ({
+  id: BATCH,
+  kind: "historico",
+  format: "whatsapp",
+  createdAt: "2026-12-27T17:05:00.000Z",
+  createdByName: "Admin Teste",
+  totals: historyTotals,
+  status: "ativa",
+  undoneAt: null,
+  undoneByName: null,
+  undoUntil: "2027-01-03T17:05:00.000Z",
+  canUndo: true,
+  result: null,
+  ...extra,
+});
+
+function stub({
+  connections = [connection],
+  batches = [],
+  undoPreview = () => json(undoSummary),
+}: {
+  connections?: unknown[];
+  batches?: unknown[];
+  undoPreview?: () => Response;
+} = {}) {
   return stubApi(({ method, path }) => {
     if (path === "/api/org/connections") return json(connections);
+    if (method === "GET" && path === "/api/org/imports") return json({ items: batches });
+    if (method === "POST" && path === `/api/org/imports/${BATCH}/undo/preview`)
+      return undoPreview();
+    if (method === "POST" && path === `/api/org/imports/${BATCH}/undo`) return json(undoSummary);
     if (path === "/api/org/contacts") return json({ items: [contact], total: 1 });
     if (method === "POST" && path === "/api/org/imports/contacts/preview")
       return json({
@@ -57,7 +90,7 @@ function stub({ connections = [connection] }: { connections?: unknown[] } = {}) 
         ],
       });
     if (method === "POST" && path === "/api/org/imports/contacts")
-      return json({ totals: contactTotals });
+      return json({ totals: contactTotals, batchId: BATCH });
     if (method === "POST" && path === "/api/org/imports/history/preview")
       return json({
         totals: historyTotals,
@@ -66,7 +99,7 @@ function stub({ connections = [connection] }: { connections?: unknown[] } = {}) 
         refused: [],
       });
     if (method === "POST" && path === "/api/org/imports/history")
-      return json({ totals: historyTotals });
+      return json({ totals: historyTotals, batchId: BATCH });
     return json({}, 404);
   });
 }
@@ -269,5 +302,77 @@ describe("importação de histórico", { timeout: 20_000 }, () => {
       "href",
       "/whatsapp/conexoes",
     );
+  });
+});
+
+describe("desfazer importação", { timeout: 20_000 }, () => {
+  const CSV = "Nome;Telefone\nMaria Teste;51990000001\n";
+
+  it("a conclusão oferece desfazer, mostra antes o que sai e o que fica, e desfaz", async () => {
+    const calls = stub();
+    await render();
+    await userEvent.upload(fileInput(), new File([CSV], "contatos.csv", { type: "text/csv" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Ver prévia" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Importar 2 contatos" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Desfazer esta importação" }));
+
+    const dialog = await screen.findByRole("dialog", { name: "Desfazer esta importação?" });
+    const sai = await within(dialog).findByRole("list", { name: "Sai do Nexo" });
+    expect(sai).toHaveTextContent("1 contato criado");
+    expect(sai).toHaveTextContent("1 contato volta a ficar como era antes");
+    expect(within(dialog).getByRole("list", { name: "Fica como está" })).toHaveTextContent(
+      "1 contato que alguém editou ou que já tem conversa, card ou agendamento",
+    );
+    expect(posts(calls).at(-1)?.path).toBe(`/api/org/imports/${BATCH}/undo/preview`);
+
+    await userEvent.click(within(dialog).getByRole("button", { name: "Desfazer importação" }));
+    expect(await screen.findByText("Importação desfeita.")).toBeInTheDocument();
+    expect(posts(calls).at(-1)?.path).toBe(`/api/org/imports/${BATCH}/undo`);
+    expect(await screen.findByRole("button", { name: "Escolher arquivo" })).toBeInTheDocument();
+  });
+
+  it("lista as últimas importações, com o prazo, e só oferece desfazer enquanto dá", async () => {
+    stub({
+      batches: [
+        batch(),
+        batch({
+          id: "0b7e2f0a-4444-4444-8444-000000000004",
+          kind: "contatos",
+          format: "csv",
+          totals: contactTotals,
+          status: "desfeita",
+          undoneAt: "2026-12-27T18:00:00.000Z",
+          undoneByName: "Admin Teste",
+          canUndo: false,
+        }),
+      ],
+    });
+    await render();
+    const list = await screen.findByRole("list", { name: "Últimas importações" });
+    const rows = within(list).getAllByRole("listitem");
+    expect(rows[0]).toHaveTextContent("Histórico do WhatsApp (.txt)");
+    expect(rows[0]).toHaveTextContent("Admin Teste");
+    expect(rows[0]).toHaveTextContent("2 mensagens");
+    expect(rows[0]).toHaveTextContent(/Dá para desfazer até 3 jan/);
+    expect(rows[1]).toHaveTextContent("Contatos (planilha)");
+    expect(rows[1]).toHaveTextContent(/Desfeita em .* por Admin Teste/);
+    expect(within(list).getAllByRole("button", { name: /Desfazer importação/ })).toHaveLength(1);
+  });
+
+  it("sem importação ainda, explica que dá para desfazer por 7 dias", async () => {
+    stub();
+    await render();
+    expect(await screen.findByText("Nenhuma importação ainda")).toBeInTheDocument();
+  });
+
+  it("depois do prazo, a confirmação explica e não deixa desfazer", async () => {
+    stub({ batches: [batch()], undoPreview: () => json({ error: "import_expired" }, 409) });
+    await render();
+    await userEvent.click(await screen.findByRole("button", { name: /Desfazer importação: / }));
+    const dialog = await screen.findByRole("dialog", { name: "Desfazer esta importação?" });
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      "Passou o prazo de 7 dias para desfazer esta importação.",
+    );
+    expect(within(dialog).getByRole("button", { name: "Desfazer importação" })).toBeDisabled();
   });
 });

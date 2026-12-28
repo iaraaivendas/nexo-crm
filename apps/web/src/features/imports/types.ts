@@ -40,3 +40,25 @@ export interface HistoryPreview {
   contactsToCreate: number;
   refused: { line: number; reason: string }[];
 }
+
+/** O que desfazer a importação tira e o que fica porque alguém já usou. */
+export interface UndoSummary {
+  remove: { mensagens: number; conversas: number; contatos: number; revertidos: number };
+  keep: { conversas: number; contatos: number; revertidos: number };
+}
+
+/** Uma importação feita pela tela, para a lista "Últimas importações". */
+export interface ImportBatchItem {
+  id: string;
+  kind: "contatos" | "historico";
+  format: "csv" | "whatsapp";
+  createdAt: string;
+  createdByName: string | null;
+  totals: Partial<Record<ContactAction, number>> & Partial<HistoryTotals>;
+  status: "ativa" | "desfeita";
+  undoneAt: string | null;
+  undoneByName: string | null;
+  undoUntil: string;
+  canUndo: boolean;
+  result: UndoSummary | null;
+}

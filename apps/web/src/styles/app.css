@@ -6483,6 +6483,47 @@ button.mev {
   font-size: 12.5px;
   max-width: 80ch;
 }
+.imp-batch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 12px 0;
+}
+.imp-batch-main {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 260px;
+}
+.imp-batch-main .muted {
+  font-size: 13px;
+}
+.imp-undo {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.imp-undo-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.imp-undo-group ul {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.imp-undo-group p,
+.imp-undo-note {
+  margin: 0;
+  font-size: 13px;
+}
 @media (max-width: 599.98px) {
   .imp-row {
     grid-template-columns: minmax(0, 1fr);

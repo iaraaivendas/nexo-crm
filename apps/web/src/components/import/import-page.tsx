@@ -2,6 +2,7 @@ import { useState } from "react";
 import { SlidingTabs } from "../ui/tabs.tsx";
 import { ContactImport } from "./contacts-import.tsx";
 import { HistoryImport } from "./history-import.tsx";
+import { RecentImports } from "./recent-imports.tsx";
 
 type Tab = "contatos" | "historico";
 
@@ -19,6 +20,7 @@ export function ImportPage() {
       <div role="tabpanel" id={`imp-panel-${tab}`} aria-labelledby={`imp-tab-${tab}`}>
         {tab === "contatos" ? <ContactImport /> : <HistoryImport />}
       </div>
+      <RecentImports />
     </div>
   );
 }

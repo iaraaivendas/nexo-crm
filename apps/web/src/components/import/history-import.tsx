@@ -18,6 +18,7 @@ import { toast } from "../ui/toast.tsx";
 import { FilePick, type PickedFile } from "./file-pick.tsx";
 import { DoneBox, ImportNotes, RefusedRows, TotalChips } from "./parts.tsx";
 import { joinPt, plural } from "./read-file.ts";
+import { UndoDialog } from "./undo-dialog.tsx";
 
 type Format = HistoryRequest["format"];
 
@@ -105,6 +106,7 @@ export function HistoryImport() {
   const [contactAuthors, setContactAuthors] = useState<string[]>([]);
   const preview = useHistoryPreview();
   const apply = useHistoryImport();
+  const [undoing, setUndoing] = useState<string | null>(null);
 
   const parsed = useMemo(() => (file ? parseFile(format, file.text) : null), [file, format]);
   const list = connections.data ?? [];
@@ -196,12 +198,18 @@ export function HistoryImport() {
 
   if (apply.data) {
     const t = apply.data.totals;
+    const batchId = apply.data.batchId;
     return (
       <CfgCard labelledBy={`${id}-titulo`} title={title}>
         <DoneBox
           actions={
             <>
               <Button onClick={startOver}>Importar outro arquivo</Button>
+              {batchId ? (
+                <Button variant="ghost" className="btn--danger" onClick={() => setUndoing(batchId)}>
+                  Desfazer esta importação
+                </Button>
+              ) : null}
               <Button asChild variant="ghost">
                 <Link to="/caixa">Abrir conversas</Link>
               </Button>
@@ -214,6 +222,7 @@ export function HistoryImport() {
             mensagens entram como lidas e não ficam aguardando resposta.
           </p>
         </DoneBox>
+        <UndoDialog batchId={undoing} onClose={() => setUndoing(null)} onUndone={startOver} />
       </CfgCard>
     );
   }
