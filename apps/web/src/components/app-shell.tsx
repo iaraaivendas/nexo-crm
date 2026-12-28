@@ -3,7 +3,6 @@ import {
   BarChart3,
   CalendarDays,
   Columns3,
-  Inbox,
   LayoutDashboard,
   LogOut,
   type LucideIcon,
@@ -31,12 +30,14 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "./ui/dropdown-menu.tsx";
+import { inWhatsapp } from "./whatsapp/modules.ts";
+import { WhatsappNav } from "./whatsapp/whatsapp-nav.tsx";
 
 type NavItem = { to: string; label: string; icon: LucideIcon; exact?: boolean };
 
 export const NAV_ITEMS: NavItem[] = [
   { to: "/", label: "Painel", icon: LayoutDashboard, exact: true },
-  { to: "/caixa", label: "Caixa", icon: Inbox },
+  { to: "/caixa", label: "WhatsApp", icon: MessageCircle },
   { to: "/funil", label: "Funil", icon: Columns3 },
   { to: "/contatos", label: "Contatos", icon: Users },
   { to: "/agenda", label: "Agenda", icon: CalendarDays },
@@ -130,7 +131,7 @@ function ConnectionBanner({ isAdmin }: { isAdmin: boolean }) {
         As mensagens não estão saindo nem chegando.
       </span>
       {isAdmin ? (
-        <Link to="/configuracoes/conexoes" className="link">
+        <Link to="/whatsapp/conexoes" className="link">
           {waitingQr ? "Ver QR code" : "Reconectar"}
         </Link>
       ) : (
@@ -157,8 +158,12 @@ export function AppShell({
   const unread = useUnreadAlerts(Boolean(session.organization));
   const signOut = useSignOutAndLeave();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const isActive = (item: NavItem) =>
-    item.exact ? pathname === item.to : pathname === item.to || pathname.startsWith(`${item.to}/`);
+  const isActive = (item: NavItem) => {
+    if (item.to === "/caixa") return inWhatsapp(pathname);
+    return item.exact
+      ? pathname === item.to
+      : pathname === item.to || pathname.startsWith(`${item.to}/`);
+  };
   const org = session.organization;
   const roleLabel = session.isSuperadmin
     ? "superadmin"
@@ -279,6 +284,9 @@ export function AppShell({
         )}
       >
         {org ? <ConnectionBanner isAdmin={session.isAdmin} /> : null}
+        {org && inWhatsapp(pathname) ? (
+          <WhatsappNav isAdmin={session.isAdmin} pathname={pathname} />
+        ) : null}
         <div className="app-content">{children}</div>
       </div>
 

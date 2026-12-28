@@ -3,6 +3,7 @@ import * as schema from "@nexo/db";
 import { and, desc, eq, like, lt, sql } from "drizzle-orm";
 import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 import { z } from "zod";
+import { linkedAgentFor } from "../../inbox/agent-link.ts";
 import {
   agentConducts,
   type ConversationFilter,
@@ -17,6 +18,7 @@ import { presentMessages } from "../../inbox/present.ts";
 import { Conflict, HttpError, Invalid, NotFound } from "../../lib/errors.ts";
 import { orgTx, requireOrg } from "../../plugins/org-context.ts";
 import { perUserRateLimit } from "../../plugins/rate-limit.ts";
+import { wakeAgentNotices } from "../../queues.ts";
 import { presentConnections } from "./connections.ts";
 
 const idParams = z.object({ id: z.uuid() });
@@ -153,22 +155,53 @@ export const conversationRoutes: FastifyPluginAsync = async (app) => {
     return detail(request, id);
   });
 
+  /** Grava o aviso ao n8n na mesma transação do clique: se o banco gravou, o aviso sai. */
+  async function queueNotice(
+    tx: schema.Tx,
+    request: FastifyRequest,
+    current: typeof schema.conversations.$inferSelect,
+    action: schema.AgentNoticeAction,
+    agentId: string,
+  ) {
+    const [contact] = await tx
+      .select({ phone: schema.contacts.phone })
+      .from(schema.contacts)
+      .where(eq(schema.contacts.id, current.contactId));
+    await schema.queueAgentNotice(tx, {
+      organizationId: request.org.id,
+      conversationId: current.id,
+      agentId,
+      action,
+      phone: contact?.phone ?? null,
+      by: { id: request.user?.id ?? "", name: request.user?.name ?? "" },
+    });
+  }
+
   /**
-   * "Assumir conversa": com a Ana atendendo, a conversa passa para quem clicou e a Ana fica
-   * pausada neste contato (`aiPaused`) até alguém devolver. Os eventos da Ana não a religam.
+   * "Assumir conversa": a conversa passa para quem clicou e a Ana fica pausada neste contato
+   * (`aiPaused`) até alguém devolver. Com um agente ligado ao n8n, o aviso para a Ana se calar
+   * é gravado junto e entregue pelo worker; o botão vale mesmo sem o Nexo saber que a Ana
+   * conduz.
    */
   app.post("/api/org/conversations/:id/takeover", async (request) => {
     const id = parseId(request);
     const me = request.user?.id ?? "";
+    let noticed = false;
     await orgTx(request, async (tx) => {
       const cv = schema.conversations;
       const [current] = await tx.select().from(cv).where(eq(cv.id, id)).for("update");
       if (!current) throw NotFound();
-      if (!current.aiHandling) throw Conflict("not_ai_handling");
+      if (current.aiPaused) throw Conflict("already_paused");
+      const agentId = await linkedAgentFor(tx, current.contactId);
+      if (!current.aiHandling && !agentId) throw Conflict("not_ai_handling");
       await tx
         .update(cv)
         .set({ aiHandling: false, aiPaused: true, assignedTo: me })
         .where(eq(cv.id, id));
+      if (agentId) {
+        await queueNotice(tx, request, current, "assumida", agentId);
+        noticed = true;
+      }
       await tx.insert(schema.timelineEvents).values({
         organizationId: request.org.id,
         contactId: current.contactId,
@@ -177,14 +210,19 @@ export const conversationRoutes: FastifyPluginAsync = async (app) => {
         data: { conversationId: id, text: "assumiu a conversa" },
       });
     });
+    if (noticed) await wakeAgentNotices(app.queues);
     await publish(request, id);
     return detail(request, id);
   });
 
-  /** "Devolver para a Ana": tira a pausa; a Ana volta a conduzir se o card ainda for dela. */
+  /**
+   * "Devolver para a Ana": tira a pausa; a Ana volta a conduzir se o card ainda for dela. O aviso
+   * de devolvida substitui o de assumida, então a renovação do silêncio para.
+   */
   app.post("/api/org/conversations/:id/handback", async (request) => {
     const id = parseId(request);
     const me = request.user?.id ?? "";
+    let noticed = false;
     await orgTx(request, async (tx) => {
       const cv = schema.conversations;
       const [current] = await tx.select().from(cv).where(eq(cv.id, id)).for("update");
@@ -192,6 +230,16 @@ export const conversationRoutes: FastifyPluginAsync = async (app) => {
       if (!current.aiPaused) throw Conflict("not_paused");
       const aiHandling = await agentConducts(tx, current.contactId);
       await tx.update(cv).set({ aiPaused: false, aiHandling }).where(eq(cv.id, id));
+      // O agente de agora ou, se nenhum estiver ligado, o que recebeu o "assumida".
+      const [previous] = await tx
+        .select({ agentId: schema.agentNotices.agentId })
+        .from(schema.agentNotices)
+        .where(eq(schema.agentNotices.conversationId, id));
+      const agentId = (await linkedAgentFor(tx, current.contactId)) ?? previous?.agentId ?? null;
+      if (agentId) {
+        await queueNotice(tx, request, current, "devolvida", agentId);
+        noticed = true;
+      }
       await tx.insert(schema.timelineEvents).values({
         organizationId: request.org.id,
         contactId: current.contactId,
@@ -200,6 +248,7 @@ export const conversationRoutes: FastifyPluginAsync = async (app) => {
         data: { conversationId: id, text: "devolveu a conversa para a Ana" },
       });
     });
+    if (noticed) await wakeAgentNotices(app.queues);
     await publish(request, id);
     return detail(request, id);
   });

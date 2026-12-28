@@ -108,7 +108,7 @@ function CaixaLayout() {
   const header = (
     <header className="caixa-head">
       <div className="caixa-title">
-        <h1 className="page-title">Caixa</h1>
+        <h1 className="page-title">Conversas</h1>
         <SoftText text={subtitle} className="page-subtitle" />
       </div>
       <div className="search-field caixa-search">

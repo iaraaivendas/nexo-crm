@@ -10,6 +10,7 @@ import { PageHeader } from "../../../components/page-header.tsx";
 import { showPlanLimit } from "../../../components/plan-limit-dialog.tsx";
 import { EmptyState, ErrorState, errorMessage } from "../../../components/states.tsx";
 import { AgentDialog } from "../../../components/superadmin/agent-dialog.tsx";
+import { AgentWebhookPanel } from "../../../components/superadmin/agent-webhook.tsx";
 import { useEnterAs } from "../../../components/superadmin/enter-org.ts";
 import { KeyDialog } from "../../../components/superadmin/key-dialog.tsx";
 import { LinkConnectionDialog } from "../../../components/superadmin/link-connection-dialog.tsx";
@@ -215,7 +216,9 @@ function AgentsCard({ org }: { org: OrgDetail }) {
                   Revogar
                 </Button>
               )}
-            />
+            >
+              <AgentWebhookPanel orgId={org.id} agent={a} />
+            </AgentCard>
           ))}
         </div>
       ) : (

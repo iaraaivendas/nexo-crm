@@ -197,6 +197,8 @@ export function toConversationSummary(db: Db, conv: DbConversation): Conversatio
       : null,
     aiHandling: conv.aiHandling,
     aiPaused: conv.aiPaused ?? false,
+    agentLinked: db.agents.some((a) => a.orgId === conv.orgId && agentReady(a)),
+    aiNotice: conv.aiNotice ?? null,
     handoff: deal?.handoff ?? null,
     awaitingSince: awaitingSince(db, conv),
     deal: dealRef(db, deal),
@@ -365,7 +367,11 @@ export function timelineOf(db: Db, c: DbContact): TimelineEvent[] {
   return events.sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
 }
 
-export function toAgent(db: Db, a: Db["agents"][number]): Agent {
+/** Agente ligado ao n8n: ativo, com endereço e segredo. */
+export const agentReady = (a: Db["agents"][number]) =>
+  a.active && Boolean(a.webhookUrl) && Boolean(a.webhookSecretSet);
+
+export function toAgent(db: Db, a: Db["agents"][number], withWebhookUrl = false): Agent {
   const p = db.pipelines.find((x) => x.id === a.pipelineId);
   return {
     id: a.id,
@@ -376,6 +382,11 @@ export function toAgent(db: Db, a: Db["agents"][number]): Agent {
     active: a.active,
     lastEventAt: a.lastEventAt,
     lastError: a.lastError,
+    webhook: {
+      url: withWebhookUrl ? (a.webhookUrl ?? null) : null,
+      secretSet: Boolean(a.webhookSecretSet),
+      ready: agentReady(a),
+    },
     keys: db.apiKeys
       .filter((k) => k.agentId === a.id)
       .map(({ agentId: _a, ...k }) => k)

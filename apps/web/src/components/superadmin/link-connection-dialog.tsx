@@ -17,8 +17,8 @@ type Provider = "uazapi" | "evolution";
 const PROVIDERS = [
   {
     id: "uazapi",
-    label: "Uazapi (recomendado)",
-    text: "O admin conecta lendo o QR code. Também vincula uma instância que já existe.",
+    label: "Orkesio (recomendado)",
+    text: "Antiga Uazapi. O admin conecta lendo o QR code. Também vincula uma instância que já existe.",
   },
   {
     id: "evolution",

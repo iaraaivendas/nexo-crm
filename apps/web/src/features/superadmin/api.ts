@@ -100,6 +100,43 @@ export function useCreateApiKey(orgId: string) {
   });
 }
 
+/** Endereço do webhook do n8n que recebe "conversa assumida/devolvida" (só https). */
+export function useUpdateAgentWebhook(orgId: string) {
+  const done = useInvalidateSuperadmin();
+  return useMutation({
+    mutationFn: ({ agentId, webhookUrl }: { agentId: string; webhookUrl: string | null }) =>
+      apiFetch<Agent>(`/api/superadmin/organizations/${orgId}/agents/${agentId}`, {
+        method: "PATCH",
+        json: { webhookUrl },
+      }),
+    onSuccess: done,
+  });
+}
+
+/** Gera (ou troca) o segredo do webhook; o texto só vem nesta resposta. */
+export function useGenerateWebhookSecret(orgId: string) {
+  const done = useInvalidateSuperadmin();
+  return useMutation({
+    mutationFn: (agentId: string) =>
+      apiFetch<{ secret: string }>(
+        `/api/superadmin/organizations/${orgId}/agents/${agentId}/webhook-secret`,
+        { method: "POST" },
+      ),
+    onSuccess: done,
+  });
+}
+
+/** "Testar ligação": evento teste, sem mexer em contato. */
+export function useTestAgentWebhook(orgId: string) {
+  return useMutation({
+    mutationFn: (agentId: string) =>
+      apiFetch<{ ok: true } | { ok: false; error: string }>(
+        `/api/superadmin/organizations/${orgId}/agents/${agentId}/webhook-test`,
+        { method: "POST" },
+      ),
+  });
+}
+
 export function useRevokeApiKey(orgId: string) {
   const done = useInvalidateSuperadmin();
   return useMutation({

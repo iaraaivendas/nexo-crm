@@ -25,7 +25,7 @@ test("Painel: abre em /, o período vai para a URL e os cartões abrem a lista f
 
   await page.getByRole("link", { name: /^Aguardando humano/ }).click();
   await expect(page).toHaveURL(/\/caixa\?filter=aguardando/);
-  await expect(page.getByRole("heading", { level: 1, name: "Caixa" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Conversas" })).toBeVisible();
 });
 
 test("Painel a 360 px: cartões em duas colunas e gráficos empilhados", async ({ page }) => {

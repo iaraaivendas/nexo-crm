@@ -120,7 +120,7 @@ function failureText(error: unknown): string {
       return "O WhatsApp bloqueou por um tempo novas conversas neste número.";
     }
     if (error.status === 429) return "Muitos envios seguidos. Tente de novo em instantes.";
-    if (error.status === 401) return "Conexão da Uazapi recusada. Avise a I.Ara.";
+    if (error.status === 401) return "Conexão da Orkesio recusada. Avise a I.Ara.";
     return "Não foi possível enviar pelo WhatsApp.";
   }
   if (error instanceof EvolutionError) {

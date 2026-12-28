@@ -10,12 +10,15 @@ export function AgentCard({
   stages,
   actions,
   keyAction,
+  children,
 }: {
   agent: Agent;
   /** etapas do pipeline do agente, para mostrar o nome no mapa */
   stages?: { key: string; name: string }[];
   actions?: ReactNode;
   keyAction?: (key: ApiKey) => ReactNode;
+  /** blocos extras no fim (ex.: o webhook do n8n, no Superadmin) */
+  children?: ReactNode;
 }) {
   const stageName = (key: string) => stages?.find((s) => s.key === key)?.name ?? key;
   const map = Object.entries(a.stageMap);
@@ -96,6 +99,7 @@ export function AgentCard({
           <p className="muted">Nenhuma chave ainda.</p>
         )}
       </div>
+      {children}
     </article>
   );
 }

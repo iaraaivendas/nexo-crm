@@ -44,7 +44,7 @@ function AppLayout() {
         <EmptyState
           icon={Building2}
           title="Entre em uma organização para ver esta página"
-          text="Como superadmin, você vê o Painel, a Caixa, a Agenda, os Relatórios e as outras páginas de uma clínica depois de abrir a organização dela em Organizações › Entrar como."
+          text="Como superadmin, você vê o Painel, o WhatsApp, a Agenda, os Relatórios e as outras páginas de uma clínica depois de abrir a organização dela em Organizações › Entrar como."
           action={
             <Button asChild variant="primary">
               <Link to="/superadmin/organizacoes">Ver organizações</Link>

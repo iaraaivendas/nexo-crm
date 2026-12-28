@@ -119,44 +119,66 @@ O script manda da linha mais antiga para a mais nova e, no fim, mostra quantos f
 
 A Ana e a carga usam a mesma cota de 120 envios por minuto. Por isso o script vai devagar: 60 por minuto, e 1.000 leads levam cerca de 17 minutos. A outra metade da cota fica livre para a Ana continuar atendendo. Se o CRM responder `429`, o script espera o tempo pedido e reenvia o mesmo lead, sem perder nenhum. Para ir mais devagar, acrescente `--por-minuto 30`.
 
-## Assumir conversa (proposta: depende do ok do Matheus)
+## Assumir conversa (Nexo → n8n)
 
-Decisão do Matheus (14/12/2026): na Caixa, o botão **"Assumir conversa"** fica sempre à mão enquanto a Ana atende. Ao clicar, a conversa passa para quem clicou, o campo de resposta libera e a Ana pausa naquele contato até alguém clicar **"Devolver para a Ana"**.
+Decisões do Matheus (14/12 e 27/12/2026): na Caixa, o botão **"Assumir conversa"** fica à mão enquanto a Ana pode estar atendendo. Quem clica vira responsável pela conversa, o campo de resposta libera e a Ana se cala naquele contato até alguém clicar **"Devolver para a Ana"**. A Ana continua no n8n, falando pela Evolution.
 
-### O que o CRM já faz
+### O que acontece
 
-- **Assumir** (`POST /api/org/conversations/:id/takeover`): a conversa deixa de estar com a Ana (`ai_handling = false`, o mesmo estado que a passagem de bastão deixa no CRM), fica atribuída a quem clicou e é marcada como pausada (`ai_paused = true`). A linha do tempo do contato registra "Rafael assumiu a conversa".
-- Enquanto a conversa está pausada, os eventos da Ana (`POST /api/v1/agent/leads`) continuam movendo o card e preenchendo os campos, mas **não devolvem a conversa para ela**: o campo de resposta segue liberado.
-- **Devolver** (`POST /api/org/conversations/:id/handback`): tira a pausa. A Ana volta a constar como atendendo se o card dela ainda estiver numa etapa aberta e sem bastão passado. A linha do tempo registra "Rafael devolveu a conversa para a Ana".
+1. **Assumir** (`POST /api/org/conversations/:id/takeover`): a conversa fica atribuída a quem clicou e pausada (`ai_paused = true`). Na mesma transação, o Nexo grava um aviso para o n8n na tabela `agent_notices` (uma linha por conversa). A linha do tempo registra "Rafael assumiu a conversa".
+2. O **worker** procura avisos a entregar a cada 5 segundos e chama o webhook do agente com o cabeçalho `Authorization: Bearer <segredo do webhook>`. Se o Redis estiver fora, o clique funciona do mesmo jeito e o aviso sai na rodada seguinte do worker.
+3. O workflow **"Nexo - Assumir cala a Ana"**, no n8n, grava `atendimento_humano` no `estado_lead` daquele telefone e só então responde `200`.
+4. A faixa da conversa mostra o estado real: "Avisando a Ana…", "Ana em silêncio." (só depois do `200` do n8n), "O aviso não chegou à Ana. Tentando de novo." ou "Agente sem ligação com o n8n: a Ana não foi avisada."
+5. **Devolver** (`POST /api/org/conversations/:id/handback`) tira a pausa e grava o aviso `conversa.devolvida` do mesmo jeito. O n8n recua o `atualizado_em` e a Ana volta a responder tratando o contato como "atendimento retomado".
 
-### Por que a Ana ainda não para sozinha
+O botão aparece sempre que a organização tem um agente ativo com webhook configurado, mesmo que o Nexo ainda não saiba que a Ana está conduzindo aquele contato, porque ela ainda não manda eventos.
 
-Quem decide se a Ana responde é o próprio workflow dela, no n8n, pelo estado do lead que ela grava no Postgres dela (é assim que a passagem de bastão a cala). O CRM só **recebe** esse estado: a Ana não lê nada do CRM, e as mensagens enviadas pela caixa não voltam como evento para o n8n. Por isso não existe, hoje, um jeito de o CRM calar a Ana sem mudar o n8n. Até a ligação abaixo existir, "Assumir conversa" organiza a equipe no CRM (quem atende e campo de resposta liberado), mas **a Ana pode continuar respondendo** pelo WhatsApp.
-
-### Contrato proposto (CRM → n8n)
-
-É o "webhook de volta" previsto na SPEC (F3 e seção "Depois"): o CRM avisa o n8n e o n8n grava `atendimento_humano` no estado do lead.
-
-1. No n8n, um **workflow novo e separado** (o fluxo da Ana não muda): nó **Webhook** (POST) → nó Postgres que grava, no estado do lead daquele telefone, o campo que a Ana já consulta para não responder → responde `200`.
-2. A cada "Assumir" ou "Devolver", o CRM chama esse webhook com o cabeçalho `Authorization: Bearer <segredo do webhook>` e o corpo:
+### O aviso
 
 ```json
 {
   "event_id": "4f0c2a8e-1d7b-4a52-9a37-0c1f3b2e9d10",
   "evento": "conversa.assumida",
-  "telefone": "+5551996233390",
+  "telefone": "+5551900000001",
   "atendimento_humano": true,
   "por": { "id": "<id do usuário>", "nome": "Rafael" },
-  "em": "2026-12-14T15:04:05.000Z"
+  "em": "2026-12-28T15:04:05.000Z",
+  "renovacao": false
 }
 ```
 
-   Em "Devolver", `evento` é `"conversa.devolvida"` e `atendimento_humano` é `false`.
-3. Se o n8n não responder `2xx` em 5 segundos, o CRM tenta de novo (3 vezes, a cada 5 segundos). O mesmo `event_id` pode chegar mais de uma vez: grave só uma. Um aviso com `em` mais velho que o último aplicado para o telefone deve ser ignorado.
-4. Teste primeiro numa cópia, com a instância `nexo-dev` e o número do Matheus, como no Passo 1.
+- `evento` é `conversa.assumida`, `conversa.devolvida` ou `teste`. Em "Devolver", `atendimento_humano` é `false`.
+- `teste` vem do botão **Testar ligação** do Superadmin: `telefone`, `atendimento_humano` e `por` vêm nulos, e o n8n responde `200` sem mexer em nenhum contato.
+- Só uma resposta `2xx` conta como entregue. O Nexo espera 5 segundos e não segue redirecionamento.
+- **Novas tentativas:** sem `2xx`, o Nexo tenta de novo depois de 5 s, 10 s, 20 s e assim por diante, até no máximo 5 minutos entre uma e outra, sem desistir. Um clique novo na mesma conversa substitui o aviso que ainda não saiu: só o mais novo vale.
+- **Renovação:** o silêncio da Ana vence 48 h depois do `atualizado_em`. Por isso, 24 h depois de entregar um "Assumir", o worker manda o aviso de novo, com outro `event_id`, `em` igual ao momento da renovação e `renovacao: true`. Isso se repete até alguém devolver.
+- Agente pausado, sem endereço ou sem segredo: o aviso fica como "sem ligação" e a tela avisa. Contato sem telefone: o aviso fica como "sem telefone".
+- A mensagem de erro que aparece na tela nunca traz o endereço do webhook nem o segredo.
 
-### O que precisa do ok do Matheus
+### O workflow do n8n
 
-- Criar o workflow do webhook no n8n (primeiro a cópia de teste, depois a produção).
-- Confirmar o nome do campo do Postgres da Ana que a faz ficar em silêncio (a SPEC fala em `atendimento_humano`) e o que "Devolver" faz: zerar o campo (a Ana volta a responder na hora) ou deixar correr o silêncio de 48 h.
-- Onde o CRM guarda a URL e o segredo do webhook. Sugestão: no cadastro do agente (Superadmin › Agentes), com uma migration só aditiva (duas colunas novas, segredo cifrado). Com esse ok, o envio entra no CRM como uma fila no worker, com as tentativas acima.
+O arquivo [docs/n8n/nexo-assumir-cala-ana.json](n8n/nexo-assumir-cala-ana.json) é um workflow novo e separado: o fluxo da Ana não muda. Ele vem **inativo**, sem credencial e sem endereço real.
+
+1. **Aviso do Nexo** (Webhook, POST, caminho `nexo-assumir`, Header Auth).
+2. **Validar aviso** confere `event_id`, `evento`, `em` e o telefone (`55` + 10 ou 11 dígitos). Aviso inválido volta `400` sem gravar nada.
+3. **É teste?** responde `200` sem tocar no banco.
+4. **Gravar no estado_lead** (Postgres, consulta com parâmetros `$1` a `$4`, nunca texto concatenado). Tudo numa transação:
+   - acha o telefone com e sem o nono dígito, no formato que já existir em `estado_lead` ou, se não houver, em `mensagens`; sem nenhum dos dois, usa o formato com o nono dígito;
+   - registra o aviso em `nexo_avisos_assumir`: `event_id` repetido não muda nada, e aviso com `em` mais antigo que o último aplicado para o mesmo telefone é ignorado;
+   - **Assumir** grava `status_funil = 'atendimento_humano'` e `atualizado_em = now()`, criando a linha se o telefone ainda não existir;
+   - **Devolver** só altera quem está em `atendimento_humano`, `handoff` ou `aguardando_confirmacao_lucas`, recuando `atualizado_em` para 49 h atrás.
+5. **Responder 200** só depois de gravar, com `aplicado`, `assumidos` e `devolvidos`.
+
+A tabela `nexo_avisos_assumir` é criada uma vez, com [docs/n8n/nexo-assumir-tabela.sql](n8n/nexo-assumir-tabela.sql). Ela só acrescenta: não mexe em `estado_lead` nem em `mensagens`.
+
+### Ligar e desligar
+
+O passo a passo de ligação em produção e de volta atrás está em [docs/operacao.md](operacao.md#assumir-cala-a-ana-ligar-e-desligar). Cada passo que mexe no n8n, no Postgres da Ana ou em número real só acontece com o ok do Matheus na hora.
+
+### O que só se prova com número real
+
+- Evolution e Orkesio no mesmo número ao mesmo tempo.
+- Se uma resposta enviada pelo Nexo também cala a Ana por 48 h, como já acontece com mensagem enviada por outro aparelho.
+- O nó Postgres do n8n real com os parâmetros `$1` a `$4`.
+- A gravação de um telefone que a Ana ainda não conhece: as outras colunas do `estado_lead` precisam aceitar vazio ou ter valor padrão.
+- O silêncio é conferido quando a mensagem do lead chega. Uma resposta da Ana que já estava sendo montada no momento do clique ainda pode sair.

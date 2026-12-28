@@ -1172,6 +1172,55 @@ select.input {
   right: -12px;
 }
 
+/* Submenu do WhatsApp (Conversas, Agentes de IA, Conexões), abaixo da barra do topo */
+.wa-nav {
+  flex: none;
+  display: flex;
+  gap: 4px;
+  padding: 0 20px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.wa-nav::-webkit-scrollbar {
+  display: none;
+}
+.wa-nav-link {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-bottom: 2px solid transparent;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.wa-nav-link:hover {
+  color: var(--ink);
+}
+.wa-nav-link[aria-current="page"] {
+  border-bottom-color: var(--color-primary);
+  color: var(--ink);
+}
+.wa-nav-link svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+@media (max-width: 1023.98px) {
+  .wa-nav {
+    padding: 0 8px;
+  }
+  /* conversa aberta no celular: a tela é toda da conversa, como já é sem a barra de baixo */
+  .no-bottom-nav > .wa-nav {
+    display: none;
+  }
+}
+
 /* Aviso fixo de conexão */
 .conn-banner {
   display: flex;
@@ -2126,6 +2175,29 @@ select.input {
 }
 .ai-banner-title {
   font-weight: 600;
+}
+/* Aviso à Ana que não chegou ou não pôde sair: tom de atenção, com o motivo ao lado. */
+.ai-banner.is-warn {
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+  border-bottom-color: currentColor;
+}
+.ai-banner-text,
+.ai-banner-notice {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 6px;
+  min-width: 0;
+}
+.ai-banner-detail {
+  font-size: 12px;
+}
+@media (max-width: 639.98px) {
+  .ai-banner {
+    flex-wrap: wrap;
+    padding: 8px 12px;
+  }
 }
 
 .thread-wrap {
@@ -5929,6 +6001,16 @@ button.mev {
 }
 .agent-block h4 {
   margin: 0;
+}
+.agent-webhook-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.agent-webhook-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 .agent-map {
   list-style: none;

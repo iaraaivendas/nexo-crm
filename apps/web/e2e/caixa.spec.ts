@@ -11,9 +11,9 @@ async function openCaixa(page: Page) {
   await login(page);
   await page
     .getByRole("navigation", { name: "Principal" })
-    .getByRole("link", { name: /^Caixa/ })
+    .getByRole("link", { name: /^WhatsApp/ })
     .click();
-  await expect(page.getByRole("heading", { level: 1, name: "Caixa" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Conversas" })).toBeVisible();
   await expect(page.locator(".conv").first()).toBeVisible();
 }
 

@@ -2,6 +2,7 @@ import type { Tx } from "@nexo/db";
 import * as schema from "@nexo/db";
 import { and, desc, eq, inArray, isNotNull, isNull, type SQL, sql } from "drizzle-orm";
 import { presentHandoff } from "../deals/present.ts";
+import { hasLinkedAgent, presentNotice } from "./agent-link.ts";
 import { authorNames, presentAuthor } from "./present.ts";
 
 export type ConversationFilter =
@@ -121,6 +122,11 @@ export async function loadConversations(tx: Tx, where: SQL | undefined) {
   const contactIds = rows.map((r) => r.contact.id);
   const deals = await schema.latestDealsByContact(tx, contactIds);
   const agentState = await schema.agentStateByContact(tx, contactIds);
+  const notices = await schema.agentNoticesByConversation(
+    tx,
+    rows.map((r) => r.conversation.id),
+  );
+  const agentLinked = await hasLinkedAgent(tx);
 
   return rows.map(({ conversation: c, contact, assignee, connection }) => {
     const lm = lastBy.get(c.id);
@@ -141,6 +147,10 @@ export async function loadConversations(tx: Tx, where: SQL | undefined) {
       aiHandling: c.aiHandling,
       /** alguém assumiu a conversa: a Ana fica pausada no contato até devolverem */
       aiPaused: c.aiPaused,
+      /** há agente ligado ao n8n: o botão Assumir aparece mesmo sem o Nexo saber que a Ana conduz */
+      agentLinked,
+      /** o último aviso ao n8n desta conversa e se ele chegou */
+      aiNotice: presentNotice(notices.get(c.id)),
       handoff: presentHandoff(agentState.get(contact.id)?.handoff),
       awaitingSince: isAwaiting(c) ? (c.awaitingSince?.toISOString() ?? null) : null,
       deal: dealBadge(deals.get(contact.id)),

@@ -19,6 +19,7 @@ import { Route as AppCaixaRouteImport } from './routes/_app/caixa'
 import { Route as AppConfiguracoesRouteImport } from './routes/_app/configuracoes'
 import { Route as AppFunilRouteImport } from './routes/_app/funil'
 import { Route as AppRelatoriosRouteImport } from './routes/_app/relatorios'
+import { Route as AppWhatsappRouteImport } from './routes/_app/whatsapp'
 import { Route as ConviteTokenRouteImport } from './routes/convite.$token'
 import { Route as AppCaixaIndexRouteImport } from './routes/_app/caixa.index'
 import { Route as AppCaixaIdRouteImport } from './routes/_app/caixa.$id'
@@ -33,6 +34,9 @@ import { Route as AppConfiguracoesTimeRouteImport } from './routes/_app/configur
 import { Route as AppContatosIndexRouteImport } from './routes/_app/contatos.index'
 import { Route as AppContatosIdRouteImport } from './routes/_app/contatos.$id'
 import { Route as AppSuperadminSaudeRouteImport } from './routes/_app/superadmin/saude'
+import { Route as AppWhatsappIndexRouteImport } from './routes/_app/whatsapp/index'
+import { Route as AppWhatsappAgentesRouteImport } from './routes/_app/whatsapp/agentes'
+import { Route as AppWhatsappConexoesRouteImport } from './routes/_app/whatsapp/conexoes'
 import { Route as AppSuperadminOrganizacoesIndexRouteImport } from './routes/_app/superadmin/organizacoes.index'
 import { Route as AppSuperadminOrganizacoesIdRouteImport } from './routes/_app/superadmin/organizacoes.$id'
 
@@ -83,6 +87,11 @@ const AppFunilRoute = AppFunilRouteImport.update({
 const AppRelatoriosRoute = AppRelatoriosRouteImport.update({
   id: '/relatorios',
   path: '/relatorios',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppWhatsappRoute = AppWhatsappRouteImport.update({
+  id: '/whatsapp',
+  path: '/whatsapp',
   getParentRoute: () => AppRoute,
 } as any)
 const ConviteTokenRoute = ConviteTokenRouteImport.update({
@@ -158,6 +167,21 @@ const AppSuperadminSaudeRoute = AppSuperadminSaudeRouteImport.update({
   path: '/superadmin/saude',
   getParentRoute: () => AppRoute,
 } as any)
+const AppWhatsappIndexRoute = AppWhatsappIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppWhatsappRoute,
+} as any)
+const AppWhatsappAgentesRoute = AppWhatsappAgentesRouteImport.update({
+  id: '/agentes',
+  path: '/agentes',
+  getParentRoute: () => AppWhatsappRoute,
+} as any)
+const AppWhatsappConexoesRoute = AppWhatsappConexoesRouteImport.update({
+  id: '/conexoes',
+  path: '/conexoes',
+  getParentRoute: () => AppWhatsappRoute,
+} as any)
 const AppSuperadminOrganizacoesIndexRoute =
   AppSuperadminOrganizacoesIndexRouteImport.update({
     id: '/superadmin/organizacoes/',
@@ -181,6 +205,7 @@ export interface FileRoutesByFullPath {
   '/configuracoes': typeof AppConfiguracoesRouteWithChildren
   '/funil': typeof AppFunilRoute
   '/relatorios': typeof AppRelatoriosRoute
+  '/whatsapp': typeof AppWhatsappRouteWithChildren
   '/convite/$token': typeof ConviteTokenRoute
   '/caixa/$id': typeof AppCaixaIdRoute
   '/configuracoes/agenda': typeof AppConfiguracoesAgendaRoute
@@ -192,9 +217,12 @@ export interface FileRoutesByFullPath {
   '/configuracoes/time': typeof AppConfiguracoesTimeRoute
   '/contatos/$id': typeof AppContatosIdRoute
   '/superadmin/saude': typeof AppSuperadminSaudeRoute
+  '/whatsapp/agentes': typeof AppWhatsappAgentesRoute
+  '/whatsapp/conexoes': typeof AppWhatsappConexoesRoute
   '/caixa/': typeof AppCaixaIndexRoute
   '/configuracoes/': typeof AppConfiguracoesIndexRoute
   '/contatos/': typeof AppContatosIndexRoute
+  '/whatsapp/': typeof AppWhatsappIndexRoute
   '/superadmin/organizacoes/$id': typeof AppSuperadminOrganizacoesIdRoute
   '/superadmin/organizacoes/': typeof AppSuperadminOrganizacoesIndexRoute
 }
@@ -217,9 +245,12 @@ export interface FileRoutesByTo {
   '/configuracoes/time': typeof AppConfiguracoesTimeRoute
   '/contatos/$id': typeof AppContatosIdRoute
   '/superadmin/saude': typeof AppSuperadminSaudeRoute
+  '/whatsapp/agentes': typeof AppWhatsappAgentesRoute
+  '/whatsapp/conexoes': typeof AppWhatsappConexoesRoute
   '/caixa': typeof AppCaixaIndexRoute
   '/configuracoes': typeof AppConfiguracoesIndexRoute
   '/contatos': typeof AppContatosIndexRoute
+  '/whatsapp': typeof AppWhatsappIndexRoute
   '/superadmin/organizacoes/$id': typeof AppSuperadminOrganizacoesIdRoute
   '/superadmin/organizacoes': typeof AppSuperadminOrganizacoesIndexRoute
 }
@@ -234,6 +265,7 @@ export interface FileRoutesById {
   '/_app/configuracoes': typeof AppConfiguracoesRouteWithChildren
   '/_app/funil': typeof AppFunilRoute
   '/_app/relatorios': typeof AppRelatoriosRoute
+  '/_app/whatsapp': typeof AppWhatsappRouteWithChildren
   '/convite/$token': typeof ConviteTokenRoute
   '/_app/': typeof AppIndexRoute
   '/_app/caixa/$id': typeof AppCaixaIdRoute
@@ -246,9 +278,12 @@ export interface FileRoutesById {
   '/_app/configuracoes/time': typeof AppConfiguracoesTimeRoute
   '/_app/contatos/$id': typeof AppContatosIdRoute
   '/_app/superadmin/saude': typeof AppSuperadminSaudeRoute
+  '/_app/whatsapp/agentes': typeof AppWhatsappAgentesRoute
+  '/_app/whatsapp/conexoes': typeof AppWhatsappConexoesRoute
   '/_app/caixa/': typeof AppCaixaIndexRoute
   '/_app/configuracoes/': typeof AppConfiguracoesIndexRoute
   '/_app/contatos/': typeof AppContatosIndexRoute
+  '/_app/whatsapp/': typeof AppWhatsappIndexRoute
   '/_app/superadmin/organizacoes/$id': typeof AppSuperadminOrganizacoesIdRoute
   '/_app/superadmin/organizacoes/': typeof AppSuperadminOrganizacoesIndexRoute
 }
@@ -264,6 +299,7 @@ export interface FileRouteTypes {
     | '/configuracoes'
     | '/funil'
     | '/relatorios'
+    | '/whatsapp'
     | '/convite/$token'
     | '/caixa/$id'
     | '/configuracoes/agenda'
@@ -275,9 +311,12 @@ export interface FileRouteTypes {
     | '/configuracoes/time'
     | '/contatos/$id'
     | '/superadmin/saude'
+    | '/whatsapp/agentes'
+    | '/whatsapp/conexoes'
     | '/caixa/'
     | '/configuracoes/'
     | '/contatos/'
+    | '/whatsapp/'
     | '/superadmin/organizacoes/$id'
     | '/superadmin/organizacoes/'
   fileRoutesByTo: FileRoutesByTo
@@ -300,9 +339,12 @@ export interface FileRouteTypes {
     | '/configuracoes/time'
     | '/contatos/$id'
     | '/superadmin/saude'
+    | '/whatsapp/agentes'
+    | '/whatsapp/conexoes'
     | '/caixa'
     | '/configuracoes'
     | '/contatos'
+    | '/whatsapp'
     | '/superadmin/organizacoes/$id'
     | '/superadmin/organizacoes'
   id:
@@ -316,6 +358,7 @@ export interface FileRouteTypes {
     | '/_app/configuracoes'
     | '/_app/funil'
     | '/_app/relatorios'
+    | '/_app/whatsapp'
     | '/convite/$token'
     | '/_app/'
     | '/_app/caixa/$id'
@@ -328,9 +371,12 @@ export interface FileRouteTypes {
     | '/_app/configuracoes/time'
     | '/_app/contatos/$id'
     | '/_app/superadmin/saude'
+    | '/_app/whatsapp/agentes'
+    | '/_app/whatsapp/conexoes'
     | '/_app/caixa/'
     | '/_app/configuracoes/'
     | '/_app/contatos/'
+    | '/_app/whatsapp/'
     | '/_app/superadmin/organizacoes/$id'
     | '/_app/superadmin/organizacoes/'
   fileRoutesById: FileRoutesById
@@ -413,6 +459,13 @@ declare module '@tanstack/react-router' {
       path: '/relatorios'
       fullPath: '/relatorios'
       preLoaderRoute: typeof AppRelatoriosRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/whatsapp': {
+      id: '/_app/whatsapp'
+      path: '/whatsapp'
+      fullPath: '/whatsapp'
+      preLoaderRoute: typeof AppWhatsappRouteImport
       parentRoute: typeof AppRoute
     }
     '/convite/$token': {
@@ -513,6 +566,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSuperadminSaudeRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/whatsapp/': {
+      id: '/_app/whatsapp/'
+      path: '/'
+      fullPath: '/whatsapp/'
+      preLoaderRoute: typeof AppWhatsappIndexRouteImport
+      parentRoute: typeof AppWhatsappRoute
+    }
+    '/_app/whatsapp/agentes': {
+      id: '/_app/whatsapp/agentes'
+      path: '/agentes'
+      fullPath: '/whatsapp/agentes'
+      preLoaderRoute: typeof AppWhatsappAgentesRouteImport
+      parentRoute: typeof AppWhatsappRoute
+    }
+    '/_app/whatsapp/conexoes': {
+      id: '/_app/whatsapp/conexoes'
+      path: '/conexoes'
+      fullPath: '/whatsapp/conexoes'
+      preLoaderRoute: typeof AppWhatsappConexoesRouteImport
+      parentRoute: typeof AppWhatsappRoute
+    }
     '/_app/superadmin/organizacoes/': {
       id: '/_app/superadmin/organizacoes/'
       path: '/superadmin/organizacoes'
@@ -569,12 +643,29 @@ const AppConfiguracoesRouteChildren: AppConfiguracoesRouteChildren = {
 const AppConfiguracoesRouteWithChildren =
   AppConfiguracoesRoute._addFileChildren(AppConfiguracoesRouteChildren)
 
+interface AppWhatsappRouteChildren {
+  AppWhatsappAgentesRoute: typeof AppWhatsappAgentesRoute
+  AppWhatsappConexoesRoute: typeof AppWhatsappConexoesRoute
+  AppWhatsappIndexRoute: typeof AppWhatsappIndexRoute
+}
+
+const AppWhatsappRouteChildren: AppWhatsappRouteChildren = {
+  AppWhatsappAgentesRoute: AppWhatsappAgentesRoute,
+  AppWhatsappConexoesRoute: AppWhatsappConexoesRoute,
+  AppWhatsappIndexRoute: AppWhatsappIndexRoute,
+}
+
+const AppWhatsappRouteWithChildren = AppWhatsappRoute._addFileChildren(
+  AppWhatsappRouteChildren,
+)
+
 interface AppRouteChildren {
   AppAgendaRoute: typeof AppAgendaRoute
   AppCaixaRoute: typeof AppCaixaRouteWithChildren
   AppConfiguracoesRoute: typeof AppConfiguracoesRouteWithChildren
   AppFunilRoute: typeof AppFunilRoute
   AppRelatoriosRoute: typeof AppRelatoriosRoute
+  AppWhatsappRoute: typeof AppWhatsappRouteWithChildren
   AppIndexRoute: typeof AppIndexRoute
   AppContatosIdRoute: typeof AppContatosIdRoute
   AppSuperadminSaudeRoute: typeof AppSuperadminSaudeRoute
@@ -589,6 +680,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppConfiguracoesRoute: AppConfiguracoesRouteWithChildren,
   AppFunilRoute: AppFunilRoute,
   AppRelatoriosRoute: AppRelatoriosRoute,
+  AppWhatsappRoute: AppWhatsappRouteWithChildren,
   AppIndexRoute: AppIndexRoute,
   AppContatosIdRoute: AppContatosIdRoute,
   AppSuperadminSaudeRoute: AppSuperadminSaudeRoute,

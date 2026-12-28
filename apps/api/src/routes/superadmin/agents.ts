@@ -1,12 +1,19 @@
+import { randomBytes } from "node:crypto";
 import * as schema from "@nexo/db";
-import { type Plan, type PlanLimits, resolveLimits } from "@nexo/shared";
+import {
+  type Plan,
+  type PlanLimits,
+  postAgentWebhook,
+  resolveLimits,
+  testPayload,
+} from "@nexo/shared";
 import { and, eq, isNull } from "drizzle-orm";
 import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { presentAgents } from "../../agents/present.ts";
 import { generateApiKey } from "../../lib/api-keys.ts";
 import { audit } from "../../lib/audit.ts";
-import { Invalid, NotFound } from "../../lib/errors.ts";
+import { Conflict, Invalid, NotFound } from "../../lib/errors.ts";
 import { assertPlanLimit } from "../../lib/plan-guard.ts";
 import { requireSuperadmin } from "../../plugins/superadmin.ts";
 
@@ -32,7 +39,21 @@ const createBody = z.object({
   stageMap: map.optional(),
   fieldMap: map.optional(),
 });
+/** Webhook do n8n: só https e sem usuário/senha no endereço (o segredo vai no cabeçalho). */
+const webhookUrl = z
+  .string()
+  .trim()
+  .max(500)
+  .refine((value) => {
+    try {
+      const url = new URL(value);
+      return url.protocol === "https:" && !url.username && !url.password;
+    } catch {
+      return false;
+    }
+  }, "Use um endereço https, sem usuário e senha");
 const patchBody = z.object({
+  webhookUrl: webhookUrl.nullable().optional(),
   name: z.string().trim().min(1).max(80).optional(),
   pipelineId: z.uuid().optional(),
   stageMap: map.optional(),
@@ -86,11 +107,11 @@ export const superadminAgentRoutes: FastifyPluginAsync = async (app) => {
   }
 
   const agentView = async (tx: schema.Tx, orgId: string, agentId: string) =>
-    (await presentAgents(tx, orgId)).find((a) => a.id === agentId);
+    (await presentAgents(tx, orgId, { withWebhookUrl: true })).find((a) => a.id === agentId);
 
   app.get("/api/superadmin/organizations/:id/agents", async (request) => {
     const org = await loadOrg(request);
-    return schema.withSuperadmin(db, (tx) => presentAgents(tx, org.id));
+    return schema.withSuperadmin(db, (tx) => presentAgents(tx, org.id, { withWebhookUrl: true }));
   });
 
   app.post("/api/superadmin/organizations/:id/agents", async (request, reply) => {
@@ -142,6 +163,7 @@ export const superadminAgentRoutes: FastifyPluginAsync = async (app) => {
           ...(body.stageMap !== undefined && { stageMap: body.stageMap }),
           ...(body.fieldMap !== undefined && { fieldMap: body.fieldMap }),
           ...(body.active !== undefined && { active: body.active }),
+          ...(body.webhookUrl !== undefined && { webhookUrl: body.webhookUrl }),
         })
         .where(eq(schema.agents.id, agent.id));
       await audit(tx, {
@@ -152,6 +174,51 @@ export const superadminAgentRoutes: FastifyPluginAsync = async (app) => {
       });
       return agentView(tx, org.id, agent.id);
     });
+  });
+
+  /**
+   * Gera o segredo que o n8n confere no cabeçalho `Authorization: Bearer …`. Sai só nesta
+   * resposta; fica cifrado (AES-256-GCM). Gerar de novo troca o anterior na hora.
+   */
+  app.post(
+    "/api/superadmin/organizations/:id/agents/:agentId/webhook-secret",
+    async (request, reply) => {
+      const org = await loadOrg(request);
+      const { agentId } = agentParams.parse(request.params);
+      assertPlanLimit(org, "agentApi", true);
+      const secret = `nexo_wh_${randomBytes(32).toString("base64url")}`;
+      await schema.withSuperadmin(db, async (tx) => {
+        const agent = await loadAgent(tx, org.id, agentId);
+        await tx
+          .update(schema.agents)
+          .set({ webhookSecretEncrypted: app.cipher.encrypt(secret) })
+          .where(eq(schema.agents.id, agent.id));
+        await audit(tx, {
+          actorUserId: request.user?.id ?? "",
+          action: "rotate_agent_webhook_secret",
+          organizationId: org.id,
+          data: { agentId: agent.id },
+        });
+      });
+      return reply.code(201).header("cache-control", "no-store").send({ secret });
+    },
+  );
+
+  /** "Testar ligação": evento `teste`, sem telefone; o n8n responde sem mexer em contato. */
+  app.post("/api/superadmin/organizations/:id/agents/:agentId/webhook-test", async (request) => {
+    const org = await loadOrg(request);
+    const { agentId } = agentParams.parse(request.params);
+    const agent = await schema.withSuperadmin(db, (tx) => loadAgent(tx, org.id, agentId));
+    if (!agent.webhookUrl || !agent.webhookSecretEncrypted) {
+      throw Conflict("webhook_not_configured");
+    }
+    let secret: string;
+    try {
+      secret = app.cipher.decrypt(agent.webhookSecretEncrypted);
+    } catch {
+      return { ok: false, error: "O segredo do webhook não pôde ser lido. Gere outro." };
+    }
+    return postAgentWebhook({ url: agent.webhookUrl, secret, payload: testPayload() });
   });
 
   app.post("/api/superadmin/organizations/:id/agents/:agentId/keys", async (request, reply) => {

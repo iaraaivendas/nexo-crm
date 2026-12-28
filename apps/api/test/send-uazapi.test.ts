@@ -317,7 +317,7 @@ describe("falhas do envio pela Uazapi", () => {
 
   it.each([
     [429, null, "Muitos envios seguidos. Tente de novo em instantes."],
-    [401, null, "Conexão da Uazapi recusada. Avise a I.Ara."],
+    [401, null, "Conexão da Orkesio recusada. Avise a I.Ara."],
     [500, null, "Não foi possível enviar pelo WhatsApp."],
     [0, null, "Não foi possível enviar pelo WhatsApp."],
   ] as const)("UazapiError %s vira texto claro", async (status, code, expected) => {
@@ -341,12 +341,12 @@ describe("falhas do envio pela Uazapi", () => {
   it("sem cliente da Uazapi, sem token ou com token ilegível a conversa falha com aviso claro", async () => {
     const noClient = await setup({ uazapi: null });
     expect((await send(noClient, { text: "Oi" })).error).toBe(
-      "Uazapi não configurada para esta conexão",
+      "Orkesio não configurada para esta conexão",
     );
 
     const noToken = await setup({ token: null });
     expect((await send(noToken, { text: "Oi" })).error).toBe(
-      "Uazapi não configurada para esta conexão",
+      "Orkesio não configurada para esta conexão",
     );
 
     const unreadable = await setup();
@@ -354,7 +354,7 @@ describe("falhas do envio pela Uazapi", () => {
       tx.update(schema.whatsappConnections).set({ credentialsEncrypted: "v1:lixo:lixo:lixo" }),
     );
     const row = await send(unreadable, { text: "Oi" });
-    expect(row.error).toBe("Uazapi não configurada para esta conexão");
+    expect(row.error).toBe("Orkesio não configurada para esta conexão");
     expect(uazapiCalls).toHaveLength(0);
   });
 

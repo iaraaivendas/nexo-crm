@@ -6,6 +6,8 @@ export const QUEUE_NAMES = {
   mediaDownload: "media-download",
   googleSync: "google-sync",
   googlePoll: "google-poll",
+  /** Avisos ao n8n de conversa assumida/devolvida (o job só acorda a entrega). */
+  agentNotices: "agent-notices",
 } as const;
 
 export type QueueKey = keyof typeof QUEUE_NAMES;

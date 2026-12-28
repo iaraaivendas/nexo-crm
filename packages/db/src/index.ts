@@ -1,3 +1,17 @@
+export {
+  type AgentNoticeResult,
+  agentNoticesByConversation,
+  type ClaimedAgentNotice,
+  claimDueAgentNotices,
+  NOTICE_RENEW_AFTER_MS,
+  NOTICE_RETRY_BASE_MS,
+  NOTICE_RETRY_MAX_MS,
+  NOTICE_STUCK_AFTER_MS,
+  noticeRetryDelay,
+  type QueueAgentNoticeInput,
+  queueAgentNotice,
+  recordAgentNoticeResult,
+} from "./agent-notices.ts";
 export { createDb, type Db, type Schema } from "./client.ts";
 export { type Cipher, createCipher, DEV_ENCRYPTION_KEY } from "./crypto.ts";
 export { type GoogleRefresher, googleAccessToken } from "./google.ts";

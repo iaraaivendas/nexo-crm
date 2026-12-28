@@ -18,7 +18,7 @@ export interface WhatsappSender {
   sendMedia(to: string, media: MediaToSend): Promise<{ waMessageId: string }>;
 }
 
-const NOT_CONFIGURED = "Uazapi não configurada para esta conexão";
+const NOT_CONFIGURED = "Orkesio não configurada para esta conexão";
 
 /**
  * Destino no formato da Uazapi: telefone vira só dígitos ("+55 (11) 9..." → "5511..."); qualquer

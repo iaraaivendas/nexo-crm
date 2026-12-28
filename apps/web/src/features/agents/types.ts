@@ -19,6 +19,14 @@ export interface Agent {
   active: boolean;
   lastEventAt: string | null;
   lastError: string | null;
+  /** Webhook do n8n para "conversa assumida/devolvida"; o segredo nunca vem */
+  webhook: {
+    /** só para o superadmin; `null` para a organização */
+    url: string | null;
+    secretSet: boolean;
+    /** ativo, com endereço e segredo: o Nexo consegue avisar a Ana */
+    ready: boolean;
+  };
   keys: ApiKey[];
 }
 
