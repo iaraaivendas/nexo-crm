@@ -430,8 +430,8 @@ describe("cards", () => {
     expect(timeline[1]?.data).toEqual({
       pipelineName: "Pós-venda",
       fromPipelineName: "Vendas",
-      from: { name: "Novo", color: "#9FB1B1" },
-      to: { name: "Novo", color: "#9FB1B1" },
+      from: { name: "Novo", color: "#2F6FB0" },
+      to: { name: "Novo", color: "#2F6FB0" },
       fromStageId: vendas.stages[0]?.id,
       toStageId: pos.stages[0]?.id,
       note: null,
@@ -478,7 +478,7 @@ describe("cards", () => {
       pipelineId: vendas.id,
       stageId: vendas.stages[0]?.id,
       stageName: "Novo",
-      stageColor: "#9FB1B1",
+      stageColor: "#2F6FB0",
     };
     const conversations = (await req("GET", "/api/org/conversations")).json();
     expect(conversations[0].deal).toEqual(badge);

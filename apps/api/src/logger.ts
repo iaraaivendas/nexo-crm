@@ -1,8 +1,11 @@
 import type { IncomingHttpHeaders } from "node:http";
 
-/** Segmentos de caminho que são segredo ou token: o valor vira `***` no log. */
+/**
+ * Segmentos de caminho que são segredo ou token: o valor vira `***` no log. No webhook da Uazapi
+ * o segredo é o segundo segmento (`/webhooks/uazapi/<conexão>/<segredo>`); o id da conexão fica.
+ */
 const SECRET_SEGMENTS =
-  /^(\/webhooks\/evolution\/|\/api\/auth\/reset-password\/|\/api\/invitations\/)[^/?#]+/;
+  /^(\/webhooks\/evolution\/|\/webhooks\/uazapi\/[^/?#]+\/|\/api\/auth\/reset-password\/|\/api\/invitations\/)[^/?#]+/;
 
 /**
  * URL como vai para o log: segredo do webhook, token de redefinição de senha e id de convite
@@ -27,7 +30,7 @@ interface LoggedRequest {
 
 /**
  * Opções do logger da API: o mesmo `req` do logger padrão do Fastify (lib/logger-pino.js),
- * só que com o segredo do webhook da Evolution apagado da URL.
+ * só que com o segredo dos webhooks (Evolution e Uazapi) apagado da URL.
  */
 export const loggerOptions = {
   serializers: {

@@ -1,8 +1,8 @@
 import type { MessageAuthor, Tx } from "@nexo/db";
 import * as schema from "@nexo/db";
 import { and, asc, eq, gt, inArray, isNull, like, sql } from "drizzle-orm";
-import type { NormalizedMessage } from "../evolution/normalize-message.ts";
 import { contactLookup } from "./ingest.ts";
+import type { NormalizedMessage } from "./normalized.ts";
 
 const m = schema.messages;
 

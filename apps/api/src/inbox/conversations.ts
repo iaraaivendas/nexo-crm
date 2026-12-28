@@ -44,6 +44,23 @@ export function filterCondition(filter: ConversationFilter, userId: string): SQL
   }
 }
 
+/**
+ * A Ana conduziria a conversa deste contato? Mesma regra do worker (apply-lead-event): o card
+ * mais recente no funil de um agente está numa etapa aberta e sem bastão passado.
+ */
+export async function agentConducts(tx: Tx, contactId: string): Promise<boolean> {
+  const d = schema.deals;
+  const [deal] = await tx
+    .select({ kind: schema.stages.kind, handoff: d.handoff })
+    .from(d)
+    .innerJoin(schema.stages, eq(schema.stages.id, d.stageId))
+    .innerJoin(schema.agents, eq(schema.agents.pipelineId, d.pipelineId))
+    .where(eq(d.contactId, contactId))
+    .orderBy(desc(d.createdAt))
+    .limit(1);
+  return Boolean(deal && deal.kind === "open" && !deal.handoff?.ativo);
+}
+
 /** Busca por nome ou por dígitos do telefone (a partir de 3). */
 export function searchCondition(q: string | undefined): SQL | undefined {
   const term = q?.trim();
@@ -122,6 +139,8 @@ export async function loadConversations(tx: Tx, where: SQL | undefined) {
           }
         : null,
       aiHandling: c.aiHandling,
+      /** alguém assumiu a conversa: a Ana fica pausada no contato até devolverem */
+      aiPaused: c.aiPaused,
       handoff: presentHandoff(agentState.get(contact.id)?.handoff),
       awaitingSince: isAwaiting(c) ? (c.awaitingSince?.toISOString() ?? null) : null,
       deal: dealBadge(deals.get(contact.id)),

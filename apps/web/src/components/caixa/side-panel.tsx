@@ -4,6 +4,7 @@ import { useContact, useTimeline, useUpdateContact } from "../../features/contac
 import { editedFields } from "../../features/contacts/labels.ts";
 import type { ContactDetail, TimelineEvent } from "../../features/contacts/types.ts";
 import type { ConversationDetail } from "../../features/conversations/types.ts";
+import { CONTACT_LOCK_HINT, useContactLocked } from "../../features/deals/permissions.ts";
 import { dayKey, formatDayMonth, formatPhone, formatTime } from "../../lib/format.ts";
 import { BlurField, CardHead, DealCard, useSaveState } from "../deal-panel.tsx";
 import { errorMessage } from "../states.tsx";
@@ -38,6 +39,7 @@ export function SidePanel({ conversation }: { conversation: ConversationDetail }
 
 function ContactCard({ contact }: { contact: ContactDetail }) {
   const update = useUpdateContact();
+  const locked = useContactLocked(contact);
   const [state, setState] = useSaveState();
   const notesId = useId();
   const [notes, setNotes] = useState(contact.notes ?? "");
@@ -63,10 +65,16 @@ function ContactCard({ contact }: { contact: ContactDetail }) {
           </Link>
         }
       />
+      {locked ? (
+        <p className="muted" role="note" style={{ fontSize: 12 }}>
+          {CONTACT_LOCK_HINT}
+        </p>
+      ) : null}
       <div className="panel-grid panel-grid--one">
         <BlurField
           label="Nome"
           value={contact.name}
+          disabled={locked}
           validate={(name) => (name ? null : "Informe o nome.")}
           onSave={(name) => save({ id: contact.id, name })}
         />
@@ -80,16 +88,22 @@ function ContactCard({ contact }: { contact: ContactDetail }) {
           inputMode="email"
           value={contact.email ?? ""}
           placeholder="nome@exemplo.com"
+          disabled={locked}
           onSave={(email) => save({ id: contact.id, email: email || null })}
         />
         <BlurField
           label="Origem"
           value={contact.origin ?? ""}
           placeholder="Instagram, indicação…"
+          disabled={locked}
           onSave={(origin) => save({ id: contact.id, origin: origin || null })}
         />
       </div>
-      <TagEditor tags={contact.tags} onChange={(tags) => save({ id: contact.id, tags })} />
+      <TagEditor
+        tags={contact.tags}
+        disabled={locked}
+        onChange={(tags) => save({ id: contact.id, tags })}
+      />
       <div className="field">
         <label className="field-label" htmlFor={notesId}>
           Observações
@@ -99,6 +113,7 @@ function ContactCard({ contact }: { contact: ContactDetail }) {
           rows={2}
           value={notes}
           placeholder="Algo que a equipe precisa saber"
+          disabled={locked}
           onChange={(e) => setNotes(e.target.value)}
           onBlur={() => {
             if (notes.trim() !== (contact.notes ?? "").trim())

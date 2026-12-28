@@ -38,7 +38,12 @@ test("Relatórios: tabela do funil acompanha o período e abre a etapa no quadro
 
   await qualificado.getByRole("link", { name: "Qualificado" }).click();
   await expect(page).toHaveURL(/\/funil\?.*stageId=/);
-  await expect(page.getByRole("heading", { level: 1, name: "Funil" })).toBeVisible();
+  // o quadro mostra só a fase escolhida; a pílula tira o filtro e as outras voltam
+  await expect(page.getByRole("region", { name: "Fase Qualificado" })).toBeVisible();
+  await expect(page.getByRole("region", { name: /^Fase / })).toHaveCount(1);
+  await page.getByRole("button", { name: "Tirar filtro de fase Qualificado" }).click();
+  await expect(page).not.toHaveURL(/stageId=/);
+  await expect(page.getByRole("region", { name: "Fase Novo" })).toBeVisible();
 });
 
 test("Relatórios a 360 px: a tabela rola dentro do cartão, a página não", async ({ page }) => {

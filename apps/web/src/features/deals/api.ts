@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch, qs } from "../../lib/api.ts";
 import type { Deal, DealCreate, DealFilters, DealPatch } from "./types.ts";
 
@@ -31,12 +31,28 @@ export function useCreateDeal() {
   });
 }
 
+const UPDATE_KEY = ["deal-update"];
+
+/** Gravações de card em andamento ou na fila. A última recarrega os cards ao terminar. */
+export const pendingDealUpdates = (qc: QueryClient) => qc.isMutating({ mutationKey: UPDATE_KEY });
+
 export function useUpdateDeal() {
   const qc = useQueryClient();
   return useMutation({
+    mutationKey: UPDATE_KEY,
+    // Sem prazo, uma gravação travada seguraria as seguintes.
     mutationFn: ({ id, ...patch }: DealPatch & { id: string }) =>
-      apiFetch<Deal>(`/api/org/deals/${id}`, { method: "PATCH", json: patch }),
-    onSuccess: () => {
+      apiFetch<Deal>(`/api/org/deals/${id}`, {
+        method: "PATCH",
+        json: patch,
+        signal: AbortSignal.timeout(20_000),
+      }),
+    // Uma gravação por vez, na ordem dos cliques: em paralelo, a mais antiga podia chegar por
+    // último e desfazer a mais nova.
+    scope: { id: "deal-update" },
+    onSettled: () => {
+      // recarregar com outra na fila traria o card sem ela: ele voltaria e iria de novo na tela
+      if (pendingDealUpdates(qc) > 1) return;
       void qc.invalidateQueries({ queryKey: ["deals"] });
       void qc.invalidateQueries({ queryKey: ["conversation"] });
       void qc.invalidateQueries({ queryKey: ["conversations"] });

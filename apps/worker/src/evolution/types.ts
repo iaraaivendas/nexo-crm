@@ -13,16 +13,17 @@ export interface EvolutionPayload {
   [key: string]: unknown;
 }
 
-export interface HandlerContext {
+/** `P` é o formato do aviso do provedor; os tratadores da Evolution são o caso comum. */
+export interface HandlerContext<P = EvolutionPayload> {
   tx: Tx;
   organizationId: string;
   connection: typeof schema.whatsappConnections.$inferSelect;
   event: typeof schema.webhookEvents.$inferSelect;
-  payload: EvolutionPayload;
+  payload: P;
   /** Enfileira um evento de tempo real; sai só depois do commit. */
   emit: (event: RealtimeEvent) => void;
   /** Enfileira download de mídia; sai só depois do commit. */
   enqueueMedia: (job: MediaJob) => void;
 }
 
-export type Handler = (ctx: HandlerContext) => Promise<void>;
+export type Handler<P = EvolutionPayload> = (ctx: HandlerContext<P>) => Promise<void>;

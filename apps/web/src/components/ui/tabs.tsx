@@ -17,12 +17,15 @@ export function SlidingTabs<V extends string>({
   value,
   onChange,
   className,
+  idBase,
 }: {
   label: string;
   items: TabItem<V>[];
   value: V;
   onChange: (value: V) => void;
   className?: string;
+  /** Com abas que mostram painéis: cada aba ganha `${idBase}-tab-<valor>` e aponta para `${idBase}-panel-<valor>`. */
+  idBase?: string;
 }) {
   const barRef = useRef<HTMLDivElement>(null);
   const pillRef = useRef<HTMLSpanElement>(null);
@@ -92,6 +95,8 @@ export function SlidingTabs<V extends string>({
             type="button"
             role="tab"
             className="t-tab"
+            id={idBase ? `${idBase}-tab-${it.value}` : undefined}
+            aria-controls={idBase ? `${idBase}-panel-${it.value}` : undefined}
             aria-selected={selected}
             tabIndex={selected ? 0 : -1}
             onClick={() => onChange(it.value)}

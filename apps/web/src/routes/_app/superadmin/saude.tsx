@@ -25,6 +25,7 @@ const CONN: Record<ConnectionStatus, { text: string; chip: string }> = {
 
 const SOURCE: Record<WebhookEventRow["source"], string> = {
   evolution: "Evolution",
+  uazapi: "Uazapi",
   agent_api: "API de agentes",
 };
 

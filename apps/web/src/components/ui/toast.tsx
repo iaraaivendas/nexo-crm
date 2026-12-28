@@ -9,6 +9,8 @@ interface ToastItem {
   text: string;
   tone: Tone;
   closing: boolean;
+  /** Botão de ação no aviso (ex.: "Desfazer"); usar fecha o aviso. */
+  action?: { label: string; run: () => void };
 }
 
 let items: ToastItem[] = [];
@@ -30,15 +32,22 @@ function dismiss(id: number) {
   );
 }
 
+function push(item: Omit<ToastItem, "id" | "closing">, ms: number) {
+  const id = ++seq;
+  items = [...items.slice(-2), { ...item, id, closing: false }];
+  emit();
+  window.setTimeout(() => dismiss(id), ms);
+}
+
 /** Mostra um aviso curto (22-toast). Some sozinho em 4 s. */
 export function toast(text: string, tone: Tone = "success") {
-  const id = ++seq;
-  items = [...items.slice(-2), { id, text, tone, closing: false }];
-  emit();
-  window.setTimeout(() => dismiss(id), 4000);
+  push({ text, tone }, 4000);
 }
 toast.error = (text: string) => toast(text, "error");
 toast.info = (text: string) => toast(text, "info");
+/** "Salvo" com "Desfazer" por 5 s: quem edita no lugar pode voltar atrás sem confirmação. */
+toast.undo = (text: string, onUndo: () => void) =>
+  push({ text, tone: "success", action: { label: "Desfazer", run: onUndo } }, 5000);
 
 function ToastView({ item }: { item: ToastItem }) {
   const [entered, setEntered] = useState(false);
@@ -55,6 +64,18 @@ function ToastView({ item }: { item: ToastItem }) {
     >
       <Icon aria-hidden="true" />
       <span style={{ flex: 1, minWidth: 0 }}>{item.text}</span>
+      {item.action ? (
+        <button
+          type="button"
+          className="toast-action"
+          onClick={() => {
+            item.action?.run();
+            dismiss(item.id);
+          }}
+        >
+          {item.action.label}
+        </button>
+      ) : null}
       <button
         type="button"
         className="toast-close"

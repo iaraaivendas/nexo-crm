@@ -1,5 +1,5 @@
 import { createFileRoute, Outlet, useNavigate, useParams } from "@tanstack/react-router";
-import { Inbox, MessageSquarePlus, Search, SearchX } from "lucide-react";
+import { ChevronLeft, ChevronRight, Inbox, MessageSquarePlus, Search, SearchX } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ConversationList } from "../../components/caixa/conversation-list.tsx";
 import { NewConversationDialog } from "../../components/caixa/new-conversation-dialog.tsx";
@@ -14,6 +14,7 @@ import { useConversationCounts, useConversations } from "../../features/conversa
 import type { ConversationFilter } from "../../features/conversations/types.ts";
 import { DESKTOP, useMedia } from "../../hooks/use-media.ts";
 import { useNow } from "../../hooks/use-now.ts";
+import { useScrollArrows } from "../../hooks/use-scroll-arrows.ts";
 import { countLabel } from "../../lib/format.ts";
 import { type CaixaSearch, validateCaixaSearch } from "../../lib/search.ts";
 
@@ -73,6 +74,7 @@ function CaixaLayout() {
   const counts = useConversationCounts();
   const [q, setQ] = useState(search.q ?? "");
   const tabsRef = useRef<HTMLDivElement>(null);
+  const arrows = useScrollArrows(tabsRef);
   const [creating, setCreating] = useState(false);
 
   // a busca vai para a URL depois de uma pausa na digitação
@@ -136,25 +138,47 @@ function CaixaLayout() {
   );
 
   const tabs = (
-    <div className="caixa-tabs" ref={tabsRef}>
-      <SlidingTabs<ConversationFilter>
-        label="Filtros"
-        value={filter}
-        onChange={(next) => {
-          setFilter(next);
-          // a aba escolhida não fica escondida atrás do esmaecimento
-          requestAnimationFrame(() =>
-            tabsRef.current
-              ?.querySelector('.t-tab[aria-selected="true"]')
-              ?.scrollIntoView({ block: "nearest", inline: "nearest" }),
-          );
-        }}
-        items={FILTERS.map((f) => ({
-          value: f,
-          label: FILTER_LABEL[f],
-          count: f === "resolvidas" ? null : (c?.[f] ?? null),
-        }))}
-      />
+    <div className="caixa-tabs-wrap">
+      {arrows.left ? (
+        <button
+          type="button"
+          className="tabs-arrow tabs-arrow--left"
+          aria-label="Ver filtros anteriores"
+          onClick={() => arrows.step(-1)}
+        >
+          <ChevronLeft aria-hidden="true" />
+        </button>
+      ) : null}
+      {arrows.right ? (
+        <button
+          type="button"
+          className="tabs-arrow tabs-arrow--right"
+          aria-label="Ver mais filtros"
+          onClick={() => arrows.step(1)}
+        >
+          <ChevronRight aria-hidden="true" />
+        </button>
+      ) : null}
+      <div className="caixa-tabs" ref={tabsRef}>
+        <SlidingTabs<ConversationFilter>
+          label="Filtros"
+          value={filter}
+          onChange={(next) => {
+            setFilter(next);
+            // a aba escolhida não fica escondida atrás do esmaecimento
+            requestAnimationFrame(() =>
+              tabsRef.current
+                ?.querySelector('.t-tab[aria-selected="true"]')
+                ?.scrollIntoView({ block: "nearest", inline: "nearest" }),
+            );
+          }}
+          items={FILTERS.map((f) => ({
+            value: f,
+            label: FILTER_LABEL[f],
+            count: f === "resolvidas" ? null : (c?.[f] ?? null),
+          }))}
+        />
+      </div>
     </div>
   );
 

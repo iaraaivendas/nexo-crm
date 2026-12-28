@@ -3,11 +3,11 @@ import type { Tx } from "../with-org.ts";
 
 /** Etapas RA-15 da Ana: Novo → … → Pós-atendimento; laterais Não compareceu e Inativo. */
 export const RA15_STAGES: StageSeed[] = [
-  { key: "novo", name: "Novo", color: "#9FB1B1", order: 0, kind: "open", isInitial: true },
+  { key: "novo", name: "Novo", color: "#2F6FB0", order: 0, kind: "open", isInitial: true },
   {
     key: "informado",
     name: "Informado",
-    color: "#7AA7C7",
+    color: "#7A4FB5",
     order: 1,
     kind: "open",
     isInitial: false,
@@ -15,7 +15,7 @@ export const RA15_STAGES: StageSeed[] = [
   {
     key: "qualificado",
     name: "Qualificado",
-    color: "#C9A227",
+    color: "#0E6E63",
     order: 2,
     kind: "open",
     isInitial: false,
@@ -23,7 +23,7 @@ export const RA15_STAGES: StageSeed[] = [
   {
     key: "pre_reservado",
     name: "Pré-reservado",
-    color: "#B4660F",
+    color: "#C26A0E",
     order: 3,
     kind: "open",
     isInitial: false,
@@ -31,7 +31,7 @@ export const RA15_STAGES: StageSeed[] = [
   {
     key: "confirmado",
     name: "Confirmado",
-    color: "#0E6E63",
+    color: "#2E8B57",
     order: 4,
     kind: "open",
     isInitial: false,
@@ -39,7 +39,7 @@ export const RA15_STAGES: StageSeed[] = [
   {
     key: "pos_atendimento",
     name: "Pós-atendimento",
-    color: "#1B2A2E",
+    color: "#4A6B8A",
     order: 5,
     kind: "won",
     isInitial: false,
@@ -47,12 +47,12 @@ export const RA15_STAGES: StageSeed[] = [
   {
     key: "no_show",
     name: "Não compareceu",
-    color: "#B3261E",
+    color: "#B4443A",
     order: 6,
     kind: "lost",
     isInitial: false,
   },
-  { key: "inativo", name: "Inativo", color: "#B9C6C4", order: 7, kind: "lost", isInitial: false },
+  { key: "inativo", name: "Inativo", color: "#7B7F80", order: 7, kind: "lost", isInitial: false },
 ];
 
 /** "Atendimento Ana": funil padrão da organização, com card automático. */

@@ -74,6 +74,7 @@ export function toConnection(db: Db, org: DbOrg, c: Db["connections"][number]): 
   return {
     id: c.id,
     instanceName: c.instanceName,
+    provider: c.provider,
     phone: c.phone,
     profileName: c.profileName,
     status: c.status,
@@ -163,7 +164,7 @@ function dealRef(db: Db, deal: DbDeal | undefined) {
     pipelineId: deal.pipelineId,
     stageId: deal.stageId,
     stageName: s?.name ?? "",
-    stageColor: s?.color ?? "#9FB1B1",
+    stageColor: s?.color ?? "#2F6FB0",
   };
 }
 
@@ -195,6 +196,7 @@ export function toConversationSummary(db: Db, conv: DbConversation): Conversatio
         }
       : null,
     aiHandling: conv.aiHandling,
+    aiPaused: conv.aiPaused ?? false,
     handoff: deal?.handoff ?? null,
     awaitingSince: awaitingSince(db, conv),
     deal: dealRef(db, deal),

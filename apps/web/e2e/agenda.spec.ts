@@ -16,6 +16,9 @@ const semSobra = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
 test("Agenda: criar fora do horário pede confirmação e o agendamento aparece", async ({ page }) => {
+  // "hoje" fixo numa segunda antes da semana de 3 jan 2027: a tela precisa pular de semana
+  // ao criar, seja qual for a data real em que o teste roda
+  await page.clock.setFixedTime(new Date("2026-12-21T12:00:00-03:00"));
   await openAgenda(page);
   await expect(page.getByRole("tab", { name: "Semana" })).toHaveAttribute("aria-selected", "true");
   await page.getByRole("button", { name: "Novo agendamento" }).click();
@@ -57,7 +60,11 @@ test("Agenda: o pedido da Ana no card abre o formulário preenchido", async ({ p
     .getByRole("navigation", { name: "Principal" })
     .getByRole("link", { name: "Funil" })
     .click();
-  const link = page.locator(".kcard-pre-link").first();
+  // o card mostra o pedido; o link para a Agenda fica no card aberto
+  const card = page.locator("[data-deal-id]", { hasText: "Pedido da Ana" }).first();
+  await expect(card).toBeVisible();
+  await card.click();
+  const link = page.getByRole("dialog").getByRole("link", { name: "Criar agendamento" });
   await expect(link).toBeVisible();
   await link.click();
 

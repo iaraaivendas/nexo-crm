@@ -3,7 +3,7 @@ import { expect, type Page, test } from "@playwright/test";
 /** Usuário semeado por apps/api/test/e2e-server.ts (senha de teste da API). */
 const ADMIN = { email: "admin@exemplo.com", password: "senha-de-teste-123" };
 const CONTROL = "http://localhost:3001";
-const NAV = ["Painel", "Caixa", "Funil", "Contatos", "Agenda", "Relatórios", "Configurações"];
+const NAV = ["Painel", "Caixa", "Funil", "Contatos", "Agenda", "Relatórios"];
 
 async function login(page: Page) {
   await page.goto("/login");
@@ -26,7 +26,10 @@ async function seeded(): Promise<{ conversations: string[] }> {
   return (await res.json()) as { conversations: string[] };
 }
 
-const etapa = (page: Page, nome: string) => page.getByRole("region", { name: `Etapa ${nome}` });
+// Configurações fica no topo, fora da navegação principal
+const configuracoes = (page: Page) =>
+  page.getByRole("link", { name: "Configurações", exact: true });
+const fase = (page: Page, nome: string) => page.getByRole("region", { name: `Fase ${nome}` });
 
 test("Task 5: sem sessão vai para o login; com a conta real entra no Painel com a navegação", async ({
   page,
@@ -38,6 +41,7 @@ test("Task 5: sem sessão vai para o login; com a conta real entra no Painel com
   for (const label of NAV) {
     await expect(nav.getByRole("link", { name: label, exact: false }).first()).toBeVisible();
   }
+  await expect(configuracoes(page)).toBeVisible();
 });
 
 test("Task 17: mensagem recebida aparece com contador pelo tempo real, abrir zera e enviar vai de Enviando a Enviada", async ({
@@ -75,34 +79,36 @@ test("Task 21: arrastar o card de Novo para Informado grava pela API e continua 
   page,
 }) => {
   await login(page);
-  await go(page, "Funil");
-  const novo = etapa(page, "Novo");
-  const informado = etapa(page, "Informado");
-  const card = novo.locator(".kcard").first();
+  await page
+    .getByRole("navigation", { name: "Principal" })
+    .getByRole("link", { name: "Funil" })
+    .click();
+  await expect(page).toHaveURL(/\/funil/);
+  const card = fase(page, "Novo").locator("[data-deal-id]").first();
   await expect(card).toBeVisible();
-  const href = await card.locator("a.kcard-link").getAttribute("href");
-  expect(href).toBeTruthy();
+  const id = await card.getAttribute("data-deal-id");
+  expect(id).toBeTruthy();
+  const cardEm = (nome: string) => fase(page, nome).locator(`[data-deal-id="${id}"]`);
 
-  const de = await card.boundingBox();
-  const para = await informado.boundingBox();
-  if (!de || !para) throw new Error("colunas sem tamanho");
-  await page.mouse.move(de.x + de.width / 2, de.y + 30);
-  await page.mouse.down();
-  await page.mouse.move(de.x + de.width / 2 + 12, de.y + 40, { steps: 4 });
-  await page.mouse.move(para.x + para.width / 2, para.y + 140, { steps: 16 });
-  await page.mouse.up();
-  await expect(informado.locator(`a.kcard-link[href="${href}"]`)).toHaveCount(1);
+  // o card muda de coluna antes da resposta: espera a API confirmar para então recarregar
+  const gravado = page.waitForResponse(
+    (r) => r.request().method() === "PATCH" && r.url().endsWith(`/api/org/deals/${id}`),
+  );
+  await card.dragTo(fase(page, "Informado"));
+  expect((await gravado).status()).toBe(200);
+  await expect(cardEm("Informado")).toHaveCount(1);
 
   await page.reload();
-  await expect(etapa(page, "Informado").locator(`a.kcard-link[href="${href}"]`)).toHaveCount(1);
-  await expect(etapa(page, "Novo").locator(`a.kcard-link[href="${href}"]`)).toHaveCount(0);
+  await expect(cardEm("Informado")).toHaveCount(1);
+  await expect(cardEm("Novo")).toHaveCount(0);
 });
 
 test("Task 20: no Essencial com 2 funis, Novo pipeline abre o aviso do plano e a lista fica com 2", async ({
   page,
 }) => {
   await login(page);
-  await go(page, "Configurações");
+  await configuracoes(page).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Configurações" })).toBeVisible();
   await page
     .getByRole("navigation", { name: "Seções de configuração" })
     .getByRole("link", { name: "Funis" })

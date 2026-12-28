@@ -1,43 +1,48 @@
 /* Sistema visual do Nexo: base, tipografia, um par de botões, um card, chips, campos e estados. */
 
 /* ── Base ──────────────────────────────────────────────────────── */
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-  border-color: var(--line);
-}
-html,
-body {
-  margin: 0;
-}
-html {
-  -webkit-text-size-adjust: 100%;
-}
-body {
-  background: var(--paper);
-  color: var(--ink);
-  font-family: var(--font-text);
-  font-size: 14px;
-  line-height: 1.45;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}
-button,
-input,
-textarea,
-select {
-  font: inherit;
-  color: inherit;
-}
-a {
-  color: var(--accent);
-}
-h1,
-h2,
-h3,
-p {
-  margin: 0;
+/* Na camada base do Tailwind: assim as classes utilitárias (layout Pipefy)
+   vencem estes padrões. Fora da camada, `font: inherit` anulava text-[13px]
+   e `color: inherit` anulava text-white nos botões. */
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+    border-color: var(--line);
+  }
+  html,
+  body {
+    margin: 0;
+  }
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-text);
+    font-size: 14px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  button,
+  input,
+  textarea,
+  select {
+    font: inherit;
+    color: inherit;
+  }
+  a {
+    color: var(--accent);
+  }
+  h1,
+  h2,
+  h3,
+  p {
+    margin: 0;
+  }
 }
 /* Foco visível em tudo: anel de 2px no destaque, 2px fora do controle, sem transição. */
 :focus-visible {
@@ -75,14 +80,14 @@ p {
 .page-title {
   font-family: var(--font-title);
   font-size: 24px;
-  font-weight: 500;
+  font-weight: 600;
   letter-spacing: -0.01em;
   line-height: 1.1;
 }
 .section-title {
   font-family: var(--font-title);
   font-size: 16px;
-  font-weight: 500;
+  font-weight: 600;
   line-height: 1.25;
 }
 .section-title--lg {
@@ -145,17 +150,18 @@ button.link {
 }
 
 /* ── Botões: um primário e um secundário ───────────────────────── */
+/* Formato do clone do Funil: pílula de 40px, borda clara */
 .btn {
-  --btn-h: 36px;
+  --btn-h: 40px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   height: var(--btn-h);
   min-width: 0;
-  padding: 0 14px;
-  border-radius: var(--r-sm);
-  border: 1px solid var(--line-strong);
+  padding: 0 16px;
+  border-radius: calc(infinity * 1px);
+  border: 1px solid var(--line);
   background: var(--surface);
   color: var(--ink);
   font-weight: 500;
@@ -189,8 +195,8 @@ button.link {
   color: var(--danger);
 }
 .btn--sm {
-  --btn-h: 30px;
-  padding: 0 10px;
+  --btn-h: 32px;
+  padding: 0 12px;
   font-size: 13px;
 }
 .btn--icon {
@@ -210,8 +216,7 @@ button.link {
 }
 @media (hover: hover) and (pointer: fine) {
   .btn:not(:disabled):not([aria-disabled="true"]):hover {
-    background-color: color-mix(in srgb, var(--surface) 86%, var(--ink) 14%);
-    border-color: color-mix(in srgb, var(--line-strong) 70%, var(--ink) 30%);
+    background-color: var(--paper);
     transform: translateY(-1px);
     transition:
       background-color var(--m-in) var(--m-ease),
@@ -220,8 +225,8 @@ button.link {
       transform var(--m-in) var(--m-ease);
   }
   .btn--primary:not(:disabled):not([aria-disabled="true"]):hover {
-    background-color: color-mix(in srgb, var(--accent) 86%, var(--ink) 14%);
-    border-color: color-mix(in srgb, var(--accent) 86%, var(--ink) 14%);
+    background-color: var(--color-primary-hover);
+    border-color: var(--color-primary-hover);
   }
   .btn--ghost:not(:disabled):not([aria-disabled="true"]):hover {
     background-color: var(--line-2);
@@ -249,12 +254,13 @@ button.link {
 }
 
 /* ── Campos ────────────────────────────────────────────────────── */
+/* Campo do clone do Funil: 40px, raio 4px, borda clara */
 .input {
-  height: 36px;
+  height: 40px;
   width: 100%;
   min-width: 0;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--r-sm);
+  border: 1px solid var(--line);
+  border-radius: 4px;
   padding: 0 12px;
   background: var(--surface);
   color: var(--ink);
@@ -275,11 +281,14 @@ select.input {
 .input::placeholder {
   color: #6f7c80;
 }
+.input:hover {
+  border-color: #cfc8ba;
+}
 .input:focus,
 .input:focus-visible {
   outline: none;
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgb(14 110 99 / 0.18);
+  box-shadow: 0 0 0 2px rgb(14 110 99 / 0.15);
 }
 .input:disabled {
   background: var(--paper);
@@ -348,7 +357,7 @@ select.input {
 .card {
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: var(--r-lg);
+  border-radius: 4px;
   min-width: 0;
 }
 .card--link {
@@ -390,7 +399,7 @@ select.input {
   align-items: center;
   gap: 6px;
   padding: 2px 8px;
-  border-radius: 999px;
+  border-radius: 4px;
   font-size: 12px;
   font-weight: 500;
   line-height: 18px;
@@ -473,8 +482,12 @@ select.input {
 }
 
 /* ── Abas deslizantes: forma do layout (o movimento é o do snippet) ── */
+/* Abas do clone do Funil: texto sobre linha clara, sublinhado verde de 2px que desliza */
 .t-tabs {
-  border-radius: var(--r-md);
+  border-radius: 0;
+  padding: 0;
+  gap: 0;
+  border-bottom: 1px solid var(--line-2);
   max-width: 100%;
   overflow-x: auto;
   scrollbar-width: none;
@@ -482,15 +495,24 @@ select.input {
 .t-tabs::-webkit-scrollbar {
   display: none;
 }
-.t-tab,
-.t-tabs-pill {
-  border-radius: var(--r-sm);
-}
 .t-tab {
+  border-radius: 0;
+  height: 40px;
+  font-size: 13px;
   font-weight: 500;
   white-space: nowrap;
-  padding: 4px 10px;
+  padding: 0 12px;
   flex: none;
+}
+.t-tabs-pill {
+  top: auto;
+  bottom: 0;
+  height: 2px;
+  border-radius: calc(infinity * 1px);
+  /* recuo de 8px de cada lado, como o after:inset-x-2 do clone */
+  padding: 0 8px;
+  box-sizing: border-box;
+  background-clip: content-box;
 }
 .t-tab:not([aria-selected="true"]):hover {
   color: var(--ink);
@@ -568,9 +590,9 @@ select.input {
   max-height: calc(100dvh - 24px);
   overflow: auto;
   background: var(--surface);
-  border: 1px solid var(--line);
+  border: 0;
   border-radius: var(--r-lg);
-  box-shadow: 0 24px 64px rgb(20 38 43 / 0.22);
+  box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.25);
   padding: 20px;
   display: flex;
   flex-direction: column;
@@ -579,6 +601,19 @@ select.input {
 }
 .dialog--wide {
   width: min(640px, 100%);
+}
+/* No celular a janela ocupa a tela inteira, como o "Criar novo card" do clone */
+@media (max-width: 767px) {
+  .dialog-frame {
+    padding: 0;
+  }
+  .dialog,
+  .dialog--wide {
+    width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+  }
 }
 .dialog-close {
   position: absolute;
@@ -710,6 +745,28 @@ select.input {
 .toast-close svg {
   width: 16px;
   height: 16px;
+}
+/* "Desfazer" no aviso de salvo: texto forte, sem caixa, 32px de alvo */
+.toast-action {
+  flex: none;
+  height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #8fe3d6;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--m-out) var(--m-ease);
+}
+.toast-action:hover {
+  background: rgb(255 255 255 / 0.08);
+}
+.toast-action:focus-visible,
+.toast-close:focus-visible {
+  outline: 2px solid #8fe3d6;
+  outline-offset: 0;
 }
 @media (max-width: 1023px) {
   .toasts {
@@ -863,7 +920,7 @@ select.input {
   font-weight: 600;
   line-height: 18px;
   text-align: center;
-  box-shadow: 0 0 0 2px var(--nav);
+  box-shadow: 0 0 0 2px #ffffff;
 }
 
 /* ══ Casca do app ═══════════════════════════════════════════════════ */
@@ -883,6 +940,13 @@ select.input {
   min-height: 0;
   display: flex;
   flex-direction: column;
+}
+/* Barra no topo (layout Pipefy): a página empilha barra e conteúdo */
+.app--top {
+  flex-direction: column;
+}
+.app--top .app-main {
+  min-height: calc(100dvh - 56px);
 }
 
 /* Navegação lateral (≥1024px) */
@@ -1061,9 +1125,10 @@ select.input {
     right: 0;
     bottom: 0;
     z-index: 30;
-    background: var(--nav);
+    /* branca como a barra de cima (clone do Funil) */
+    background: #ffffff;
     padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
-    border-top: 1px solid rgb(255 255 255 / 0.06);
+    border-top: 1px solid var(--line-2);
   }
   .bottom-nav.is-hidden {
     display: none;
@@ -1078,7 +1143,7 @@ select.input {
   min-height: 56px;
   min-width: 0;
   border-radius: 10px;
-  color: var(--nav-muted);
+  color: var(--ink-2);
   text-decoration: none;
   font-size: 11px;
   font-weight: 500;
@@ -1092,11 +1157,10 @@ select.input {
 }
 .bottom-link[aria-current="page"],
 .bottom-link.active {
-  color: #fff;
-  background: rgb(255 255 255 / 0.1);
+  color: var(--ink);
+  background: var(--line-2);
 }
 .bottom-link:focus-visible {
-  outline-color: #7fd1c4;
   outline-offset: -2px;
 }
 .bottom-icon {
@@ -1657,10 +1721,15 @@ select.input {
 }
 
 /* ── Telas de altura fixa (caixa, funil) ───────────────────────── */
-.app-main--fixed {
-  height: 100dvh;
+.app-main--fixed,
+.app--top .app-main--fixed {
+  height: calc(100dvh - 56px);
   min-height: 0;
   overflow: hidden;
+}
+/* Em coluna, o flex: 1 venceria a altura fixa e a página inteira rolaria */
+.app--top .app-main--fixed {
+  flex: none;
 }
 .app-main--fixed .app-content {
   min-height: 0;
@@ -1733,6 +1802,45 @@ select.input {
   background: var(--paper-2);
 }
 /* rolagem horizontal das abas com esmaecimento na borda direita */
+.caixa-tabs-wrap {
+  position: relative;
+  flex: none;
+  min-width: 0;
+}
+/* setas que aparecem quando há filtros escondidos (o mouse não rola de lado) */
+.tabs-arrow {
+  position: absolute;
+  top: 50%;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-top: -14px;
+  border: 1px solid var(--line);
+  border-radius: calc(infinity * 1px);
+  background: var(--surface);
+  color: var(--ink-2);
+  box-shadow: 0 2px 6px rgb(20 38 43 / 0.08);
+  cursor: pointer;
+  transition:
+    color var(--m-out) var(--m-ease),
+    border-color var(--m-out) var(--m-ease);
+}
+.tabs-arrow:hover {
+  color: var(--ink);
+  border-color: var(--line-hover);
+}
+.tabs-arrow svg {
+  width: 16px;
+  height: 16px;
+}
+.tabs-arrow--left {
+  left: 4px;
+}
+.tabs-arrow--right {
+  right: 4px;
+}
 .caixa-tabs {
   flex: none;
   display: flex;
@@ -1745,8 +1853,11 @@ select.input {
 .caixa-tabs::-webkit-scrollbar {
   display: none;
 }
+/* quem rola é a .caixa-tabs (setas e roda do mouse); a faixa interna mostra tudo */
 .caixa-tabs > .t-tabs {
   flex: none;
+  max-width: none;
+  overflow-x: visible;
 }
 .caixa-scroll {
   flex: 1;
@@ -1932,6 +2043,26 @@ select.input {
 .conv-empty {
   flex: 1;
   padding: 32px 16px;
+}
+/* Celular e tablet: abas Conversa | Ficha abaixo do cabeçalho */
+.conv-tabs {
+  flex: none;
+  /* duas abas de largura igual; a pílula é absoluta e não ocupa célula */
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+.conv-tabpanel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.conv-tabpanel--ficha {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--paper-2);
 }
 .conv-head {
   flex: none;
@@ -2513,9 +2644,9 @@ textarea.input.composer-input {
   width: min(380px, 100vw);
   display: flex;
   flex-direction: column;
-  background: var(--paper-2);
+  background: var(--surface);
   border-left: 1px solid var(--line);
-  box-shadow: -12px 0 32px rgb(20 38 43 / 0.12);
+  box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.25);
 }
 .sheet-head {
   flex: none;
@@ -2626,6 +2757,7 @@ textarea.input.composer-input {
   min-height: 0;
   display: flex;
   flex-direction: column;
+  background: var(--surface);
 }
 .funil-head {
   flex: none;
@@ -2635,7 +2767,7 @@ textarea.input.composer-input {
   padding: 10px 20px;
   min-height: 56px;
   border-bottom: 1px solid var(--line);
-  background: var(--paper);
+  background: var(--surface);
   flex-wrap: wrap;
 }
 .funil-title {
@@ -2804,13 +2936,13 @@ textarea.input.composer-input {
   flex: 1;
   min-height: 0;
   display: flex;
-  gap: 14px;
+  gap: 10px;
   width: max-content;
   min-width: 100%;
 }
 .kcol {
   flex: none;
-  width: 264px;
+  width: 284px;
   min-height: 0;
   display: flex;
   flex-direction: column;
@@ -2822,32 +2954,29 @@ textarea.input.composer-input {
   scrollbar-width: thin;
 }
 .kcol-stage {
+  --stage: var(--accent);
   position: relative;
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  border-radius: var(--r-lg);
-  padding: 6px;
-  margin: -6px;
-  transition:
-    background-color var(--m-out) var(--m-ease),
-    box-shadow var(--m-out) var(--m-ease);
 }
 .kcol-stage--compact {
   flex: none;
-}
-.kcol-stage.is-over {
-  background: var(--accent-soft);
-  box-shadow: inset 0 0 0 1px var(--accent-line);
 }
 .kcol-head {
   flex: none;
   display: flex;
   flex-direction: column;
+  justify-content: center;
   gap: 2px;
-  padding: 0 4px;
+  min-height: 42px;
+  padding: 7px 10px 6px;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  box-shadow: inset 0 3px 0 0 var(--stage);
 }
 .kcol-title {
   display: flex;
@@ -2863,17 +2992,34 @@ textarea.input.composer-input {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  color: color-mix(in srgb, var(--stage) 80%, var(--ink));
+}
+.kcol-count {
+  flex: none;
+  font-size: 12px;
+  line-height: 18px;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--line-2);
+  color: var(--ink);
 }
 .kcol-kind {
-  margin-left: auto;
-  font-size: 12px;
+  flex: none;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   color: var(--muted-ink);
 }
 .kcol-sum {
+  margin-left: auto;
+  flex: none;
   font-family: var(--font-num);
   font-size: 12px;
   color: var(--ink-2);
-  padding-left: 18px;
+}
+.kcol-sum:empty {
+  display: none;
 }
 .kcol-list {
   flex: 1;
@@ -2881,24 +3027,29 @@ textarea.input.composer-input {
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 2px 2px 8px;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 6px;
+  background: var(--paper);
   scrollbar-width: thin;
+  transition: background-color var(--m-out) var(--m-ease);
 }
 .kcol-stage--compact .kcol-list {
   overflow: visible;
 }
-.kcol-sum-none {
-  font-family: var(--font-text);
-  color: var(--muted-ink);
+.kcol-stage.is-over .kcol-list {
+  background: color-mix(in srgb, var(--stage) 8%, var(--paper));
+  outline: 2px dashed color-mix(in srgb, var(--stage) 45%, white);
+  outline-offset: -2px;
 }
 .kcol-empty {
   border: 1px dashed var(--line-strong);
-  border-radius: var(--r-lg);
+  border-radius: 6px;
   padding: 14px;
   font-size: 12px;
   color: var(--muted-ink);
   text-align: center;
+  background: var(--paper-2);
 }
 .kcard-skel {
   height: 96px;
@@ -2911,8 +3062,11 @@ textarea.input.composer-input {
   flex: none;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 12px;
+  gap: 10px;
+  padding: 12px 12px 10px;
+  border-color: transparent;
+  border-radius: 6px;
+  box-shadow: 0 1px 2px rgb(27 42 46 / 0.06);
   transition:
     transform var(--m-out) var(--m-ease),
     border-color var(--m-out) var(--m-ease),
@@ -3029,11 +3183,6 @@ textarea.input.composer-input {
   background: var(--line-2);
   color: var(--ink);
 }
-.kcard-sub {
-  display: flex;
-  min-width: 0;
-  font-size: 13px;
-}
 .kcard-pre {
   position: relative;
   z-index: 1;
@@ -3070,25 +3219,86 @@ textarea.input.composer-input {
   justify-content: space-between;
   gap: 8px;
   font-size: 12px;
-  color: var(--muted-ink);
+  color: var(--ink-2);
   min-width: 0;
 }
-.kfoot-who {
+.kfoot-time,
+.kfoot-temp {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   min-width: 0;
 }
-.kfoot-end {
+.kfoot-time svg {
+  width: 14px;
+  height: 14px;
   flex: none;
-  display: inline-flex;
-  align-items: baseline;
-  gap: 8px;
 }
-.kcard-value {
-  font-family: var(--font-num);
+.kfoot-temp {
+  color: var(--muted-ink);
+}
+
+/* Campos do card (padrão Pipefy): ícone, rótulo miúdo em caixa-alta e valor */
+.kfields {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.kfield {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  align-items: start;
+  min-width: 0;
+}
+.kfield-icon {
+  padding-top: 3px;
+  color: var(--ink-2);
+}
+.kfield-icon svg {
+  width: 15px;
+  height: 15px;
+}
+.kfield-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.kfield-label {
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+.kfield-value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 16px;
   color: var(--ink);
-  font-weight: 500;
+}
+.kfield-value > .num {
+  font-family: var(--font-text);
+  font-variant-numeric: tabular-nums;
+}
+.kfield-chip {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--line-2);
+  color: var(--ink);
+}
+.kfield-muted {
+  color: var(--muted-ink);
 }
 @media (prefers-reduced-motion: reduce) {
   .kcard,
@@ -3530,6 +3740,8 @@ a.crow:focus-visible {
   }
   .ficha-col {
     overflow: visible;
+    /* sem isto a linha da grade encolhe abaixo do conteúdo e o card invade a linha do tempo */
+    min-height: auto;
   }
   .ficha-data {
     grid-row: span 2;
@@ -4984,6 +5196,12 @@ button.mev {
 .role-opt:has(input:focus-visible) {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+.role-opt.is-disabled {
+  cursor: not-allowed;
+  background: var(--line-2);
+  color: var(--ink-2);
+  opacity: 0.7;
 }
 
 /* Uso do plano */

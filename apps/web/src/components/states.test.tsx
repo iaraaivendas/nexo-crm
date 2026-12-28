@@ -22,6 +22,18 @@ describe("errorMessage", () => {
       "A integração com o Google ainda não foi ativada no Nexo. Fale com o suporte.",
     );
   });
+
+  it("erros da conexão pela Uazapi têm frase própria, mesmo com status 5xx", () => {
+    expect(errorMessage(new ApiError(503, { error: "uazapi_not_configured" }))).toBe(
+      "A Uazapi ainda não está configurada no servidor.",
+    );
+    expect(errorMessage(new ApiError(422, { error: "uazapi_invalid_instance" }))).toBe(
+      "Token da instância inválido.",
+    );
+    expect(errorMessage(new ApiError(502, { error: "uazapi_webhook_failed" }))).toBe(
+      "Não foi possível configurar o aviso da Uazapi. Tente de novo.",
+    );
+  });
 });
 
 describe("formErrors", () => {

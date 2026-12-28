@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { formatInt } from "../../lib/format.ts";
 import { cn } from "../../lib/utils.ts";
 
-/** Cartão de uma seção de Configurações: título em Fraunces, apoio e ações à direita. */
+/** Cartão de uma seção de Configurações: título em IBM Plex Sans, apoio e ações à direita. */
 export function CfgCard({
   title,
   description,

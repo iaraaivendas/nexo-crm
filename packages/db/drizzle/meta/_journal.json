@@ -134,6 +134,13 @@
       "when": 1796752642756,
       "tag": "0018_two_factor",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797374260768,
+      "tag": "0019_whatsapp_provider",
+      "breakpoints": true
     }
   ]
 }

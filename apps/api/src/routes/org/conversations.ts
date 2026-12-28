@@ -4,6 +4,7 @@ import { and, desc, eq, like, lt, sql } from "drizzle-orm";
 import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 import { z } from "zod";
 import {
+  agentConducts,
   type ConversationFilter,
   conversationCounts,
   filterCondition,
@@ -147,6 +148,57 @@ export const conversationRoutes: FastifyPluginAsync = async (app) => {
           data: { conversationId: id, from: current.assignedTo, to: body.assignedTo },
         });
       }
+    });
+    await publish(request, id);
+    return detail(request, id);
+  });
+
+  /**
+   * "Assumir conversa": com a Ana atendendo, a conversa passa para quem clicou e a Ana fica
+   * pausada neste contato (`aiPaused`) até alguém devolver. Os eventos da Ana não a religam.
+   */
+  app.post("/api/org/conversations/:id/takeover", async (request) => {
+    const id = parseId(request);
+    const me = request.user?.id ?? "";
+    await orgTx(request, async (tx) => {
+      const cv = schema.conversations;
+      const [current] = await tx.select().from(cv).where(eq(cv.id, id)).for("update");
+      if (!current) throw NotFound();
+      if (!current.aiHandling) throw Conflict("not_ai_handling");
+      await tx
+        .update(cv)
+        .set({ aiHandling: false, aiPaused: true, assignedTo: me })
+        .where(eq(cv.id, id));
+      await tx.insert(schema.timelineEvents).values({
+        organizationId: request.org.id,
+        contactId: current.contactId,
+        type: "sistema",
+        author: `user:${me}`,
+        data: { conversationId: id, text: "assumiu a conversa" },
+      });
+    });
+    await publish(request, id);
+    return detail(request, id);
+  });
+
+  /** "Devolver para a Ana": tira a pausa; a Ana volta a conduzir se o card ainda for dela. */
+  app.post("/api/org/conversations/:id/handback", async (request) => {
+    const id = parseId(request);
+    const me = request.user?.id ?? "";
+    await orgTx(request, async (tx) => {
+      const cv = schema.conversations;
+      const [current] = await tx.select().from(cv).where(eq(cv.id, id)).for("update");
+      if (!current) throw NotFound();
+      if (!current.aiPaused) throw Conflict("not_paused");
+      const aiHandling = await agentConducts(tx, current.contactId);
+      await tx.update(cv).set({ aiPaused: false, aiHandling }).where(eq(cv.id, id));
+      await tx.insert(schema.timelineEvents).values({
+        organizationId: request.org.id,
+        contactId: current.contactId,
+        type: "sistema",
+        author: `user:${me}`,
+        data: { conversationId: id, text: "devolveu a conversa para a Ana" },
+      });
     });
     await publish(request, id);
     return detail(request, id);

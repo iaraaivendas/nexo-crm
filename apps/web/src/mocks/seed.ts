@@ -88,11 +88,11 @@ export const PROCEDURES: Proc[] = [
 ];
 
 const ANA_STAGES: Omit<DbStage, "id">[] = [
-  { key: "novo", name: "Novo", color: "#9FB1B1", order: 0, kind: "open", isInitial: true },
+  { key: "novo", name: "Novo", color: "#2F6FB0", order: 0, kind: "open", isInitial: true },
   {
     key: "informado",
     name: "Informado",
-    color: "#7AA7C7",
+    color: "#7A4FB5",
     order: 1,
     kind: "open",
     isInitial: false,
@@ -100,7 +100,7 @@ const ANA_STAGES: Omit<DbStage, "id">[] = [
   {
     key: "qualificado",
     name: "Qualificado",
-    color: "#C9A227",
+    color: "#0E6E63",
     order: 2,
     kind: "open",
     isInitial: false,
@@ -108,7 +108,7 @@ const ANA_STAGES: Omit<DbStage, "id">[] = [
   {
     key: "pre_reservado",
     name: "Pré-reservado",
-    color: "#B4660F",
+    color: "#C26A0E",
     order: 3,
     kind: "open",
     isInitial: false,
@@ -116,7 +116,7 @@ const ANA_STAGES: Omit<DbStage, "id">[] = [
   {
     key: "confirmado",
     name: "Confirmado",
-    color: "#0E6E63",
+    color: "#2E8B57",
     order: 4,
     kind: "open",
     isInitial: false,
@@ -124,7 +124,7 @@ const ANA_STAGES: Omit<DbStage, "id">[] = [
   {
     key: "pos_atendimento",
     name: "Pós-atendimento",
-    color: "#1B2A2E",
+    color: "#4A6B8A",
     order: 5,
     kind: "won",
     isInitial: false,
@@ -132,19 +132,19 @@ const ANA_STAGES: Omit<DbStage, "id">[] = [
   {
     key: "no_show",
     name: "Não compareceu",
-    color: "#B3261E",
+    color: "#B4443A",
     order: 6,
     kind: "lost",
     isInitial: false,
   },
-  { key: "inativo", name: "Inativo", color: "#B9C6C4", order: 7, kind: "lost", isInitial: false },
+  { key: "inativo", name: "Inativo", color: "#7B7F80", order: 7, kind: "lost", isInitial: false },
 ];
 
 const POS_STAGES: Omit<DbStage, "id">[] = [
   {
     key: "retorno_agendado",
     name: "Retorno agendado",
-    color: "#7AA7C7",
+    color: "#7A4FB5",
     order: 0,
     kind: "open",
     isInitial: true,
@@ -152,7 +152,7 @@ const POS_STAGES: Omit<DbStage, "id">[] = [
   {
     key: "em_acompanhamento",
     name: "Em acompanhamento",
-    color: "#C9A227",
+    color: "#C26A0E",
     order: 1,
     kind: "open",
     isInitial: false,
@@ -160,7 +160,7 @@ const POS_STAGES: Omit<DbStage, "id">[] = [
   {
     key: "pacote_fechado",
     name: "Pacote fechado",
-    color: "#0E6E63",
+    color: "#2E8B57",
     order: 2,
     kind: "won",
     isInitial: false,
@@ -168,7 +168,7 @@ const POS_STAGES: Omit<DbStage, "id">[] = [
   {
     key: "sem_retorno",
     name: "Sem retorno",
-    color: "#B9C6C4",
+    color: "#7B7F80",
     order: 3,
     kind: "lost",
     isInitial: false,
@@ -465,6 +465,7 @@ export function createDb(now: number, plan: Plan, connection: "connected" | "dis
         id: "c_aurora",
         orgId: ORG_ID,
         instanceName: "aurora-principal",
+        provider: "uazapi",
         phone: phoneFor(100),
         profileName: "Clínica Aurora",
         status: connection,
@@ -475,6 +476,7 @@ export function createDb(now: number, plan: Plan, connection: "connected" | "dis
         id: "c_aurora_sul",
         orgId: ORG_ID,
         instanceName: "aurora-zona-sul",
+        provider: "evolution",
         phone: null,
         profileName: null,
         status: "disconnected",
@@ -485,6 +487,7 @@ export function createDb(now: number, plan: Plan, connection: "connected" | "dis
         id: "c_bela",
         orgId: "org_bela",
         instanceName: "bela-forma",
+        provider: "evolution",
         phone: phoneFor(200),
         profileName: "Studio Bela Forma",
         status: "disconnected",
@@ -495,6 +498,7 @@ export function createDb(now: number, plan: Plan, connection: "connected" | "dis
         id: "c_sorriso",
         orgId: "org_sorriso",
         instanceName: "sorriso-leve",
+        provider: "evolution",
         phone: phoneFor(300),
         profileName: "Odonto Sorriso Leve",
         status: "connected",
@@ -608,8 +612,8 @@ export function createDb(now: number, plan: Plan, connection: "connected" | "dis
       {
         id: "ev_1",
         orgId: ORG_ID,
-        source: "evolution",
-        event: "messages.upsert",
+        source: "uazapi",
+        event: "messages",
         origin: "aurora-principal",
         receivedAt: iso(now - 47 * MIN),
         processedAt: null,
@@ -676,11 +680,11 @@ export function createDb(now: number, plan: Plan, connection: "connected" | "dis
       "org_sorriso",
       "Atendimento Sofia",
       [
-        { key: "novo", name: "Novo", color: "#9FB1B1", order: 0, kind: "open", isInitial: true },
+        { key: "novo", name: "Novo", color: "#2F6FB0", order: 0, kind: "open", isInitial: true },
         {
           key: "agendado",
           name: "Agendado",
-          color: "#0E6E63",
+          color: "#2E8B57",
           order: 1,
           kind: "won",
           isInitial: false,
@@ -822,7 +826,7 @@ export function createDb(now: number, plan: Plan, connection: "connected" | "dis
       stageId: "",
       contactId: c.id,
       conversationId: conv?.id ?? null,
-      title: proc.name,
+      title: c.name,
       value: null,
       assignedTo: null,
       tags: [],

@@ -7,6 +7,7 @@ beforeEach(async () => {
   if (ctx) await ctx.close();
   ctx = await createTestApp({ withQueues: true });
   await ctx.queues?.evolutionEvents.obliterate({ force: true });
+  await ctx.queues?.uazapiEvents.obliterate({ force: true });
 });
 afterAll(() => ctx.close());
 
@@ -66,6 +67,35 @@ describe("superadmin › saúde", () => {
     expect(after?.error).toBeNull();
     const jobs = await ctx.queues?.evolutionEvents.getJobs(["waiting"]);
     expect(jobs?.map((j) => j.data)).toEqual([{ eventId: ev?.id }]);
+  });
+
+  it("reprocessar um evento da Uazapi reenfileira na fila da Uazapi", async () => {
+    const cookie = await superadminSession(ctx);
+    const org = await seedOrganization(ctx.db, { name: "Clínica A" });
+    const [ev] = await schema.withOrg(ctx.db, org.id, (tx) =>
+      tx
+        .insert(schema.webhookEvents)
+        .values({
+          organizationId: org.id,
+          source: "uazapi",
+          event: "messages",
+          instance: "x",
+          payload: {},
+          error: "boom",
+          attempts: 1,
+        })
+        .returning(),
+    );
+    const re = await ctx.app.inject({
+      method: "POST",
+      url: `/api/superadmin/health/reprocess/${ev?.id}`,
+      headers: { cookie },
+    });
+    expect(re.statusCode).toBe(200);
+    const uazapi = await ctx.queues?.uazapiEvents.getJobs(["waiting"]);
+    expect(uazapi?.map((j) => j.data)).toEqual([{ eventId: ev?.id }]);
+    const evolution = await ctx.queues?.evolutionEvents.getJobs(["waiting"]);
+    expect(evolution).toHaveLength(0);
   });
 
   it("evento recusado na entrada da API de agentes não é reprocessado (409)", async () => {

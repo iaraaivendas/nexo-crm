@@ -6,6 +6,12 @@ import type { ContactDetail } from "../features/contacts/types.ts";
 import type { Handoff } from "../features/conversations/types.ts";
 import { useCreateDeal, useDeal, useUpdateDeal } from "../features/deals/api.ts";
 import { fieldPatch } from "../features/deals/fields.ts";
+import {
+  canClaimDeal,
+  canEditDeal,
+  DEAL_LOCK_HINT,
+  useViewer,
+} from "../features/deals/permissions.ts";
 import type { Deal, DealFields, Temperature } from "../features/deals/types.ts";
 import { useMembers } from "../features/members/api.ts";
 import { usePipelines } from "../features/pipelines/api.ts";
@@ -207,7 +213,11 @@ function DealEditor({
   const tempId = useId();
   const unitId = useId();
   const pipeline = pipelines.data?.find((p) => p.id === deal.pipelineId);
-  const readOnly = pipeline?.readOnly ?? false;
+  const viewer = useViewer();
+  const planReadOnly = pipeline?.readOnly ?? false;
+  // vendedor só edita o card em que é o responsável (a regra vale no servidor)
+  const locked = !canEditDeal(viewer, deal.assignedTo?.id);
+  const readOnly = planReadOnly || locked;
   const hasAgent = Boolean(contact.ai) || deal.origin === "agent" || pipeline?.usedByAgent;
   const save = (patch: Omit<Parameters<typeof update.mutate>[0], "id">) => {
     setState("Salvando…");
@@ -243,8 +253,22 @@ function DealEditor({
       />
       <div className="muted" style={{ fontSize: 12 }}>
         Funil <strong className="panel-strong">{pipeline?.name ?? "—"}</strong>
-        {readOnly ? " · só leitura (passou do limite do plano)" : null}
+        {planReadOnly ? " · só leitura (passou do limite do plano)" : null}
       </div>
+      {locked ? (
+        <p className="muted" role="note" style={{ fontSize: 12 }}>
+          {DEAL_LOCK_HINT}{" "}
+          {viewer && !planReadOnly && canClaimDeal(viewer, deal.assignedTo?.id) ? (
+            <button
+              type="button"
+              className="link link--sm"
+              onClick={() => save({ assignedTo: viewer.id })}
+            >
+              Ficar como responsável
+            </button>
+          ) : null}
+        </p>
+      ) : null}
       <div className="field">
         <label className="field-label" htmlFor={stageId}>
           Etapa

@@ -94,6 +94,10 @@ export interface FunilSearch {
   /** cards criados no período (dias inclusivos, fuso da organização) */
   from?: DayKey;
   to?: DayKey;
+  /** visão do funil; ausente = kanban */
+  view?: "lista";
+  /** id do card aberto */
+  card?: string;
 }
 export function validateFunilSearch(s: Record<string, unknown>): FunilSearch {
   const from = day(s.from);
@@ -106,5 +110,7 @@ export function validateFunilSearch(s: Record<string, unknown>): FunilSearch {
     q: str(s.q),
     from: from && to ? from : undefined,
     to: from && to ? to : undefined,
+    view: s.view === "lista" ? "lista" : undefined,
+    card: str(s.card),
   };
 }

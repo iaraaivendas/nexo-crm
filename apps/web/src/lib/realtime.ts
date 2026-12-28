@@ -1,6 +1,7 @@
 import type { RealtimeEvent } from "@nexo/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
+import { pendingDealUpdates } from "../features/deals/api.ts";
 import { playPing } from "./notify.ts";
 
 type Handler = (e: RealtimeEvent) => void;
@@ -111,7 +112,8 @@ export function useRealtimeInvalidation(scope: string | null) {
         void qc.invalidateQueries({ queryKey: ["conversation", e.conversationId] });
         break;
       case "deal.moved":
-        void qc.invalidateQueries({ queryKey: ["deals"] });
+        // com gravação de card em andamento, quem recarrega é ela, ao terminar
+        if (!pendingDealUpdates(qc)) void qc.invalidateQueries({ queryKey: ["deals"] });
         void qc.invalidateQueries({ queryKey: ["dashboard"] });
         break;
       case "connection.updated":

@@ -6,6 +6,7 @@ import { z } from "zod";
 import { loadContactList } from "../../contacts/list.ts";
 import { presentContactDetail } from "../../contacts/present.ts";
 import { loadTimeline } from "../../contacts/timeline.ts";
+import { assertCanEditContact } from "../../deals/permissions.ts";
 import { loadConversations } from "../../inbox/conversations.ts";
 import { Conflict, Invalid, NotFound } from "../../lib/errors.ts";
 import { orgTx, requireOrg } from "../../plugins/org-context.ts";
@@ -17,6 +18,8 @@ type Facet = { name: string; count: number };
 const fieldValue = z.union([z.string().max(500), z.number(), z.boolean(), z.null()]);
 const patchBody = z.object({
   name: z.string().trim().min(1).max(200).optional(),
+  /** Só para contato que ainda não conversa no WhatsApp: lá o número é o da conversa. */
+  phone: z.string().trim().min(1).max(40).optional(),
   email: z.email().max(200).nullable().optional(),
   origin: z.string().trim().max(100).nullable().optional(),
   tags: z.array(z.string().trim().min(1).max(50)).max(50).optional(),
@@ -191,6 +194,12 @@ export const contactRoutes: FastifyPluginAsync = async (app) => {
 
     const patch: Partial<typeof schema.contacts.$inferInsert> = {};
     const changed: string[] = [];
+    let phone: string | null = null;
+    if (body.phone !== undefined) {
+      phone = normalizePhone(body.phone);
+      if (!phone) throw Invalid(["phone"], "Telefone inválido");
+      if (phone === current.phone) phone = null;
+    }
     for (const key of ["name", "email", "origin", "tags", "notes"] as const) {
       if (body[key] !== undefined && !same(body[key], current[key])) {
         Object.assign(patch, { [key]: body[key] });
@@ -210,6 +219,23 @@ export const contactRoutes: FastifyPluginAsync = async (app) => {
     }
 
     return orgTx(request, async (tx) => {
+      await assertCanEditContact(request, tx, current.id);
+      if (phone) {
+        // trocar o número de quem já conversa desviaria as respostas e duplicaria o contato
+        const [talking] = await tx
+          .select({ id: schema.conversations.id })
+          .from(schema.conversations)
+          .where(eq(schema.conversations.contactId, current.id))
+          .limit(1);
+        if (talking) throw Conflict("phone_locked");
+        const [existing] = await tx
+          .select({ id: schema.contacts.id })
+          .from(schema.contacts)
+          .where(eq(schema.contacts.phone, phone));
+        if (existing) throw Conflict("duplicate", { existingId: existing.id });
+        patch.phone = phone;
+        changed.push("phone");
+      }
       let contact = current;
       if (changed.length > 0) {
         const [updated] = await tx

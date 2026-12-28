@@ -1,6 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import * as schema from "@nexo/db";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 
@@ -49,11 +49,18 @@ export const evolutionWebhookRoutes: FastifyPluginAsync = async (app) => {
       }
       const payload = parsed.data;
 
+      // Só conexão Evolution: a Uazapi não tem apikey (a conferência abaixo seria pulada) e outro
+      // provedor com o mesmo nome de instância jogaria o aviso na organização errada.
       const [conn] = await schema.withSuperadmin(app.db, (tx) =>
         tx
           .select()
           .from(schema.whatsappConnections)
-          .where(eq(schema.whatsappConnections.instanceName, payload.instance))
+          .where(
+            and(
+              eq(schema.whatsappConnections.instanceName, payload.instance),
+              eq(schema.whatsappConnections.provider, "evolution"),
+            ),
+          )
           .limit(1),
       );
       if (!conn) {

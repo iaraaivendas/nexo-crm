@@ -1,0 +1,34 @@
+{
+  "EventType": "messages",
+  "owner": "5511999990000",
+  "token": "T1",
+  "BaseUrl": "https://srv.uazapi.com",
+  "instanceName": "nexo-teste",
+  "chat": {
+    "id": "r1",
+    "wa_chatid": "5511888888888@s.whatsapp.net",
+    "wa_name": "Cliente Teste",
+    "wa_isGroup": false
+  },
+  "message": {
+    "id": "5511999990000:3EB0IMAGEM001",
+    "chatid": "5511888888888@s.whatsapp.net",
+    "sender": "5511888888888@s.whatsapp.net",
+    "senderName": "Cliente Teste",
+    "fromMe": false,
+    "isGroup": false,
+    "wasSentByApi": false,
+    "messageTimestamp": 1765800000000,
+    "fileURL": "",
+    "messageid": "3EB0IMAGEM001",
+    "messageType": "ImageMessage",
+    "text": "Foto do antes",
+    "content": {
+      "URL": "https://mmg.whatsapp.net/v/imagem.enc",
+      "mimetype": "image/jpeg",
+      "caption": "Foto do antes",
+      "height": 800,
+      "width": 600
+    }
+  }
+}

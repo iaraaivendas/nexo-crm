@@ -16,6 +16,7 @@ import {
 import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { likeEscape } from "../../contacts/list.ts";
+import { assertCanEditDeal } from "../../deals/permissions.ts";
 import { presentDeal, presentDeals } from "../../deals/present.ts";
 import { Forbidden, HttpError, Invalid, NotFound } from "../../lib/errors.ts";
 import { orgTx, requireOrg } from "../../plugins/org-context.ts";
@@ -206,6 +207,7 @@ export const dealRoutes: FastifyPluginAsync = async (app) => {
     const { deal, moved, releasedConversation } = await orgTx(request, async (tx) => {
       const [current] = await tx.select().from(schema.deals).where(eq(schema.deals.id, id));
       if (!current) throw NotFound();
+      assertCanEditDeal(request, current, body);
       const source = await writablePipeline(request, tx, current.pipelineId).catch((error) => {
         throw error instanceof HttpError && error.statusCode === 422
           ? Forbidden("read_only")

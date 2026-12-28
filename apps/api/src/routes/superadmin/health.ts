@@ -132,8 +132,13 @@ export const superadminHealthRoutes: FastifyPluginAsync = async (app) => {
       return updated;
     });
     if (!row) throw NotFound();
-    const queue =
-      row.source === "agent_api" ? app.queues?.agentEvents : app.queues?.evolutionEvents;
+    const queue = app.queues
+      ? {
+          evolution: app.queues.evolutionEvents,
+          agent_api: app.queues.agentEvents,
+          uazapi: app.queues.uazapiEvents,
+        }[row.source]
+      : undefined;
     // jobId novo: o id antigo pode estar retido como concluído/falho no BullMQ.
     await queue?.add("event", { eventId }, { jobId: `${eventId}-r${Date.now()}` });
     if (request.user) {

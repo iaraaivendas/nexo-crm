@@ -5,6 +5,7 @@ import type { Connection } from "./types.ts";
 const conn = (over: Partial<Connection>): Connection => ({
   id: "c1",
   instanceName: "principal",
+  provider: "evolution",
   phone: "+5551999990000",
   profileName: null,
   status: "connected",

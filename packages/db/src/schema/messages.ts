@@ -56,7 +56,7 @@ export const messages = pgTable(
     status: text("status").$type<MessageStatus>(),
     error: text("error"),
     sentAt: timestamp("sent_at", { withTimezone: true }).notNull(),
-    /** Payload da Evolution sem base64. */
+    /** Payload do provedor (Evolution ou Uazapi) sem base64 e sem credenciais. */
     raw: jsonb("raw"),
   },
   (t) => [

@@ -125,3 +125,46 @@ export function flakyDb(db: Db, failOn: number, error: Error): Db {
     },
   });
 }
+
+/** Conexão da Uazapi: a mesma de `seedConnection`, com `provider: "uazapi"`. */
+export async function seedUazapiConnection(db: Db, status: schema.ConnectionStatus = "connected") {
+  const seeded = await seedConnection(db, status);
+  const t = schema.whatsappConnections;
+  const [conn] = await schema.withOrg(db, seeded.orgId, (tx) =>
+    tx.update(t).set({ provider: "uazapi" }).where(eq(t.id, seeded.conn.id)).returning(),
+  );
+  if (!conn) throw new Error("sem conexão");
+  return { orgId: seeded.orgId, conn };
+}
+
+/** Payload de exemplo da Uazapi em test/fixtures/uazapi/<name>.json (com o `token` que ela manda). */
+export function uazapiFixture(name: string): Record<string, unknown> {
+  return JSON.parse(
+    readFileSync(new URL(`./fixtures/uazapi/${name}.json`, import.meta.url), "utf8"),
+  );
+}
+
+/** Evento da Uazapi como a API grava: sem o `token` da instância (a API o tira antes do insert). */
+export async function seedUazapiEvent(
+  db: Db,
+  orgId: string,
+  connectionId: string,
+  payload: Record<string, unknown>,
+) {
+  const { token: _token, ...stored } = payload;
+  const [row] = await schema.withOrg(db, orgId, (tx) =>
+    tx
+      .insert(schema.webhookEvents)
+      .values({
+        organizationId: orgId,
+        source: "uazapi",
+        connectionId,
+        event: String(stored.EventType),
+        instance: typeof stored.instanceName === "string" ? stored.instanceName : null,
+        payload: stored,
+      })
+      .returning(),
+  );
+  if (!row) throw new Error("sem evento");
+  return row;
+}
