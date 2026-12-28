@@ -8,6 +8,7 @@ export * from "./auth.ts";
 export * from "./contacts.ts";
 export * from "./conversations.ts";
 export * from "./google-calendar-links.ts";
+export * from "./import-batches.ts";
 export * from "./locations.ts";
 export * from "./messages.ts";
 export * from "./pipelines.ts";

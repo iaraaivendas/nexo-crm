@@ -11,6 +11,7 @@ import {
 import { and, eq, gte, inArray, lte } from "drizzle-orm";
 import { z } from "zod";
 import { Invalid, NotFound } from "../lib/errors.ts";
+import { type ImportRecorder, importedRaw } from "./undo.ts";
 
 /** O navegador manda o texto do arquivo; acima disso, a tela pede para dividir. */
 export const MAX_IMPORT_CONTENT = 5 * 1024 * 1024;
@@ -175,35 +176,133 @@ interface Target {
   lines: Line[];
 }
 
-/** O que a linha precisa para bater com uma mensagem que já existe na conversa. */
-const sameKind = (line: Line, m: { direction: string; type: string; text: string | null }) =>
-  m.direction === line.direction &&
-  (line.media ? m.type !== "text" || m.text === HIDDEN_MEDIA : (m.text ?? "").trim() === line.text);
-
 /**
  * Separa as linhas que já estão na conversa (importadas antes ou recebidas pelo WhatsApp):
  * cada mensagem existente cobre no máximo uma linha, a mais próxima no tempo, até 2 minutos.
  */
 async function freshLines(tx: Tx, conversationId: string, lines: Line[]): Promise<Line[]> {
   if (!lines.length) return [];
-  const times = lines.map((l) => l.at.getTime());
-  const from = new Date(Math.min(...times) - MATCH_WINDOW_MS);
-  const to = new Date(Math.max(...times) + MATCH_WINDOW_MS);
+  let min = Number.POSITIVE_INFINITY;
+  let max = Number.NEGATIVE_INFINITY;
+  for (const l of lines) {
+    min = Math.min(min, l.at.getTime());
+    max = Math.max(max, l.at.getTime());
+  }
+  const from = new Date(min - MATCH_WINDOW_MS);
+  const to = new Date(max + MATCH_WINDOW_MS);
   const m = schema.messages;
   const existing = await tx
     .select({ id: m.id, direction: m.direction, type: m.type, text: m.text, sentAt: m.sentAt })
     .from(m)
     .where(and(eq(m.conversationId, conversationId), gte(m.sentAt, from), lte(m.sentAt, to)));
-  const used = new Set<string>();
-  const fresh: Line[] = [];
-  for (const line of [...lines].sort((a, b) => a.at.getTime() - b.at.getTime())) {
-    let best: { id: string; diff: number } | null = null;
-    for (const e of existing) {
-      if (used.has(e.id) || !sameKind(line, e)) continue;
-      const diff = Math.abs(e.sentAt.getTime() - line.at.getTime());
-      if (diff <= MATCH_WINDOW_MS && (!best || diff < best.diff)) best = { id: e.id, diff };
+  return pickFreshLines(lines, existing);
+}
+
+/** Linha do arquivo, no que importa para achar a mesma mensagem na conversa. */
+export type MatchLine = Pick<Line, "at" | "direction" | "text" | "media">;
+export interface ExistingMessage {
+  id: string;
+  direction: string;
+  type: string;
+  text: string | null;
+  sentAt: Date;
+}
+
+/** Grupo em que a linha procura: mesmo sentido e texto, ou mesmo sentido e mídia. */
+const lineKey = (l: MatchLine) =>
+  l.media ? `${l.direction}\u0000m` : `${l.direction}\u0000t${l.text}`;
+/**
+ * Os grupos em que a mensagem pode cobrir uma linha: texto igual (sem espaço no fim) no mesmo
+ * sentido; e, se for foto, áudio etc. ou o aviso de mídia oculta, também o grupo da mídia.
+ */
+function messageKeys(m: ExistingMessage): string[] {
+  const keys = [`${m.direction}\u0000t${(m.text ?? "").trim()}`];
+  if (m.type !== "text" || m.text === HIDDEN_MEDIA) keys.push(`${m.direction}\u0000m`);
+  return keys;
+}
+
+/**
+ * Mensagens de um grupo em ordem de tempo, com a busca da mais próxima ainda livre em tempo
+ * quase constante (ponteiros para a próxima livre à direita e à esquerda).
+ */
+class MatchGroup {
+  private readonly next: Int32Array;
+  private readonly prev: Int32Array;
+  constructor(private readonly slots: { t: number; id: string }[]) {
+    this.next = Int32Array.from({ length: slots.length + 1 }, (_, i) => i);
+    this.prev = Int32Array.from({ length: slots.length + 1 }, (_, i) => i);
+  }
+  /** Menor posição livre >= i (o tamanho do grupo quando não há). */
+  private right(i: number): number {
+    let r = i;
+    while (this.next[r] !== r) r = this.next[r] ?? r;
+    for (let k = i; this.next[k] !== r; ) {
+      const step = this.next[k] ?? r;
+      this.next[k] = r;
+      k = step;
     }
-    if (best) used.add(best.id);
+    return r;
+  }
+  /** Maior posição livre <= i (-1 quando não há). `prev` é deslocado em uma casa. */
+  private left(i: number): number {
+    let r = i + 1;
+    while (this.prev[r] !== r) r = this.prev[r] ?? r;
+    for (let k = i + 1; this.prev[k] !== r; ) {
+      const step = this.prev[k] ?? r;
+      this.prev[k] = r;
+      k = step;
+    }
+    return r - 1;
+  }
+  /** Ocupa a mensagem livre mais próxima de `t`, até 2 minutos; pula as que outro grupo já usou. */
+  take(t: number, used: Set<string>): string | null {
+    const { slots } = this;
+    let lo = 0;
+    let hi = slots.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if ((slots[mid]?.t ?? 0) < t) lo = mid + 1;
+      else hi = mid;
+    }
+    for (;;) {
+      const r = this.right(lo);
+      const l = this.left(lo - 1);
+      const dr = r < slots.length ? (slots[r]?.t ?? 0) - t : Number.POSITIVE_INFINITY;
+      const dl = l >= 0 ? t - (slots[l]?.t ?? 0) : Number.POSITIVE_INFINITY;
+      if (Math.min(dl, dr) > MATCH_WINDOW_MS) return null;
+      const pick = dl <= dr ? l : r;
+      this.next[pick] = pick + 1;
+      this.prev[pick + 1] = pick;
+      const id = slots[pick]?.id ?? "";
+      if (!used.has(id)) return id;
+    }
+  }
+}
+
+/**
+ * As linhas que ainda não estão na conversa, na ordem do tempo. Cada mensagem que já existe
+ * cobre no máximo uma linha: a mais próxima no tempo, até 2 minutos. Cresce como n·log n, para
+ * que reimportar um arquivo grande não trave o servidor.
+ */
+export function pickFreshLines<L extends MatchLine>(lines: L[], existing: ExistingMessage[]): L[] {
+  const slotsByKey = new Map<string, { t: number; id: string }[]>();
+  for (const m of existing) {
+    for (const key of messageKeys(m)) {
+      const slots = slotsByKey.get(key);
+      const slot = { t: m.sentAt.getTime(), id: m.id };
+      if (slots) slots.push(slot);
+      else slotsByKey.set(key, [slot]);
+    }
+  }
+  const groups = new Map<string, MatchGroup>();
+  for (const [key, slots] of slotsByKey) {
+    groups.set(key, new MatchGroup(slots.sort((a, b) => a.t - b.t)));
+  }
+  const used = new Set<string>();
+  const fresh: L[] = [];
+  for (const line of [...lines].sort((a, b) => a.at.getTime() - b.at.getTime())) {
+    const id = groups.get(lineKey(line))?.take(line.at.getTime(), used) ?? null;
+    if (id) used.add(id);
     else fresh.push(line);
   }
   return fresh;
@@ -243,7 +342,9 @@ async function resolveTargets(tx: Tx, body: HistoryBody, parsed: Parsed): Promis
   const byPhone = new Map<string, Line[]>();
   for (const l of parsed.lines) {
     const phone = l.phone ?? "";
-    byPhone.set(phone, [...(byPhone.get(phone) ?? []), l]);
+    const list = byPhone.get(phone);
+    if (list) list.push(l);
+    else byPhone.set(phone, [l]);
   }
   const phones = [...byPhone.keys()];
   const contacts = new Map<string, string>();
@@ -319,13 +420,15 @@ function importKey(conversationId: string, line: Line, ordinal: number) {
 /**
  * Grava o histórico. Mensagem importada não deixa a conversa não lida nem aguardando, não cria
  * card, não toca som (nada é publicado no tempo real) e não envia WhatsApp. Conversa nova
- * nasce resolvida; ela reabre quando o contato escrever.
+ * nasce resolvida; ela reabre quando o contato escrever. O lote anota o que foi criado, e
+ * cada mensagem leva o id do lote em `raw.lote`, para poder desfazer.
  */
 export async function importHistory(
   tx: Tx,
   orgId: string,
   body: HistoryBody,
   timeZone: string,
+  recorder: ImportRecorder,
 ): Promise<HistoryTotals> {
   const parsed = await parse(tx, body, timeZone);
   const targets = await resolveTargets(tx, body, parsed);
@@ -334,14 +437,18 @@ export async function importHistory(
   for (const t of targets) {
     let contactId = t.contactId;
     if (!contactId && t.phone) {
-      await tx
+      const [created] = await tx
         .insert(schema.contacts)
         .values({ organizationId: orgId, name: t.phone, phone: t.phone, origin: "importacao" })
-        .onConflictDoNothing();
-      const [c] = await tx
-        .select({ id: schema.contacts.id })
-        .from(schema.contacts)
-        .where(eq(schema.contacts.phone, t.phone));
+        .onConflictDoNothing()
+        .returning();
+      if (created) recorder.createdContact(created);
+      const [c] = created
+        ? [created]
+        : await tx
+            .select({ id: schema.contacts.id })
+            .from(schema.contacts)
+            .where(eq(schema.contacts.phone, t.phone));
       contactId = c?.id ?? null;
     }
     if (!contactId) continue;
@@ -352,7 +459,7 @@ export async function importHistory(
     const last = fresh.reduce((a, b) => (b.at.getTime() >= a.at.getTime() ? b : a));
     const preview = messagePreview({ type: "text", text: last.text });
     if (!conversation) {
-      await tx
+      const [created] = await tx
         .insert(cv)
         .values({
           organizationId: orgId,
@@ -363,18 +470,25 @@ export async function importHistory(
           lastMessageAt: last.at,
           lastMessagePreview: preview,
         })
-        .onConflictDoNothing();
-      const [created] = await tx
-        .select()
-        .from(cv)
-        .where(and(eq(cv.contactId, contactId), eq(cv.connectionId, body.connectionId)));
-      if (!created) continue;
-      conversation = created;
+        .onConflictDoNothing()
+        .returning();
+      const [found] = created
+        ? [created]
+        : await tx
+            .select()
+            .from(cv)
+            .where(and(eq(cv.contactId, contactId), eq(cv.connectionId, body.connectionId)));
+      if (!found) continue;
+      conversation = found;
+      recorder.conversation(found.id, Boolean(created), created ? last.at : null);
     } else if (!conversation.lastMessageAt || last.at > conversation.lastMessageAt) {
       await tx
         .update(cv)
         .set({ lastMessageAt: last.at, lastMessagePreview: preview })
         .where(eq(cv.id, conversation.id));
+      recorder.conversation(conversation.id, false, last.at);
+    } else {
+      recorder.conversation(conversation.id, false, null);
     }
 
     const conversationId = conversation.id;
@@ -394,7 +508,7 @@ export async function importHistory(
         text: line.text,
         status: line.direction === "out" ? ("enviada" as const) : null,
         sentAt: line.at,
-        raw: { importado: body.format },
+        raw: importedRaw(body.format, recorder.id),
       };
     });
     for (let i = 0; i < values.length; i += 500) {

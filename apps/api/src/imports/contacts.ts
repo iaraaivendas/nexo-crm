@@ -4,6 +4,7 @@ import { type CsvTable, normalizePhone, splitTags } from "@nexo/shared";
 import { eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { Invalid } from "../lib/errors.ts";
+import type { ImportRecorder } from "./undo.ts";
 
 /** Colunas que a tela mapeia: o valor é o nome da coluna no arquivo. */
 export const contactMappingSchema = z.object({
@@ -35,7 +36,7 @@ type Patch = Partial<Pick<Contact, "email" | "tags" | "origin" | "notes">>;
 
 interface PlannedRow extends ContactPreviewRow {
   create?: typeof schema.contacts.$inferInsert;
-  update?: { id: string; patch: Patch };
+  update?: { id: string; patch: Patch; addedTags: string[] };
 }
 
 export const MAX_IMPORT_ROWS = 20_000;
@@ -139,8 +140,10 @@ export async function planContactImport(
       changes.push("e-mail");
     }
     const added = p.tags.filter((t) => !current.tags.includes(t));
+    let addedTags: string[] = [];
     if (added.length) {
       patch.tags = [...current.tags, ...added].slice(0, 50);
+      addedTags = patch.tags.filter((t) => !current.tags.includes(t));
       changes.push("tags");
     }
     if (p.origin && !current.origin) {
@@ -153,7 +156,7 @@ export async function planContactImport(
     }
     const base = { line: p.line, name: current.name, phone: p.phone };
     if (!changes.length) return { ...base, action: "igual" };
-    return { ...base, action: "atualizar", changes, update: { id: current.id, patch } };
+    return { ...base, action: "atualizar", changes, update: { id: current.id, patch, addedTags } };
   });
 }
 
@@ -175,17 +178,40 @@ export function previewRows(rows: PlannedRow[]): ContactPreviewRow[] {
   return out;
 }
 
-/** Grava o plano na mesma transação em que foi calculado. */
-export async function applyContactImport(tx: Tx, rows: PlannedRow[]): Promise<void> {
+/**
+ * Grava o plano na mesma transação em que foi calculado e anota no lote o que criou e o que
+ * preencheu. Devolve se algo mudou.
+ */
+export async function applyContactImport(
+  tx: Tx,
+  rows: PlannedRow[],
+  recorder: ImportRecorder,
+): Promise<boolean> {
   const creates = rows.flatMap((r) => (r.create ? [r.create] : []));
+  let changed = false;
   for (let i = 0; i < creates.length; i += 500) {
-    await tx
+    const created = await tx
       .insert(schema.contacts)
       .values(creates.slice(i, i + 500))
-      .onConflictDoNothing();
+      .onConflictDoNothing()
+      .returning();
+    for (const c of created) recorder.createdContact(c);
+    changed ||= created.length > 0;
   }
   for (const r of rows) {
     if (!r.update) continue;
-    await tx.update(schema.contacts).set(r.update.patch).where(eq(schema.contacts.id, r.update.id));
+    const { patch, addedTags } = r.update;
+    await tx.update(schema.contacts).set(patch).where(eq(schema.contacts.id, r.update.id));
+    recorder.patchedContact(
+      r.update.id,
+      {
+        email: patch.email ?? undefined,
+        origin: patch.origin ?? undefined,
+        notes: patch.notes ?? undefined,
+      },
+      addedTags,
+    );
+    changed = true;
   }
+  return changed;
 }

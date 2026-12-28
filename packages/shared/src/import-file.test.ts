@@ -66,6 +66,104 @@ describe("localToUtc", () => {
     );
     expect(at.toISOString()).toBe("2026-12-27T17:05:00.000Z");
   });
+
+  it("respeita o horário de verão antigo e outro fuso", () => {
+    const verao = { year: 2018, month: 12, day: 27, hour: 14, minute: 5, second: 0 };
+    expect(localToUtc(verao, "America/Sao_Paulo").toISOString()).toBe("2018-12-27T16:05:00.000Z");
+    const manaus = { year: 2026, month: 12, day: 27, hour: 14, minute: 5, second: 0 };
+    expect(localToUtc(manaus, "America/Manaus").toISOString()).toBe("2026-12-27T18:05:00.000Z");
+  });
+
+  it("converte 50 mil horários sem travar (arquivo grande no limite)", () => {
+    const start = performance.now();
+    for (let i = 0; i < 50_000; i++) {
+      localToUtc(
+        { year: 2026, month: 1, day: 1 + (i % 28), hour: i % 24, minute: i % 60, second: 0 },
+        "America/Sao_Paulo",
+      );
+    }
+    expect(performance.now() - start).toBeLessThan(3000);
+  });
+
+  it("dá o mesmo instante que a conta direta perto de cada troca de horário", () => {
+    const formatters = new Map<string, Intl.DateTimeFormat>();
+    const direct = (d: Parameters<typeof localToUtc>[0], timeZone: string) => {
+      const f =
+        formatters.get(timeZone) ??
+        new Intl.DateTimeFormat("en-US", {
+          timeZone,
+          hourCycle: "h23",
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+        });
+      formatters.set(timeZone, f);
+      const offset = (at: number) => {
+        const p = Object.fromEntries(f.formatToParts(new Date(at)).map((x) => [x.type, x.value]));
+        const asUtc = Date.UTC(
+          Number(p.year),
+          Number(p.month) - 1,
+          Number(p.day),
+          Number(p.hour),
+          Number(p.minute),
+          Number(p.second),
+        );
+        return Math.round((asUtc - Math.floor(at / 1000) * 1000) / 60_000);
+      };
+      const guess = Date.UTC(d.year, d.month - 1, d.day, d.hour, d.minute, d.second);
+      return new Date(guess - offset(guess - offset(guess) * 60_000) * 60_000).toISOString();
+    };
+    const trocas: [string, number, number, number][] = [
+      ["America/Sao_Paulo", 2018, 11, 3],
+      ["America/Sao_Paulo", 2019, 2, 16],
+      ["America/Sao_Paulo", 1913, 12, 31],
+      ["America/New_York", 2026, 3, 7],
+      ["America/New_York", 2026, 10, 31],
+      ["Australia/Lord_Howe", 2026, 4, 4],
+      ["Australia/Lord_Howe", 2026, 10, 3],
+      ["Asia/Kathmandu", 1985, 12, 31],
+    ];
+    for (let volta = 0; volta < 2; volta++) {
+      for (const [zone, year, month, day] of trocas) {
+        for (let m = 0; m < 48 * 60; m += 7) {
+          const at = new Date(Date.UTC(year, month - 1, day, 12, m, m % 60));
+          const d = {
+            year: at.getUTCFullYear(),
+            month: at.getUTCMonth() + 1,
+            day: at.getUTCDate(),
+            hour: at.getUTCHours(),
+            minute: at.getUTCMinutes(),
+            second: at.getUTCSeconds(),
+          };
+          expect(localToUtc(d, zone).toISOString(), `${zone} ${at.toISOString()}`).toBe(
+            direct(d, zone),
+          );
+        }
+      }
+    }
+  });
+
+  it("converte 50 mil horários espalhados por anos em menos de 1 segundo", () => {
+    const start = performance.now();
+    for (let i = 0; i < 50_000; i++) {
+      const at = new Date(Date.UTC(2021, 0, 1) + i * 53 * 60_000);
+      localToUtc(
+        {
+          year: at.getUTCFullYear(),
+          month: at.getUTCMonth() + 1,
+          day: at.getUTCDate(),
+          hour: at.getUTCHours(),
+          minute: at.getUTCMinutes(),
+          second: 0,
+        },
+        "America/Sao_Paulo",
+      );
+    }
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
 });
 
 describe("parseImportDateTime", () => {

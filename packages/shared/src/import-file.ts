@@ -126,9 +126,12 @@ function validLocal(d: LocalDateTime): boolean {
   );
 }
 
-function offsetMinutes(at: number, timeZone: string): number {
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat("en-US", {
+/** Um formatador por fuso: montar um é caro, e o arquivo grande converte milhares de horários. */
+const formatters = new Map<string, Intl.DateTimeFormat>();
+function formatterFor(timeZone: string): Intl.DateTimeFormat {
+  let f = formatters.get(timeZone);
+  if (!f) {
+    f = new Intl.DateTimeFormat("en-US", {
       timeZone,
       hourCycle: "h23",
       year: "numeric",
@@ -137,7 +140,15 @@ function offsetMinutes(at: number, timeZone: string): number {
       hour: "2-digit",
       minute: "2-digit",
       second: "2-digit",
-    })
+    });
+    formatters.set(timeZone, f);
+  }
+  return f;
+}
+
+function exactOffsetMinutes(at: number, timeZone: string): number {
+  const parts = Object.fromEntries(
+    formatterFor(timeZone)
       .formatToParts(new Date(at))
       .map((p) => [p.type, p.value]),
   );
@@ -150,6 +161,31 @@ function offsetMinutes(at: number, timeZone: string): number {
     Number(parts.second),
   );
   return Math.round((asUtc - Math.floor(at / 1000) * 1000) / 60_000);
+}
+
+/**
+ * O fuso só muda na troca de horário, meses depois da anterior: quando o começo e o fim do dia
+ * concordam, a diferença vale para o dia todo. Guardar por dia tira a conta cara de cada mensagem.
+ */
+const DAY_MS = 86_400_000;
+const MAX_CACHED_DAYS = 50_000;
+const offsetsByZone = new Map<string, Map<number, number>>();
+function offsetMinutes(at: number, timeZone: string): number {
+  let days = offsetsByZone.get(timeZone);
+  if (!days) {
+    days = new Map();
+    offsetsByZone.set(timeZone, days);
+  }
+  const day = Math.floor(at / DAY_MS);
+  const cached = days.get(day);
+  if (cached !== undefined) return cached;
+  const start = exactOffsetMinutes(day * DAY_MS, timeZone);
+  if (start !== exactOffsetMinutes(day * DAY_MS + DAY_MS - 1000, timeZone)) {
+    return exactOffsetMinutes(at, timeZone);
+  }
+  if (days.size >= MAX_CACHED_DAYS) days.clear();
+  days.set(day, start);
+  return start;
 }
 
 /** O instante de um horário escrito no relógio local do fuso. */
