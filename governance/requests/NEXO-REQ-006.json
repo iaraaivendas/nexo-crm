@@ -1,0 +1,39 @@
+{
+  "request_id": "NEXO-REQ-006",
+  "mission_id": "NEXO-MIS-001",
+  "repository": "iaraaivendas/nexo-crm",
+  "pr_number": 4,
+  "base_sha": "35cb5921b3384bdf311de529866c9f49c3bd7bba",
+  "source": "PR #4: defeito visto em produção (app.iaranexo.com) e relatado pelo Matheus. Depois que o segundo fator da conta superadmin foi desligado no banco para ser ativado de novo, nenhuma aba abria e tudo parecia travado. A mesma PR corrige o limite de tentativas do login, que não enxergava o IP de quem acessa atrás dos proxies. Em 28/12/2026 o Matheus autorizou apontar a PR para a main, trazer a main e criar este manifesto.",
+  "objective": "O superadmin sem o segundo fator vai direto para ativar a verificação, em vez de ficar com as páginas travadas, e o limite de tentativas do login conta cada cliente pelo IP, pulando os proxies da rede privada.",
+  "benefit": "O superadmin volta a navegar sem travar, e o limite de login deixa de tratar todos os acessos como uma pessoa só assim que o IP real chegar ao Nexo.",
+  "downside": "Enquanto o Traefik compartilhado publicar as portas 80 e 443 em modo ingress do Swarm, o IP real não chega e o limite de tentativas continua valendo para todos juntos; trocar para modo host mexe no servidor compartilhado e depende do Matheus. O check aprovacao fica vermelho, porque só a conta iaraaivendas aprova e o GitHub não deixa a autora aprovar a própria PR; o merge com ele vermelho é decisão do Matheus.",
+  "rollback": "Antes do merge, fechar a PR não muda a main. Depois do merge, reverter o commit de merge numa PR autorizada. Não há migration nem mudança de dados.",
+  "risk": "R2",
+  "acceptance": [
+    "O erro two_factor_required recarrega os dados da conta e leva para Ative a verificação, sem deixar a aba travada.",
+    "Na ativação, a conta que já tem app autenticador cadastrado vê a mensagem certa, e não Senha incorreta.",
+    "O superadmin fora de uma organização não consulta os contadores da Caixa.",
+    "As páginas da clínica sem organização aberta mostram Entre em uma organização para ver esta página, com o botão Ver organizações; a página inicial continua levando à lista de organizações.",
+    "O limite de tentativas do login pula os proxies da rede privada no X-Forwarded-For e conta por cliente.",
+    "A branch traz a main sem mudar CLAUDE.md, AGENTS.md, HANDOFF.md, os locks nem os verificadores."
+  ],
+  "exclusions": [
+    "Trocar o Traefik compartilhado para modo host ou qualquer outra mudança no servidor.",
+    "Merge e deploy.",
+    "Regra de negócio nova, migration e mudança de permissão.",
+    "Ligar, desligar ou mudar o segundo fator de qualquer conta."
+  ],
+  "allowed_paths": [
+    "apps/api/src/auth.ts",
+    "apps/api/test/auth-ip.test.ts",
+    "apps/web/src/components/app-shell.tsx",
+    "apps/web/src/components/two-factor-guard.tsx",
+    "apps/web/src/features/conversations/api.ts",
+    "apps/web/src/routes/__root.tsx",
+    "apps/web/src/routes/_app.tsx",
+    "apps/web/src/routes/ativar-verificacao.tsx",
+    "apps/web/src/two-factor.test.tsx",
+    "governance/requests/NEXO-REQ-006.json"
+  ]
+}
