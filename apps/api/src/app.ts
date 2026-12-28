@@ -24,6 +24,7 @@ import { conversationRoutes } from "./routes/org/conversations.ts";
 import { dashboardRoutes } from "./routes/org/dashboard.ts";
 import { dealRoutes } from "./routes/org/deals.ts";
 import { googleRoutes } from "./routes/org/google.ts";
+import { importRoutes } from "./routes/org/imports.ts";
 import { locationRoutes } from "./routes/org/locations.ts";
 import { memberRoutes, publicInvitationRoutes } from "./routes/org/members.ts";
 import { organizationRoutes } from "./routes/org/organization.ts";
@@ -148,6 +149,7 @@ export async function buildApp(
   await app.register(mediaRoutes);
   await app.register(conversationRoutes);
   await app.register(pipelineRoutes);
+  await app.register(importRoutes);
   await app.register(dealRoutes);
   await app.register(locationRoutes);
   await app.register(appointmentRoutes);

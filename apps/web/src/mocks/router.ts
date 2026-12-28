@@ -9,7 +9,10 @@ import {
   normalizePhone,
   PLAN_LIMITS,
   type Plan,
+  parseCsvTable,
+  parseWhatsappExport,
   requiredPlanFor,
+  splitTags,
 } from "@nexo/shared";
 import type { AppointmentInput, AppointmentStatus, TimeRange } from "../features/agenda/types.ts";
 import type { MemberRole } from "../features/auth/types.ts";
@@ -804,6 +807,291 @@ on("POST", "/api/org/contacts", "org", ({ db, org, body }) => {
   };
   db.contacts.push(c);
   return created(toContactDetail(db, c));
+});
+
+/* ── Importação (só admin; o arquivo não fica guardado) ───────────────── */
+
+type MockContactRow = {
+  line: number;
+  action: "criar" | "atualizar" | "igual" | "recusar";
+  reason?: string;
+  name?: string;
+  phone?: string;
+  changes?: string[];
+  apply?: () => void;
+};
+
+/** Mesmas regras da API (apps/api/src/imports/contacts.ts), sem os limites de tamanho. */
+function planMockContacts(
+  db: Db,
+  org: DbOrg,
+  body: Record<string, unknown>,
+): MockContactRow[] | Result {
+  const table = parseCsvTable(str(body.content) ?? "");
+  const mapping = (body.mapping ?? {}) as Record<string, unknown>;
+  const col = (key: string) => {
+    const header = str(mapping[key]);
+    return header ? table.headers.indexOf(header) : -2;
+  };
+  for (const key of ["name", "phone", "email", "tags", "origin", "notes"])
+    if (col(key) === -1) return invalid(`mapping.${key}`, "Coluna não encontrada no arquivo");
+  if (col("phone") < 0) return invalid("mapping.phone", "Escolha a coluna do telefone");
+  const seen = new Map<string, number>();
+  return table.rows.map(({ line, cells }): MockContactRow => {
+    const cell = (key: string) => (col(key) >= 0 ? (cells[col(key)] ?? "").trim() : "");
+    const rawPhone = cell("phone");
+    if (!rawPhone) return { line, action: "recusar", reason: "Sem telefone" };
+    const phone = normalizePhone(rawPhone);
+    if (!phone) return { line, action: "recusar", reason: "Telefone inválido" };
+    const first = seen.get(phone);
+    if (first) return { line, action: "recusar", reason: `Telefone repetido (linha ${first})` };
+    seen.set(phone, line);
+    const email = cell("email") || null;
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+      return { line, action: "recusar", reason: "E-mail inválido" };
+    const tags = splitTags(cell("tags"));
+    const current = db.contacts.find((c) => c.orgId === org.id && c.phone === phone);
+    if (!current) {
+      const name = cell("name") || phone;
+      return {
+        line,
+        action: "criar",
+        name,
+        phone,
+        apply: () =>
+          db.contacts.push({
+            id: newId("ct"),
+            orgId: org.id,
+            name,
+            phone,
+            email,
+            origin: cell("origin") || "importacao",
+            tags,
+            notes: cell("notes") || null,
+            optIn: null,
+            fields: {},
+            ai: null,
+            createdAt: nowIso(),
+          }),
+      };
+    }
+    const changes: string[] = [];
+    const newTags = tags.filter((t) => !current.tags.includes(t));
+    if (email && !current.email) changes.push("e-mail");
+    if (newTags.length) changes.push("tags");
+    if (cell("origin") && !current.origin) changes.push("origem");
+    if (cell("notes") && !current.notes) changes.push("observações");
+    const base = { line, name: current.name, phone };
+    if (!changes.length) return { ...base, action: "igual" };
+    return {
+      ...base,
+      action: "atualizar",
+      changes,
+      apply: () => {
+        if (email && !current.email) current.email = email;
+        current.tags = [...current.tags, ...newTags];
+        if (cell("origin") && !current.origin) current.origin = cell("origin");
+        if (cell("notes") && !current.notes) current.notes = cell("notes");
+      },
+    };
+  });
+}
+
+const contactImportTotals = (rows: MockContactRow[]) => {
+  const totals = { criar: 0, atualizar: 0, igual: 0, recusar: 0 };
+  for (const r of rows) totals[r.action]++;
+  return totals;
+};
+
+on("POST", "/api/org/imports/contacts/preview", "admin", ({ db, org, body }) => {
+  const rows = planMockContacts(db, org, body);
+  if (!Array.isArray(rows)) return rows;
+  return ok({
+    totals: contactImportTotals(rows),
+    rows: rows.map(({ apply: _a, ...r }) => r),
+  });
+});
+
+/**
+ * Lotes de importação, para desfazer (só na memória da aba). O mock apaga os contatos que o
+ * lote criou e devolve os campos dos que ele completou; a API ainda confere o que alguém mudou.
+ */
+type MockBatch = {
+  id: string;
+  orgId: string;
+  kind: "contatos" | "historico";
+  format: "csv" | "whatsapp";
+  createdAt: string;
+  createdByName: string;
+  totals: Record<string, number>;
+  status: "ativa" | "desfeita";
+  undoneAt: string | null;
+  undoneByName: string | null;
+  created: string[];
+  patched: {
+    id: string;
+    email: string | null;
+    tags: string[];
+    origin: string | null;
+    notes: string | null;
+  }[];
+  result: unknown;
+};
+const mockBatches: MockBatch[] = [];
+const UNDO_WINDOW_MS = 7 * 24 * 3600_000;
+
+function saveMockBatch(
+  b: Omit<MockBatch, "id" | "createdAt" | "status" | "undoneAt" | "undoneByName" | "result">,
+) {
+  const batch: MockBatch = {
+    ...b,
+    id: crypto.randomUUID(),
+    createdAt: nowIso(),
+    status: "ativa",
+    undoneAt: null,
+    undoneByName: null,
+    result: null,
+  };
+  mockBatches.unshift(batch);
+  return batch.id;
+}
+
+function mockUndoSummary(db: Db, b: MockBatch) {
+  const contatos = b.created.filter((id) => db.contacts.some((c) => c.id === id)).length;
+  return {
+    remove: {
+      mensagens: b.kind === "historico" ? (b.totals.novas ?? 0) : 0,
+      conversas: b.kind === "historico" && b.format === "whatsapp" ? 1 : 0,
+      contatos,
+      revertidos: b.patched.length,
+    },
+    keep: { conversas: 0, contatos: 0, revertidos: 0 },
+  };
+}
+
+on("POST", "/api/org/imports/contacts", "admin", ({ db, org, body, user }) => {
+  const rows = planMockContacts(db, org, body);
+  if (!Array.isArray(rows)) return rows;
+  const before = new Set(db.contacts.map((c) => c.id));
+  const patched = rows.flatMap((r) => {
+    const c =
+      r.action === "atualizar"
+        ? db.contacts.find((x) => x.orgId === org.id && x.phone === r.phone)
+        : null;
+    return c
+      ? [{ id: c.id, email: c.email, tags: [...c.tags], origin: c.origin, notes: c.notes }]
+      : [];
+  });
+  for (const r of rows) r.apply?.();
+  const totals = contactImportTotals(rows);
+  const created = db.contacts.filter((c) => !before.has(c.id)).map((c) => c.id);
+  const batchId =
+    created.length || patched.length
+      ? saveMockBatch({
+          orgId: org.id,
+          kind: "contatos",
+          format: "csv",
+          createdByName: user.name,
+          totals,
+          created,
+          patched,
+        })
+      : null;
+  return ok({ totals, batchId });
+});
+
+/** O mock só conta as mensagens do arquivo: a conferência com o que já existe é da API. */
+function mockHistoryTotals(body: Record<string, unknown>) {
+  const content = str(body.content) ?? "";
+  if (body.format === "whatsapp") {
+    const parsed = parseWhatsappExport(content);
+    return {
+      novas: parsed.entries.length,
+      repetidas: 0,
+      sistema: parsed.system,
+      recusadas: parsed.invalid.length,
+    };
+  }
+  return { novas: parseCsvTable(content).rows.length, repetidas: 0, sistema: 0, recusadas: 0 };
+}
+
+on("POST", "/api/org/imports/history/preview", "admin", ({ body }) =>
+  ok({
+    totals: mockHistoryTotals(body),
+    conversations:
+      body.format === "csv" ? { novas: 0, existentes: 1 } : { novas: 1, existentes: 0 },
+    contactsToCreate: 0,
+    refused: [],
+  }),
+);
+
+on("POST", "/api/org/imports/history", "admin", ({ body, org, user }) => {
+  const totals = mockHistoryTotals(body);
+  const format = body.format === "csv" ? "csv" : "whatsapp";
+  const batchId = totals.novas
+    ? saveMockBatch({
+        orgId: org.id,
+        kind: "historico",
+        format,
+        createdByName: user.name,
+        totals,
+        created: [],
+        patched: [],
+      })
+    : null;
+  return ok({ totals, batchId });
+});
+
+on("GET", "/api/org/imports", "admin", ({ org }) => {
+  const now = Date.now();
+  return ok({
+    items: mockBatches
+      .filter((b) => b.orgId === org.id)
+      .slice(0, 20)
+      .map(({ orgId: _o, created: _c, patched: _p, ...b }) => {
+        const until = new Date(b.createdAt).getTime() + UNDO_WINDOW_MS;
+        return {
+          ...b,
+          undoUntil: new Date(until).toISOString(),
+          canUndo: b.status === "ativa" && now <= until,
+        };
+      }),
+  });
+});
+
+function undoableBatch(org: DbOrg, id: string): MockBatch | Result {
+  const b = mockBatches.find((x) => x.id === id && x.orgId === org.id);
+  if (!b) return notFound();
+  if (b.status === "desfeita") return fail(409, { error: "import_undone" });
+  if (Date.now() > new Date(b.createdAt).getTime() + UNDO_WINDOW_MS)
+    return fail(409, { error: "import_expired" });
+  return b;
+}
+
+on("POST", "/api/org/imports/:id/undo/preview", "admin", ({ db, org, params }) => {
+  const b = undoableBatch(org, params.id ?? "");
+  return "kind" in b ? ok(mockUndoSummary(db, b)) : b;
+});
+
+on("POST", "/api/org/imports/:id/undo", "admin", ({ db, org, params, user }) => {
+  const b = undoableBatch(org, params.id ?? "");
+  if (!("kind" in b)) return b;
+  const summary = mockUndoSummary(db, b);
+  for (const id of b.created) {
+    const i = db.contacts.findIndex((c) => c.id === id);
+    if (i >= 0) db.contacts.splice(i, 1);
+  }
+  for (const p of b.patched) {
+    const c = db.contacts.find((x) => x.id === p.id);
+    if (c) Object.assign(c, { email: p.email, tags: p.tags, origin: p.origin, notes: p.notes });
+  }
+  Object.assign(b, {
+    status: "desfeita",
+    undoneAt: nowIso(),
+    undoneByName: user.name,
+    result: summary,
+  });
+  return ok(summary);
 });
 
 /** Valores existentes para os filtros da lista (registrado antes de `/:id`). */

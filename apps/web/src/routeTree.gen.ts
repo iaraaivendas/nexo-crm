@@ -37,6 +37,7 @@ import { Route as AppSuperadminSaudeRouteImport } from './routes/_app/superadmin
 import { Route as AppWhatsappIndexRouteImport } from './routes/_app/whatsapp/index'
 import { Route as AppWhatsappAgentesRouteImport } from './routes/_app/whatsapp/agentes'
 import { Route as AppWhatsappConexoesRouteImport } from './routes/_app/whatsapp/conexoes'
+import { Route as AppWhatsappImportarRouteImport } from './routes/_app/whatsapp/importar'
 import { Route as AppSuperadminOrganizacoesIndexRouteImport } from './routes/_app/superadmin/organizacoes.index'
 import { Route as AppSuperadminOrganizacoesIdRouteImport } from './routes/_app/superadmin/organizacoes.$id'
 
@@ -182,6 +183,11 @@ const AppWhatsappConexoesRoute = AppWhatsappConexoesRouteImport.update({
   path: '/conexoes',
   getParentRoute: () => AppWhatsappRoute,
 } as any)
+const AppWhatsappImportarRoute = AppWhatsappImportarRouteImport.update({
+  id: '/importar',
+  path: '/importar',
+  getParentRoute: () => AppWhatsappRoute,
+} as any)
 const AppSuperadminOrganizacoesIndexRoute =
   AppSuperadminOrganizacoesIndexRouteImport.update({
     id: '/superadmin/organizacoes/',
@@ -219,6 +225,7 @@ export interface FileRoutesByFullPath {
   '/superadmin/saude': typeof AppSuperadminSaudeRoute
   '/whatsapp/agentes': typeof AppWhatsappAgentesRoute
   '/whatsapp/conexoes': typeof AppWhatsappConexoesRoute
+  '/whatsapp/importar': typeof AppWhatsappImportarRoute
   '/caixa/': typeof AppCaixaIndexRoute
   '/configuracoes/': typeof AppConfiguracoesIndexRoute
   '/contatos/': typeof AppContatosIndexRoute
@@ -247,6 +254,7 @@ export interface FileRoutesByTo {
   '/superadmin/saude': typeof AppSuperadminSaudeRoute
   '/whatsapp/agentes': typeof AppWhatsappAgentesRoute
   '/whatsapp/conexoes': typeof AppWhatsappConexoesRoute
+  '/whatsapp/importar': typeof AppWhatsappImportarRoute
   '/caixa': typeof AppCaixaIndexRoute
   '/configuracoes': typeof AppConfiguracoesIndexRoute
   '/contatos': typeof AppContatosIndexRoute
@@ -280,6 +288,7 @@ export interface FileRoutesById {
   '/_app/superadmin/saude': typeof AppSuperadminSaudeRoute
   '/_app/whatsapp/agentes': typeof AppWhatsappAgentesRoute
   '/_app/whatsapp/conexoes': typeof AppWhatsappConexoesRoute
+  '/_app/whatsapp/importar': typeof AppWhatsappImportarRoute
   '/_app/caixa/': typeof AppCaixaIndexRoute
   '/_app/configuracoes/': typeof AppConfiguracoesIndexRoute
   '/_app/contatos/': typeof AppContatosIndexRoute
@@ -313,6 +322,7 @@ export interface FileRouteTypes {
     | '/superadmin/saude'
     | '/whatsapp/agentes'
     | '/whatsapp/conexoes'
+    | '/whatsapp/importar'
     | '/caixa/'
     | '/configuracoes/'
     | '/contatos/'
@@ -341,6 +351,7 @@ export interface FileRouteTypes {
     | '/superadmin/saude'
     | '/whatsapp/agentes'
     | '/whatsapp/conexoes'
+    | '/whatsapp/importar'
     | '/caixa'
     | '/configuracoes'
     | '/contatos'
@@ -373,6 +384,7 @@ export interface FileRouteTypes {
     | '/_app/superadmin/saude'
     | '/_app/whatsapp/agentes'
     | '/_app/whatsapp/conexoes'
+    | '/_app/whatsapp/importar'
     | '/_app/caixa/'
     | '/_app/configuracoes/'
     | '/_app/contatos/'
@@ -587,6 +599,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppWhatsappConexoesRouteImport
       parentRoute: typeof AppWhatsappRoute
     }
+    '/_app/whatsapp/importar': {
+      id: '/_app/whatsapp/importar'
+      path: '/importar'
+      fullPath: '/whatsapp/importar'
+      preLoaderRoute: typeof AppWhatsappImportarRouteImport
+      parentRoute: typeof AppWhatsappRoute
+    }
     '/_app/superadmin/organizacoes/': {
       id: '/_app/superadmin/organizacoes/'
       path: '/superadmin/organizacoes'
@@ -646,12 +665,14 @@ const AppConfiguracoesRouteWithChildren =
 interface AppWhatsappRouteChildren {
   AppWhatsappAgentesRoute: typeof AppWhatsappAgentesRoute
   AppWhatsappConexoesRoute: typeof AppWhatsappConexoesRoute
+  AppWhatsappImportarRoute: typeof AppWhatsappImportarRoute
   AppWhatsappIndexRoute: typeof AppWhatsappIndexRoute
 }
 
 const AppWhatsappRouteChildren: AppWhatsappRouteChildren = {
   AppWhatsappAgentesRoute: AppWhatsappAgentesRoute,
   AppWhatsappConexoesRoute: AppWhatsappConexoesRoute,
+  AppWhatsappImportarRoute: AppWhatsappImportarRoute,
   AppWhatsappIndexRoute: AppWhatsappIndexRoute,
 }
 

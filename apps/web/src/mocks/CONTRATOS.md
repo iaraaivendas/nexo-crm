@@ -195,6 +195,41 @@ type TimelineEvent = { id: string; occurredAt: string; author: TimelineAuthor } 
 
 `mensagem` é um resumo por dia (não uma linha por mensagem), para a linha do tempo não virar a conversa inteira.
 
+## Importação (só admin)
+
+O navegador lê o arquivo e manda o texto em `content`; a API processa e descarta (nada guardado, nada no log). Prévia e confirmação recebem o mesmo corpo.
+
+| Método | Caminho | Corpo | Resposta |
+| --- | --- | --- | --- |
+| POST | `/api/org/imports/contacts/preview` | `{ content, mapping: { phone, name?, email?, tags?, origin?, notes? } }` (valor = nome da coluna) | `{ totals: { criar, atualizar, igual, recusar }, rows: ContactPreviewRow[] }` · `422` coluna que não existe |
+| POST | `/api/org/imports/contacts` | igual à prévia | `{ totals, batchId }` (`batchId` null quando nada mudou) |
+| POST | `/api/org/imports/history/preview` | `HistoryRequest` | `{ totals: { novas, repetidas, sistema, recusadas }, conversations: { novas, existentes }, contactsToCreate, refused: { line, reason }[] }` |
+| POST | `/api/org/imports/history` | igual à prévia | `{ totals, batchId }` (`batchId` null quando nada mudou) |
+| GET | `/api/org/imports` | — | `{ items: ImportBatchItem[] }` (as 20 últimas, da mais nova para a mais antiga) |
+| POST | `/api/org/imports/:id/undo/preview` | — | `UndoSummary` (o que sairia, sem mudar nada) · `404` · `409 import_undone` · `409 import_expired` |
+| POST | `/api/org/imports/:id/undo` | — | `UndoSummary` (o que saiu) · mesmos erros da prévia |
+
+```ts
+interface ContactPreviewRow { line: number; action: "criar" | "atualizar" | "igual" | "recusar"; reason?: string; name?: string; phone?: string; changes?: string[] }
+type HistoryRequest =
+  | { format: "whatsapp"; content: string; contactId: string; connectionId: string; clinicAuthor: string }
+  | { format: "csv"; content: string; connectionId: string; contactAuthors: string[] };
+interface UndoSummary {
+  remove: { mensagens: number; conversas: number; contatos: number; revertidos: number };
+  keep: { conversas: number; contatos: number; revertidos: number };
+}
+interface ImportBatchItem {
+  id: string; kind: "contatos" | "historico"; format: "csv" | "whatsapp"; createdAt: string;
+  createdByName: string | null; totals: Record<string, number>; status: "ativa" | "desfeita";
+  undoneAt: string | null; undoneByName: string | null; undoUntil: string; canUndo: boolean;
+  result: UndoSummary | null;
+}
+```
+
+No mock, a importação de contatos segue as regras da API (só preenche o vazio, soma tags, não mexe no opt-in); a de histórico só conta as mensagens do arquivo e não grava nada.
+
+**Desfazer** (só admin, até 7 dias depois): tira só o que aquela importação gravou. Mensagem que chegou ou foi enviada depois, conversa com responsável, aviso ou card, contato editado ou usado (card, agendamento, outra conversa) e campo mudado à mão ficam como estão e entram em `keep`. Não há refazer: para trazer de volta, importa-se o arquivo de novo. No mock, desfazer tira os contatos criados e devolve os campos preenchidos; o histórico só muda o status do lote.
+
 ## Funis e cards
 
 | Método | Caminho | Corpo / query | Resposta | Papel |
